@@ -130,3 +130,70 @@ def write(path: Path, *entries: dict[str, Any]) -> Path:
     fresh.write_bytes(services(*entries))
     os.replace(fresh, path)
     return path
+
+
+ASSIGN_PATH = "/api/v1/apps/{app}/tables/{table}/entries/{entry}/assignment"
+ASSIGN_INPUT: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["app", "table", "entry", "person", "data_class"],
+    "properties": {
+        "app": {"type": "string", "pattern": "^[a-z0-9-]{3,40}$"},
+        "table": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$"},
+        "entry": {"type": "string", "format": "uuid"},
+        "person": {"type": ["string", "null"], "minLength": 1, "maxLength": 255},
+        "data_class": {
+            "enum": [
+                "public",
+                "internal",
+                "partner_contact",
+                "personal",
+                "employee",
+                "confidential",
+                "special",
+                "professional_secret",
+            ]
+        },
+    },
+}
+
+
+def rest_entry(entry_id: str = "apps.api", **extra: Any) -> dict[str, Any]:
+    """An entry of kind ``rest`` serving persons with a reading and a writing
+    REST operation, the writing one with path fields and the class of the
+    run in its body (ADR 0227), as a module of apps declares them."""
+    out: dict[str, Any] = {
+        "id": entry_id,
+        "provider": "apps",
+        "version": "0.4.0",
+        "kind": "rest",
+        "trust": "addon",
+        "title": dict(TEXT),
+        "address": "https://apps-gateway:8080",
+        "audience": "papaia-apps",
+        "azp": ["flow-engine"],
+        "identity": ["person"],
+        "operations": [
+            operation(
+                "list_tasks",
+                "read",
+                via="rest",
+                method="GET",
+                path="/api/v1/me/tasks",
+                input_schema={"type": "object", "additionalProperties": False},
+            ),
+            operation(
+                "assign_entry",
+                "write",
+                via="rest",
+                method="POST",
+                path=ASSIGN_PATH,
+                retry="idempotent",
+                input_schema=copy.deepcopy(ASSIGN_INPUT),
+                data_class_max="personal",
+                resource={"type": "entry", "id_field": "entry"},
+            ),
+        ],
+    }
+    out.update(extra)
+    return out
