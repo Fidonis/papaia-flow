@@ -6,7 +6,7 @@ per-run identities brokered by Keycloak, role-based access with separation of
 duties, and an open provider contract for triggers and actions that run outside
 the Flow process.
 
-> **Status: 0.3.0.** Flow runs as an add-on of the papaia
+> **Status: 0.3.1.** Flow runs as an add-on of the papaia
 > platform; the standalone edition ships as an experimental preview. Changes
 > per release are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -59,7 +59,7 @@ backup, restore and upgrade are described in
 handbook.
 
 Every image of both deliveries is pinned by version and digest; the Flow image
-`ghcr.io/fidonis/papaia-flow:0.3.0` is built for amd64 and arm64 and carries
+`ghcr.io/fidonis/papaia-flow:0.3.1` is built for amd64 and arm64 and carries
 `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.md` under
 `/usr/share/doc/papaia-flow/`.
 

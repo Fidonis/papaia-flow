@@ -4,6 +4,14 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
+The images of papaia Flow 0.3.1; nothing to set up, no new setting. The bundle
+needs core 1.16.0 or later, as 0.3.0 does. What the release fixes is in the
+changelog of papaia Flow: the console keeps the session of a person who works,
+a form names why it was refused, a busy host no longer ends a run at an
+expression, and the test-set run of a model step starts on the review page.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

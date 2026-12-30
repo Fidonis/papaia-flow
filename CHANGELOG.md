@@ -10,6 +10,8 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
 ### Fixed
 
 - Console: a person who works stays signed in. When several requests of a page
@@ -2828,6 +2830,7 @@ evaluation and is not covered by the release acceptance.
   branch under other numbers refuses to start with `applied migration ...
   was changed` and has to be set up anew.
 
-[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Fidonis/papaia-flow/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.3.0
 [0.1.0]: https://github.com/Fidonis/papaia-flow/releases/tag/v0.1.0
