@@ -21,7 +21,7 @@ components:
 env_prompts:
   PROVIDER_@@ENV@@_PKI_DIR:
     label: "Provider certificate directory"
-    hint: "Directory with provider.pem, provider.key and worker-ca.pem from `flow-pki issue provider @@NAME@@`"
+    hint: "<PAPAIA_FLOW_PROVIDER_DIR of papaia-flow>/@@NAME@@, written by its action enrol-provider"
     type: text
 
   PROVIDER_@@ENV@@_EGRESS_PROXY:
@@ -33,9 +33,15 @@ install_notes: |
   Before the first start, the operator of papaia Flow runs
   `flow-provider-networks --provider @@NAME@@=<subnet>` (ADR 0101) and starts
   papaia-flow again; it creates the network ${PAPAIA_PROJECT}-flow-p-@@NAME@@
-  that this add-on joins, and `flow-doctor` then checks it.
-  Flow lists the provider from integration/flow/providers/@@NAME@@.yaml as
-  `proposed`; a flow-admin registers it and a second person approves it
-  before it becomes active. Register it with its publisher (the image
+  that this add-on joins, and `flow-doctor` then checks it. The operator then
+  names @@NAME@@ in PAPAIA_FLOW_ENROL_PROVIDERS and runs
+  `papaia-ctl addon run papaia-flow enrol-provider` (ADR 0231), which writes
+  the certificate and prints the signing key for the registration. Run it
+  again before the 90 days end, then stop and start this add-on.
+  A flow-admin registers the provider from the file
+  integration/flow/providers/@@NAME@@.yaml of its repository
+  (`flow provider register ... --endpoint https://@@HOST@@:8443
+  --signing-key <key>`); it is `proposed` until it is approved, by a second
+  person while four eyes are on. Register it with its publisher (the image
   repository and the public key that signs the image, ADR 0100), so that a
   new image of the same capabilities needs one administrator only.

@@ -372,6 +372,24 @@ env_prompts:
     default: ""
     pattern: "^([A-Za-z0-9][A-Za-z0-9._@-]{0,63},[A-Za-z0-9][A-Za-z0-9._@-]{0,63},[A-Za-z0-9][A-Za-z0-9._@-]{0,63})?$"
 
+  # Providers of other add-ons (ADR 0101, ADR 0231): read by the action
+  # enrol-provider only.
+  PAPAIA_FLOW_ENROL_PROVIDERS:
+    label: "Providers of other add-ons to enrol"
+    hint: "Provider names, comma separated, for the action enrol-provider; empty for none"
+    type: text
+    optional: true
+    default: ""
+    pattern: "^([a-z][a-z0-9_]{0,62}(, ?[a-z][a-z0-9_]{0,62})*)?$"
+
+  PAPAIA_FLOW_PROVIDER_DIR:
+    label: "Directory for the certificates of these providers"
+    hint: "Absolute path of an existing directory only its owner may write, outside the add-on's configuration; one folder per provider"
+    type: text
+    optional: true
+    default: ""
+    pattern: "^(/[^:]+)?$"
+
 # Offer to the platform catalog (section exposes v1, generation 7; ADR 0130):
 # the Flow API for other modules, declared once. Other modules start runs,
 # send signals and read the tasks of the signed-in person with a token
@@ -1148,6 +1166,12 @@ actions:
     service: flow-federation-key
     args: []
     description: "Print the public key of the federated governance events for the receiver"
+  # The certificate of a provider another add-on brings (ADR 0231); run again
+  # before it ends. The providers and the directory come from the .env.
+  enrol-provider:
+    service: flow-provider-enrol
+    args: []
+    description: "Issue or renew the certificate of the providers named in PAPAIA_FLOW_ENROL_PROVIDERS"
   # Reserved (generation 14, ADR 0160): run by papaia-ctl restore and rollback
   # only, never by `addon run`. The journal first, then the holder's step.
   # The service of erasure-replay is the journal service: the core binds the

@@ -54,7 +54,9 @@ def test_every_service_is_hardened() -> None:
 
 def test_only_the_setup_keeps_capabilities() -> None:
     added = {name for name, svc in SERVICES.items() if svc.get("cap_add")}
-    assert added == {"flow-pki-init"}
+    # flow-provider-enrol writes for uid 10001 below a directory of the
+    # operator (ADR 0231, test_addon_enrol_static.py).
+    assert added == {"flow-pki-init", "flow-provider-enrol"}
 
 
 def test_every_image_is_a_variable_with_an_exact_default() -> None:

@@ -8,11 +8,13 @@
 * ``flow-doctor`` checks providers of other compose projects like Flow's
   own, never trusts their role labels and refuses a ``platform`` label;
 * such a provider may have one second, labelled network with containers of its
-  own compose project only (ADR 0229).
+  own compose project only (ADR 0229);
+* the end of its certificate is announced (ADR 0231).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import subprocess
 from pathlib import Path
@@ -21,6 +23,7 @@ from typing import Any
 import pytest
 import yaml
 
+from papaia_flow_contract import pki
 from papaia_flow_services import doctor
 from papaia_flow_services import provider_networks as pn
 
@@ -770,3 +773,73 @@ def test_doctor_gives_an_addon_s_provider_no_exception_of_a_shipped_one(name: st
     provider = _member("meter", ADDON, (FIRST, SECOND), provider=name, trust="operator")
     report = _addon_report([STORE], _second("meter", "store", label=label), provider=provider)
     assert any("exactly one allowed" in e for e in report.providers[name]), report
+
+
+# --- the certificate of an add-on's provider (ADR 0231) ---------------------------------
+
+NOW = dt.datetime(2026, 12, 30, 12, tzinfo=dt.UTC)
+AUTHORITY = pki.Authority.create_root(now=NOW - dt.timedelta(days=200)).intermediate(
+    "provider", now=NOW - dt.timedelta(days=200)
+)
+
+
+def _certificate_warnings(
+    issued: dt.datetime | None,
+    started: dt.datetime = NOW - dt.timedelta(hours=1),
+    *,
+    path: str = "/run/flow/provider.pem",
+    own: bool = False,
+) -> list[str]:
+    provider = _meter("platform" if own else "operator")
+    provider["Config"]["Env"] = [f"FLOW_PROVIDER_CERT={path}"]
+    provider["State"]["StartedAt"] = started.strftime("%Y-%m-%dT%H:%M:%S.123456789Z")
+    flow = [EGRESS_C, WORKER]
+    base = _fake(
+        [*flow, provider] if own else flow,
+        [] if own else [provider],
+        _net("meter", "egress", "w1"),
+    )
+
+    def run_docker(*args: str) -> str:
+        if args == ("exec", "meter", "cat", path):
+            if issued is None:
+                raise subprocess.CalledProcessError(1, "cat")
+            return AUTHORITY.issue_provider("meter", now=issued).cert_pem.decode()
+        return str(base(*args))
+
+    report = doctor.check("papaia-flow", run_docker, NOW)
+    assert report.providers["meter"] == []  # a warning, no error
+    return report.warnings.get("meter", [])
+
+
+@pytest.mark.parametrize(
+    ("age", "expected"),
+    [(0.5, None), (75.9, None), (76.1, "ends on"), (89.9, "ends on"), (90.1, "ended on")],
+)
+def test_doctor_announces_the_end_of_the_certificate(age: float, expected: str | None) -> None:
+    issued = NOW - dt.timedelta(days=age)
+    warnings = _certificate_warnings(issued)
+    if expected is None:
+        assert warnings == []
+    else:
+        (warning,) = warnings
+        assert expected in warning and "enrol-provider" in warning
+
+
+def test_doctor_names_a_provider_that_serves_the_certificate_before() -> None:
+    """The process reads its certificate once, at its start."""
+    issued = NOW - dt.timedelta(days=1)
+    (warning,) = _certificate_warnings(issued, started=NOW - dt.timedelta(days=80))
+    assert "stop and start its add-on" in warning
+
+
+def test_doctor_names_a_certificate_it_cannot_read() -> None:
+    (warning,) = _certificate_warnings(None)
+    assert "cannot be read" in warning
+    # A relative name would be an option or a file of the working directory.
+    (warning,) = _certificate_warnings(NOW, path="--help")
+    assert "cannot be read" in warning
+
+
+def test_doctor_reads_no_certificate_of_a_shipped_provider() -> None:
+    assert _certificate_warnings(None, own=True) == []

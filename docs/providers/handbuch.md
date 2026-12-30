@@ -351,7 +351,10 @@ prüft das.
 
 Daten über der Grenze des Umschlags gehen als Artefakte (AR-62):
 
-- `FlowClient.upload_artifact(data, media_type, execution=call["execution_id"])`
+- Ist `FLOW_INGRESS_URL` gesetzt, gibt die Laufzeit dem Anbieter ihren
+  Zugang zu flow-ingress als `provider.flow`; in den Tests im Prozess ist er
+  `None`.
+- `provider.flow.upload_artifact(data, media_type, execution=call["execution_id"])`
   lädt höchstens 25 MiB (GW-02) mit einer SHA-256-Prüfsumme hoch, gebunden an
   genau eine Ausführung oder ein Abonnement. Die Methode gibt
   `{ref, sha256, size, media_type}` zurück.
@@ -364,7 +367,7 @@ erzeugt, gibt sie als Seiten zurück:
 ```python
 from papaia_flow_sdk.artifacts import export_rows
 
-pages, count = await export_rows(flow_client, rows, execution=call["execution_id"])
+pages, count = await export_rows(provider.flow, rows, execution=call["execution_id"])
 return {"pages": pages, "row_count": count}
 ```
 
@@ -405,7 +408,7 @@ Vorlage) liest ihre Einstellungen aus der Umgebung:
 
 | Variable | Bedeutung |
 |---|---|
-| `FLOW_PROVIDER_CERT`, `FLOW_PROVIDER_KEY` | Zertifikat und Schlüssel der Flow-CA (`flow-pki issue provider <name>`); Pflicht |
+| `FLOW_PROVIDER_CERT`, `FLOW_PROVIDER_KEY` | Zertifikat und Schlüssel der Flow-CA (Aktion `enrol-provider`, Abschnitt 8); Pflicht |
 | `FLOW_WORKER_CA` | CA der Aufrufer; Pflicht |
 | `FLOW_LISTEN_HOST`, `FLOW_LISTEN_PORT` | Adresse und Port, Vorgabe `0.0.0.0:8443` |
 | `FLOW_INGRESS_URL`, `FLOW_SERVICE_CA` | flow-ingress, für Ströme, Artefakte, den Rückkanal und Geheimnisse |
@@ -415,9 +418,11 @@ Vorlage) liest ihre Einstellungen aus der Umgebung:
 | `FLOW_BUFFER_DIR` | Puffer auf dem Datenträger am Netzrand |
 
 Ohne die Zertifikatseinstellungen startet der Anbieter nicht: Er wird nie
-ohne mTLS bereitgestellt. `meter-provider keygen /run/keys/signing.key`
-schreibt einen neuen Signaturschlüssel (Modus 0600) und gibt den öffentlichen
-Schlüssel aus.
+ohne mTLS bereitgestellt. Die Compose-Datei der Vorlage setzt alle bis auf die
+letzten beiden. Den Signaturschlüssel legt die Aktion `enrol-provider` mit an.
+Wollen Sie einen eigenen verwenden, schreiben Sie ihn vor der ersten
+Einrichtung mit `meter-provider keygen <Pfad>/signing.key` (Modus 0600, gibt
+den öffentlichen Schlüssel aus): Ein vorhandener Schlüssel bleibt erhalten.
 
 ## 8. Ausliefern
 
@@ -436,14 +441,32 @@ Schlüssel aus.
    `flow-provider-networks --provider meter=<subnet>` aus und startet
    papaia-flow neu, bevor Ihr Add-on startet (OP-108, ADR 0101). Braucht der
    Anbieter einen Weg nach außen, setzen Sie `PROVIDER_METER_EGRESS_PROXY`
-   auf die Adresse, die der Befehl ausgibt.
-5. **Registrieren.** Ein flow-admin führt
-   `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`
+   auf `http://<Adresse>:3128` mit der Adresse von flow-egress, die der Befehl
+   ausgibt.
+5. **Einrichten** (ADR 0231). Der Betrieb legt ein Verzeichnis für die
+   Zertifikate solcher Anbieter an, in das nur der Eigentümer schreiben darf
+   und das außerhalb der Konfiguration von papaia-flow liegt
+   (`install -d -m 0750 /srv/papaia/providers`). In der `.env` des Add-ons
+   papaia-flow setzt er `PAPAIA_FLOW_PROVIDER_DIR=/srv/papaia/providers` und
+   `PAPAIA_FLOW_ENROL_PROVIDERS=meter` und führt dann
+   `papaia-ctl addon run papaia-flow enrol-provider` aus. Die Aktion schreibt
+   `provider.pem`, `provider.key`, `worker-ca.pem`, `service-ca.pem` und
+   `signing.key` nach `/srv/papaia/providers/meter`, lesbar nur für uid 10001,
+   und gibt den öffentlichen Signaturschlüssel aus. Setzen Sie
+   `PROVIDER_METER_PKI_DIR=/srv/papaia/providers/meter` und starten Sie Ihr
+   Add-on.
+6. **Registrieren.** Ein flow-admin führt
+   `flow provider register integration/flow/providers/meter.yaml --endpoint https://provider-meter:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`
    aus. Die Registrierung wird mit `flow provider approve` freigegeben (bei
    eingeschaltetem Vier-Augen-Prinzip von einer zweiten Person, ADR 0205).
    Eine Registrierung per
    Datei erzeugt immer nur `proposed` (OP-108).
-6. **Neues Image, gleiche Fähigkeiten.** Signieren Sie das neue Image wie in
+7. **Erneuern.** Das Zertifikat gilt 90 Tage; `flow-doctor` warnt 14 Tage vor
+   dem Ablauf. Führen Sie die Aktion aus Schritt 5 erneut aus und stoppen und
+   starten Sie dann Ihr Add-on, denn ein Anbieter liest sein Zertifikat beim
+   Start. Der Signaturschlüssel bleibt, eine neue Registrierung ist nicht
+   nötig.
+8. **Neues Image, gleiche Fähigkeiten.** Signieren Sie das neue Image wie in
    Schritt 2. Ein flow-admin führt dann
    `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`
    aus. `sig.json` ist die Zeile von
@@ -467,7 +490,7 @@ in der Compose-Datei Ihres Add-ons an:
 
 ```yaml
 services:
-  provider:
+  provider-meter:
     networks: [provider, data]
   database:
     networks: [data]        # nur hier, nie im Netz von Flow

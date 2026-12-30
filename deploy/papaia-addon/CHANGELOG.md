@@ -19,6 +19,12 @@ All notable changes to the papaia Flow add-on bundle.
 - Another module client of the relay: it may call `POST /api/v1/runs` as the
   person and no other route. It needs the pairing with the audience `flow` (w)
   that an operator confirms (ADR 0232).
+### Added
+
+- The action `enrol-provider` and the settings `PAPAIA_FLOW_ENROL_PROVIDERS`
+  and `PAPAIA_FLOW_PROVIDER_DIR`: certificate and signing key of a provider
+  another add-on brings, issued and renewed without a command inside a
+  container of Flow (ADR 0231).
 
 ## [0.3.0] - 2026-12-29
 

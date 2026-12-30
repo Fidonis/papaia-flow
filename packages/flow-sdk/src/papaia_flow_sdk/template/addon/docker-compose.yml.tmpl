@@ -5,12 +5,15 @@
 # attaches Flow's worker, poller, ingress and flow-egress to it, nothing else.
 # Start papaia-flow first. The provider has no way out but flow-egress at .10
 # of the subnet, and there only to targets of approved connections.
-# The certificate and key come from the Flow CA (`flow-pki issue provider
-# @@NAME@@`) and are mounted read-only; nothing is baked into the image.
+# The certificate, its key and the signing key come from the action
+# enrol-provider of papaia-flow (ADR 0231) and are mounted read-only; nothing
+# is baked into the image.
 name: @@NAME@@-provider
 
 services:
-  provider:
+  # A name of its own: flow-worker stands on the networks of all providers,
+  # where two services called `provider` could not be told apart.
+  @@HOST@@:
     image: ${PROVIDER_@@ENV@@_IMAGE:-@@NAME@@-provider:0.1.0}
     restart: unless-stopped
     read_only: true
@@ -22,6 +25,12 @@ services:
       FLOW_PROVIDER_CERT: /run/flow/provider.pem
       FLOW_PROVIDER_KEY: /run/flow/provider.key
       FLOW_WORKER_CA: /run/flow/worker-ca.pem
+      # Artifacts, streams, the back channel and secrets go to flow-ingress,
+      # signed with the provider's own key; never through the proxy.
+      FLOW_INGRESS_URL: https://flow-ingress:8443
+      FLOW_SERVICE_CA: /run/flow/service-ca.pem
+      FLOW_SIGNING_KEY: /run/flow/signing.key
+      NO_PROXY: flow-ingress
       HTTPS_PROXY: ${PROVIDER_@@ENV@@_EGRESS_PROXY:-}
     volumes:
       - ${PROVIDER_@@ENV@@_PKI_DIR:?set in .env}:/run/flow:ro

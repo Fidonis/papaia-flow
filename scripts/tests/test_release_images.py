@@ -736,6 +736,9 @@ def test_every_root_or_capability_deviation_has_a_reason() -> None:
     expected = {
         ("flow-pki-init", "root", ()),
         ("flow-pki-init", "capabilities", ("CHOWN", "DAC_OVERRIDE", "FOWNER")),
+        # One-shot action without a network: the files of an add-on's provider (ADR 0231).
+        ("flow-provider-enrol", "root", ()),
+        ("flow-provider-enrol", "capabilities", ("CHOWN", "DAC_OVERRIDE")),
     }
     if (ROOT / "editions").exists():  # not in the core tree (ADR 0109)
         expected |= {

@@ -1526,6 +1526,50 @@ services:
     labels:
       de.fidonis.module: papaia-flow
 
+  # Certificate and signing key of a provider another add-on brings (ADR 0231):
+  # the action enrol-provider. No network. It reads the certificate authority,
+  # writes one directory per provider below the one the operator names, and
+  # never writes to the volume. Root as flow-pki-init: the key of the CA is
+  # root's, and the files go to uid 10001 in a directory of the operator.
+  # The settings are read from the .env of the add-on, since an action takes
+  # no arguments; without a directory the mount is the bundle's own folder,
+  # read by nobody: the command stops before it opens it.
+  flow-provider-enrol:
+    <<: *hardened
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:e06beaa83df3632e300eb38db43793af6b7a18313a1ad409ecf3811fbcd0bcf6}
+    profiles: [actions]
+    restart: "no"
+    depends_on:
+      flow-pki-init:
+        condition: service_completed_successfully
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    network_mode: none
+    entrypoint: ["flow-provider-enrol"]
+    environment:
+      FLOW_ENROL_PROVIDERS: ${PAPAIA_FLOW_ENROL_PROVIDERS:-}
+      FLOW_ENROL_DIR: ${PAPAIA_FLOW_PROVIDER_DIR:-}
+      FLOW_LINK_ADDON: ${PAPAIA_FLOW_LINK_ADDON:-}
+    volumes:
+      - {type: volume, source: flow-pki, target: /run/flow-ca, read_only: true, volume: {subpath: ca}}
+      - type: bind
+        source: ${PAPAIA_FLOW_PROVIDER_DIR:-./integration}
+        target: /run/flow-providers
+        bind:
+          create_host_path: false
+      # The providers with a network of their own: written by
+      # flow-provider-networks (ADR 0101). The file alone, not the folder with
+      # the secrets of the add-on.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/addons/papaia-flow/egress.json
+        target: /etc/flow/providers/egress.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - *egress-file
+    labels:
+      de.fidonis.module: papaia-flow
+
   # The journal service and the replay of a restore (contract generation 14,
   # ADR 0160, ADR 0182). The core binds the add-on's journal file
   # papaia-flow.jsonl only into its writer services: the service of the action

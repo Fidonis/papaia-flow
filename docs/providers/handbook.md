@@ -350,7 +350,9 @@ conformance level `back_channel` tests it.
 
 Data over the envelope limit goes as artifacts (AR-62):
 
-- `FlowClient.upload_artifact(data, media_type, execution=call["execution_id"])`
+- The runtime gives the provider its client of flow-ingress as `provider.flow`
+  when `FLOW_INGRESS_URL` is set; it is `None` in the tests in process.
+- `provider.flow.upload_artifact(data, media_type, execution=call["execution_id"])`
   uploads at most 25 MiB (GW-02) with a SHA-256 checksum, bound to one
   execution or one subscription. It returns `{ref, sha256, size, media_type}`.
 - A step can read an artifact with the token Flow puts into the call
@@ -362,7 +364,7 @@ rows returns them as pages:
 ```python
 from papaia_flow_sdk.artifacts import export_rows
 
-pages, count = await export_rows(flow_client, rows, execution=call["execution_id"])
+pages, count = await export_rows(provider.flow, rows, execution=call["execution_id"])
 return {"pages": pages, "row_count": count}
 ```
 
@@ -402,7 +404,7 @@ The runtime (`papaia_flow_sdk.runtime`, called by the template's
 
 | Variable | Meaning |
 |---|---|
-| `FLOW_PROVIDER_CERT`, `FLOW_PROVIDER_KEY` | Certificate and key from the Flow CA (`flow-pki issue provider <name>`); required |
+| `FLOW_PROVIDER_CERT`, `FLOW_PROVIDER_KEY` | Certificate and key from the Flow CA (action `enrol-provider`, section 8); required |
 | `FLOW_WORKER_CA` | CA of the callers; required |
 | `FLOW_LISTEN_HOST`, `FLOW_LISTEN_PORT` | Listener, default `0.0.0.0:8443` |
 | `FLOW_INGRESS_URL`, `FLOW_SERVICE_CA` | flow-ingress, for streams, artifacts, the back channel and secrets |
@@ -412,8 +414,10 @@ The runtime (`papaia_flow_sdk.runtime`, called by the template's
 | `FLOW_BUFFER_DIR` | Disk buffers at the network edge |
 
 Without the certificate settings the provider does not start: it is never
-served without mTLS. `meter-provider keygen /run/keys/signing.key` writes a
-new signing key (mode 0600) and prints the public key.
+served without mTLS. The compose file of the template sets all of them except
+the last two. The action `enrol-provider` also makes the signing key. To bring
+your own, write it with `meter-provider keygen <path>/signing.key` (mode 0600,
+prints the public key) before the first enrolment: a key that is there is kept.
 
 ## 8. Delivering
 
@@ -428,15 +432,30 @@ new signing key (mode 0600) and prints the public key.
    the image through `extraProviders` in Flow's chart. The add-on joins a
    network that Flow creates: the operator runs
    `flow-provider-networks --provider meter=<subnet>` and starts papaia-flow
-   again before your add-on starts (OP-108, ADR 0101). Set
-   `PROVIDER_METER_EGRESS_PROXY` to the address the command prints if the
-   provider needs egress.
-5. **Register.** A flow-admin runs
-   `flow provider register integration/flow/providers/meter.yaml --endpoint https://...:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`.
+   again before your add-on starts (OP-108, ADR 0101). If the provider needs
+   egress, set `PROVIDER_METER_EGRESS_PROXY` to `http://<address>:3128` with
+   the address of flow-egress the command prints.
+5. **Enrol** (ADR 0231). The operator makes a directory for the certificates
+   of such providers, which only its owner may write and which lies outside
+   the configuration of papaia-flow (`install -d -m 0750 /srv/papaia/providers`).
+   In the `.env` of the add-on papaia-flow they set
+   `PAPAIA_FLOW_PROVIDER_DIR=/srv/papaia/providers` and
+   `PAPAIA_FLOW_ENROL_PROVIDERS=meter`, then run
+   `papaia-ctl addon run papaia-flow enrol-provider`. It writes
+   `provider.pem`, `provider.key`, `worker-ca.pem`, `service-ca.pem` and
+   `signing.key` into `/srv/papaia/providers/meter`, readable by uid 10001
+   only, and prints the public signing key. Set
+   `PROVIDER_METER_PKI_DIR=/srv/papaia/providers/meter` and start your add-on.
+6. **Register.** A flow-admin runs
+   `flow provider register integration/flow/providers/meter.yaml --endpoint https://provider-meter:8443 --trust operator --signing-key <public key> --publisher-image <repository> --publisher-key cosign.pub --image-digest sha256:...`.
    It is approved with `flow provider approve` (by a second person while four
    eyes are on, ADR 0205). Registration by file only ever creates
    `proposed` (OP-108).
-6. **New image, same capabilities.** Sign the new image as in step 2. A
+7. **Renew.** The certificate lives 90 days; `flow-doctor` warns 14 days
+   before it ends. Run the action of step 5 again, then stop and start your
+   add-on, since a provider reads its certificate at the start. The signing
+   key stays, so nothing is registered again.
+8. **New image, same capabilities.** Sign the new image as in step 2. A
    flow-admin then runs
    `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`,
    where `sig.json` is the line of `cosign download signature <image>@sha256:...`.
@@ -459,7 +478,7 @@ your add-on's compose file:
 
 ```yaml
 services:
-  provider:
+  provider-meter:
     networks: [provider, data]
   database:
     networks: [data]        # only here, never on the network of Flow
