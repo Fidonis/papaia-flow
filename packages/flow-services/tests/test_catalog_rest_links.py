@@ -221,12 +221,12 @@ def test_an_approved_link_derived_as_tool_calls_is_proposed_again_and_keeps_its_
                 await paths.scan()
                 await _approve(r, "apps-api")
             refusal = _links(r).refusal
-            assert await refusal("apps_api", "list_tasks", "personal", "caller") == ""
+            assert await refusal("apps_api", "list_tasks", "internal", "caller") == ""
             cs.write(catalog, cs.rest_entry(version="0.4.1"))
             fresh = _paths(r, catalog)
             assert await fresh.scan() == {"link.proposed": 1}
             # Proposed again, the approved capabilities stay usable.
-            assert await refusal("apps_api", "list_tasks", "personal", "caller") == ""
+            assert await refusal("apps_api", "list_tasks", "internal", "caller") == ""
             assert await refusal("apps_api", "assign_entry", "personal", "caller") == ""
             # What goes with a call follows the approved declaration until
             # the new one is approved.
