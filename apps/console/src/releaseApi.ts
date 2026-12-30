@@ -84,7 +84,7 @@ export interface OutlineItem {
   readonly block: Readonly<Record<string, string>>;
 }
 
-/** The test-set run a version with a model step needs before its approval (ADR 0083, #262). */
+/** The test-set run a version with a model step needs before its approval (ADR 0083, issue 262). */
 export interface Evaluation {
   readonly state: "impossible" | "missing" | "queued" | "running" | "passed" | "failed";
   /** Why the version cannot be approved now; null when nothing is missing. */

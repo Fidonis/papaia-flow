@@ -1,5 +1,5 @@
 // A workflow with a model step from the draft to the active version in the
-// console alone (#262, ADR 0083) against the stand-in API of e2e/server.py
+// console alone (issue 262, ADR 0083) against the stand-in API of e2e/server.py
 // (e2e/submission_stand_in.py): Anna submits her draft "einordnung"; Ben sees
 // on the review page that the test-set run is missing, "Freigeben" stays shut
 // and says why; Anna comes from the editor to the page and starts the run; the
@@ -16,7 +16,7 @@ async function signIn(browser: Browser, who: string, path: string): Promise<Page
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByRole("button", { name: who }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Abläufe" })).toBeVisible();
-  // The first token after the start may be refused while the signing keys are fetched (#227).
+  // The first token after the start may be refused while the signing keys are fetched (issue 227).
   await expect.poll(async () => (await page.request.get("/api/v1/me/tasks")).status(), { timeout: 70000 }).toBe(200);
   await page.goto(path);
   return page;
@@ -58,7 +58,8 @@ test("a workflow with a model step goes from the draft to the active version in 
   await ben.getByRole("dialog").getByRole("button", { name: "Freigeben" }).click();
   await expect(ben.getByRole("button", { name: "Freigeben" })).toHaveCount(0);
 
-  const dana = await signIn(browser, "Dana", `${new URL(ben.url()).pathname}?slot=data_owner`);
+  const dana = await signIn(browser, "Dana", "/tasks");
+  await dana.getByRole("link", { name: /Version von „einordnung“ freigeben \(Datenverantwortung\)/ }).click();
   await dana.getByRole("button", { name: "Freigeben" }).click();
   await dana.getByRole("dialog").getByRole("button", { name: "Freigeben" }).click();
   await expect(dana.getByRole("status").first()).toContainText("Geprüft, aber noch nicht aktiv");

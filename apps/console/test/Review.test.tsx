@@ -57,7 +57,7 @@ function evaluated(extra: Record<string, unknown> = {}): Release {
 
 const APPROVE = { name: "Freigeben" };
 
-describe("the test-set run of a version with a model step (#262)", () => {
+describe("the test-set run of a version with a model step (issue 262)", () => {
   it("is not shown for a version without one", async () => {
     shown(release());
     expect(((await screen.findByRole("button", APPROVE)) as HTMLButtonElement).disabled).toBe(false);
@@ -98,6 +98,24 @@ describe("the test-set run of a version with a model step (#262)", () => {
       await act(async () => vi.advanceTimersByTimeAsync(3000));
       expect(screen.getByText(/^Bestanden am/)).toBeTruthy();
       expect((screen.getByRole("button", APPROVE) as HTMLButtonElement).disabled).toBe(false);
+      const reads = read.mock.calls.length;
+      await act(async () => vi.advanceTimersByTimeAsync(9000));
+      expect(read.mock.calls.length).toBe(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not go on saying that the run is running after the end of the session", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async (): Promise<Result<Release>> => ({ kind: "ok", value: evaluated({ state: "running" }) }));
+      render(<ReviewPage lang="de" csrf="c" releaseId="12" slot="reviewer" read={read} />);
+      await act(async () => {});
+      expect(screen.getByText(/Der Prüfsatz-Lauf läuft/)).toBeTruthy();
+      read.mockResolvedValue({ kind: "refused", status: 401, code: "FLOW-API-UNAUTHENTICATED" });
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.queryByText(/Der Prüfsatz-Lauf läuft/)).toBeNull();
       const reads = read.mock.calls.length;
       await act(async () => vi.advanceTimersByTimeAsync(9000));
       expect(read.mock.calls.length).toBe(reads);

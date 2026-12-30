@@ -13,7 +13,7 @@ shows Anna the fixed text of her own version. The database tests of flow-api
 prove the real rules (``test_submission_preview.py``).
 
 A third draft of Anna, ``einordnung``, has a model step with a test set
-(#262). It is not in the library of the stand-in, so the other specs see the
+(issue 262). It is not in the library of the stand-in, so the other specs see the
 rows they know. Its test-set run goes from queued to running to its result
 with each reading of the release: the first run fails one case, the second
 passes. What the page shows comes from ``review_view.evaluation``, and a
@@ -147,7 +147,7 @@ class Submissions:
         self.releases: dict[int, dict[str, Any]] = {}
         self.deputies: dict[str, str] = {}
         self.next = 100
-        # The test-set runs of a release, oldest first (#262).
+        # The test-set runs of a release, oldest first (issue 262).
         self.runs: dict[int, list[dict[str, Any]]] = {}
 
     def pending(self, workflow: str) -> bool:
@@ -334,11 +334,14 @@ class Submissions:
         }
 
     def tasks(self, subject: str) -> list[Any]:
-        """The open reviewer slots for a person who is not the submitter."""
+        """The open slots for a person who is not the submitter: Dana's as the
+        data owner, the reviewer's for everybody else."""
+        mine = "data_owner" if subject == "u-dana" else "reviewer"
         return [
-            flow_tasks.release_item(r, "reviewer")
+            flow_tasks.release_item(r, mine)
             for r in self.releases.values()
-            if r["state"] == "submitted" and "reviewer" in r["slots"] and r["submitter"] != subject
+            if r["submitter"] != subject
+            and mine in flow_tasks.open_slots(r, (d["slot"] for d in r["decisions"]))
         ]
 
 

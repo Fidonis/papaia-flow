@@ -32,7 +32,7 @@ import {
 // decision (FLO-45-A9, ADR 0159); flow-api derives them from the check.
 // Persons are named by the display name flow-api reads from the directory,
 // the id only where it knows none (FLOW-108). A version with a model step
-// shows its test-set run (ADR 0083, #262): the state, the failed cases and
+// shows its test-set run (ADR 0083, issue 262): the state, the failed cases and
 // the button that starts it, for whoever may edit the workflow; "Freigeben"
 // stays shut and says why until the run passed.
 
@@ -293,9 +293,10 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
       return undefined;
     }
     const timer = window.setInterval(() => {
-      // A read that fails leaves the page, and a typed reason, as they are.
+      // A read that does not get through leaves the page, and a typed reason,
+      // as they are; a refusal (the session ended) replaces it.
       void read(releaseId).then((answer) => {
-        if (answer.kind === "ok") {
+        if (answer.kind === "ok" || (answer.status >= 400 && answer.status < 500 && answer.status !== 429)) {
           setRelease(answer);
         }
       });

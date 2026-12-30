@@ -142,7 +142,7 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         </button>
       </div>
       {reason !== null && refused.length === 0 && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
-      {/* The author follows the review there and starts the test-set run of a model step (#262). */}
+      {/* The author follows the review there and starts the test-set run of a model step (issue 262). */}
       {waiting && (
         <p>
           <a href={`/tasks/releases/${String(latest.id)}`}>{text(lang, "submit.toReview")}</a>
