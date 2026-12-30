@@ -12,6 +12,7 @@ provider of an add-on needs, and nothing else.
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import fcntl
 import json
 import os
@@ -218,6 +219,16 @@ def test_what_a_broken_run_left_is_taken_over(place: pe.Place) -> None:
     (folder / ".provider.key.new").write_bytes(b"half")
     pe.enrol(["meter"], place)
     assert {p.name for p in folder.iterdir()} == FILES
+
+
+def test_a_drive_without_locks_is_named(place: pe.Place, monkeypatch: pytest.MonkeyPatch) -> None:
+    def flock(_fd: int, _operation: int) -> None:
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(fcntl, "flock", flock)
+    with pytest.raises(pe.EnrolError, match="network drive"):
+        pe.enrol(["meter"], place)
+    assert list(place.out.iterdir()) == []
 
 
 def test_a_second_run_at_the_same_time_is_refused(place: pe.Place) -> None:

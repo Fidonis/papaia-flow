@@ -455,9 +455,20 @@ prints the public key) before the first enrolment: a key that is there is kept.
    before it ends. Run the action of step 5 again. It renews every name on
    the list, so stop and start the add-ons of all of them: a provider reads
    its certificate at the start. The signing keys stay, so nothing is
-   registered again. A name taken off the list withdraws nothing; the operator
-   revokes a certificate with `flow-pki revoke` and the serial the action
-   printed.
+   registered again. A name taken off the list withdraws nothing. To
+   withdraw a certificate, the operator revokes the serial the action printed
+   and starts papaia-flow again:
+
+   ```sh
+   image="$(docker inspect -f '{{.Config.Image}}' papaia-flow-flow-control-1)"
+   docker run --rm --network none --user 0:0 --cap-drop ALL \
+     -v papaia-flow_flow-pki:/pki --entrypoint flow-pki "$image" \
+     revoke <serial> --dir /pki/ca
+   papaia-ctl addon start papaia-flow
+   ```
+
+   flow-ingress and flow-control then refuse the provider. flow-worker still
+   calls it, so stop its add-on as well.
 8. **New image, same capabilities.** Sign the new image as in step 2. A
    flow-admin then runs
    `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`,

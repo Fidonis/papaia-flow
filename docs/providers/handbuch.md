@@ -466,9 +466,20 @@ den öffentlichen Schlüssel aus): Ein vorhandener Schlüssel bleibt erhalten.
    alle Namen der Liste. Stoppen und starten Sie danach die Add-ons aller
    dieser Anbieter, denn ein Anbieter liest sein Zertifikat beim Start. Die
    Signaturschlüssel bleiben, eine neue Registrierung ist nicht nötig. Ein
-   Name, den Sie aus der Liste nehmen, entzieht nichts: Der Betrieb widerruft
-   ein Zertifikat mit `flow-pki revoke` und der Seriennummer, die die Aktion
-   ausgegeben hat.
+   Name, den Sie aus der Liste nehmen, entzieht nichts. Um ein Zertifikat zu
+   entziehen, widerruft der Betrieb die Seriennummer, die die Aktion
+   ausgegeben hat, und startet papaia-flow erneut:
+
+   ```sh
+   image="$(docker inspect -f '{{.Config.Image}}' papaia-flow-flow-control-1)"
+   docker run --rm --network none --user 0:0 --cap-drop ALL \
+     -v papaia-flow_flow-pki:/pki --entrypoint flow-pki "$image" \
+     revoke <Seriennummer> --dir /pki/ca
+   papaia-ctl addon start papaia-flow
+   ```
+
+   flow-ingress und flow-control weisen den Anbieter dann ab. flow-worker ruft
+   ihn weiter auf; stoppen Sie deshalb auch sein Add-on.
 8. **Neues Image, gleiche Fähigkeiten.** Signieren Sie das neue Image wie in
    Schritt 2. Ein flow-admin führt dann
    `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`

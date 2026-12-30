@@ -280,6 +280,11 @@ def enrol(names: list[str], place: Place, link_addon: str = "") -> list[Enrolled
             fcntl.flock(parent, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise EnrolError("another run writes to this directory; try again after it") from exc
+        except OSError as exc:
+            raise EnrolError(
+                "the directory PAPAIA_FLOW_PROVIDER_DIR names cannot be locked"
+                f" ({exc.strerror}); use a local disk, not a network drive"
+            ) from exc
         for name in names:
             check_folder(parent, name)
         return [_enrol(name, authority, place, parent) for name in names]
