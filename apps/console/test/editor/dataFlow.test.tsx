@@ -63,6 +63,41 @@ describe("fields the form used to leave out", () => {
     expect(within(box).queryByText(/nichts weiter nötig/)).toBeNull();
   });
 
+  it("takes a file of an earlier step or its Base64 text in a file field of another system's action", async () => {
+    const schema = {
+      type: "object",
+      required: ["file_base64", "filename"],
+      properties: {
+        file_base64: { type: "string", contentEncoding: "base64", maxLength: 139810136, "x-accepts": "file" },
+        filename: { type: "string" },
+      },
+    };
+    const file = { reference: "${steps.put.output}", label: "Anhang", sample: "…", file: true };
+    const words = { reference: "${steps.text.output.pages}", label: "Seiten", sample: "…" };
+    for (const [lang, label, help] of [
+      ["de", "Datei", "Eine Datei aus einem früheren Schritt wählen oder ihren Inhalt als Base64-Text eingeben."],
+      ["en", "File", "Choose a file from an earlier step or enter its content as Base64 text."],
+    ] as const) {
+      expect(fieldsOf(schema, lang)[0]).toMatchObject({ kind: "value", accepts: "file", label, help, required: true, level: "main" });
+    }
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(<StepForm lang="de" step="Ablegen" title="" fields={fieldsOf(schema, "de")} values={{ filename: "a.pdf" }} sources={[words, file]} problems={[]} focus={null} onApply={onApply} onCancel={vi.fn()} />);
+    const box = form("Ablegen");
+    await user.click(within(box).getByRole("button", { name: "Wert für „Datei“ wählen …" }));
+    const offered = within(within(box).getByRole("group", { name: "Werte für „Datei“" })).getAllByRole("listitem");
+    expect(offered[0]?.textContent).toContain("Anhang");
+    await user.click(within(offered[0] as HTMLElement).getByRole("button"));
+    expect((box.querySelector('[id$="-f-file_base64"]') as HTMLInputElement).value).toBe("Anhang");
+    await user.click(within(box).getByRole("button", { name: /Übernehmen/ }));
+    expect(JSON.stringify(onApply.mock.calls[0])).toContain('"file_base64":"${steps.put.output}"');
+
+    await user.click(within(box).getByRole("button", { name: "Festen Wert für „Datei“ eingeben" }));
+    await user.type(box.querySelector('[id$="-f-file_base64"]') as HTMLElement, "MTIz");
+    await user.click(within(box).getByRole("button", { name: /Übernehmen/ }));
+    expect(JSON.stringify(onApply.mock.calls[1])).toContain('"file_base64":"MTIz"');
+  });
+
   it("shows optional nested values: parameters, headers, a body and attachments", () => {
     for (const [type, name, kind] of [
       ["sql/query@1", "params", "json"],

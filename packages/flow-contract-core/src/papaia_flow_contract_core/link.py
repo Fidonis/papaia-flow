@@ -22,6 +22,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import re
+from collections.abc import Collection
 from functools import cache
 from typing import Any
 from urllib.parse import quote
@@ -264,9 +265,12 @@ def fill_path(path: str, data: Any) -> tuple[str, dict[str, Any]]:
     return PLACEHOLDER.sub(one, path), rest
 
 
-def schema_problem(schema: dict[str, Any], value: Any) -> str | None:
+def schema_problem(
+    schema: dict[str, Any], value: Any, *, skip: Collection[tuple[str | int, ...]] = ()
+) -> str | None:
     """The first violation of a declared schema by ``value``: its place and
-    the rule, never the value itself (it may be personal data)."""
+    the rule, never the value itself (it may be personal data). Violations
+    at a place in ``skip`` do not count: its value is not there yet."""
     try:
         found = sorted(
             Draft202012Validator(schema, registry=_CLOSED).iter_errors(value),
@@ -274,6 +278,7 @@ def schema_problem(schema: dict[str, Any], value: Any) -> str | None:
         )
     except Exception:  # noqa: BLE001 - a schema that cannot be used admits nothing
         return "schema: unusable"
+    found = [e for e in found if tuple(e.absolute_path) not in skip]
     if not found:
         return None
     place = "/".join(str(p) for p in found[0].absolute_path) or "value"

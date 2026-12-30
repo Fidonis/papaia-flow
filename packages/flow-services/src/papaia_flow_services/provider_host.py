@@ -58,7 +58,8 @@
 an export (ADR 0080). They upload over the same mTLS and signing as the
 stream bridge, so the export needs ``FLOW_INGRESS_URL`` with the settings of
 the bridge; without them an export fails with ``permanent`` and everything
-else works.
+else works. ``link`` and ``mcp`` fetch the files a step hands to a file
+field over the same channel (ADR 0228).
 """
 
 from __future__ import annotations
@@ -167,8 +168,11 @@ def context_verifier(env: dict[str, str]) -> tuple[ContextVerifier | None, str]:
     return verifier, mode
 
 
-def artifact_client(name: str, env: dict[str, str]) -> FlowClient | None:
+def artifact_client(
+    name: str, env: dict[str, str], manifest: dict[str, Any] | None = None
+) -> FlowClient | None:
     """The provider's client of flow-ingress for artifacts (AR-62, ADR 0080, ADR 0096).
+    ``manifest`` is the registration of a bridge, which is no shipped provider.
     None when the delivery gives the provider no way there: the provider still
     starts, and a call that needs the channel is refused (``permanent``)."""
     missing = [
@@ -186,7 +190,7 @@ def artifact_client(name: str, env: dict[str, str]) -> FlowClient | None:
         stream_client(env),
         name,
         env.get("FLOW_INSTANCE", socket.gethostname()),
-        spec.manifest_digest(SHIPPED[name]),
+        spec.manifest_digest(SHIPPED[name] if manifest is None else manifest),
     )
 
 
@@ -247,7 +251,12 @@ def app_for(name: str, env: dict[str, str]) -> Any:
         verifier, mode = context_verifier(env)
         upstream = httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0))
         return mcp_bridge.create_app(
-            manifest, env["FLOW_MCP_URL"], upstream, context=verifier, context_mode=mode
+            manifest,
+            env["FLOW_MCP_URL"],
+            upstream,
+            context=verifier,
+            context_mode=mode,
+            artifacts=artifact_client(manifest["metadata"]["name"], env, manifest),
         )
     if name == "link":
         return link_app(env)
@@ -314,11 +323,13 @@ def link_app(env: dict[str, str]) -> Any:
     redeem = None
     if "FLOW_INGRESS_URL" in env:
         redeem = SecretRedeemer(stream_client(env), link.provider_id(addon), _certificate_key(env))
+    version = str(approved.get("version", "0.0.0"))
+    manifest = link.manifest_of(addon, version, approved["declaration"])
     trust = platform_context(env)
     timeout = httpx.Timeout(60.0, connect=10.0)
     return link_bridge.create_app(
         addon,
-        str(approved.get("version", "0.0.0")),
+        version,
         approved["declaration"],
         httpx.AsyncClient(timeout=timeout, follow_redirects=False),
         servers=servers,
@@ -328,6 +339,7 @@ def link_app(env: dict[str, str]) -> Any:
         platform=None
         if trust is None
         else httpx.AsyncClient(verify=trust, timeout=timeout, follow_redirects=False),
+        artifacts=artifact_client(manifest["metadata"]["name"], env, manifest),
     )
 
 

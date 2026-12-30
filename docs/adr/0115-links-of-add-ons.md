@@ -21,6 +21,9 @@ superseded_by: null
 > platform PKI (`FLOW_LINK_PLATFORM_CA`) and nothing else; without it such an
 > address gets no call, and a refused certificate fails the step with a TLS
 > error instead of a retry.
+>
+> Amended by ADR 0228 on 2026-12-30: a string field declared with
+> `contentEncoding: base64` also takes an artifact of the run.
 
 ## Context
 

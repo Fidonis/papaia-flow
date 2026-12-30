@@ -55,6 +55,16 @@ file mirrors the published releases.
   compose project. Anything else on it, a third network and a label for
   another provider stay errors (ADR 0229).
 
+- Links and MCP servers: a field an action declares as Base64 text
+  (`contentEncoding: base64`) takes a file of the run, such as a mail
+  attachment. The bridge fetches the file right before the call, checks size
+  and checksum and fills the field; the run record and the logs keep the
+  reference only. A file above 25 MiB or above what the field takes fails with
+  `file_too_large` before the call; so does one whose request the server of
+  the target refuses, such as a tool server with a bound of 4 MiB (a file of
+  about 3 MiB). The editor offers the files of earlier steps for such a
+  field; add-ons change nothing (ADR 0228). An example files the invoices of
+  a mailbox (`docs/examples/file-invoice.workflow.yaml`).
 - Links: an operation the platform catalog declares `via: rest` is called as
   REST, with its method and its path, at the address of its entry from the
   catalog (`FLOW_LINK_SERVERS` still wins). Path fields such as `{entry}` are
@@ -80,6 +90,14 @@ file mirrors the published releases.
 
 - Run view: the redacted view no longer shows a note "type null" for a run
   without notes.
+- Link bridge: its requests to flow-ingress no longer go to the proxy, which
+  refused them: the key of a connection can be redeemed (ADR 0228).
+- Link bridge and MCP bridge: the next attempt of a step runs when the last
+  one ended before anything was sent (the target or flow-ingress was not
+  connected). It got the old answer until the bridge restarted. Providers say
+  so with `ActionFailure(..., nothing_sent=True)`; every other answer is kept
+  for its key as before (ADR 0157, ADR 0228).
+
 - Settings: the connected services span the width as plain rows with their
   name, a quiet note and the state as a badge; the approval cards stand side
   by side below.

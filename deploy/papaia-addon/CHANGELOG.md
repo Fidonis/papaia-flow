@@ -4,6 +4,17 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+### Changed
+
+- `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file
+  of the run while it hands it to an action (ADR 0228).
+
+### Fixed
+
+- `provider-link` calls flow-ingress directly (`NO_PROXY`), as every other
+  provider does. Its requests went to flow-egress, which opens no way there,
+  so the key of a connection could not be redeemed.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

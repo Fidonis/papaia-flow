@@ -345,6 +345,44 @@ def test_forwarded_bearer_reaches_the_handler_and_never_an_answer() -> None:
     asyncio.run(go())
 
 
+@pytest.mark.parametrize("error_class", ["retryable", "rate_limited", "unknown_outcome"])
+@pytest.mark.parametrize("nothing_sent", [True, False])
+def test_only_an_answer_that_sent_nothing_lets_the_next_attempt_run(
+    error_class: str, nothing_sent: bool
+) -> None:
+    """ADR 0157: every attempt of a step brings the same key. The first answer
+    stands for it, unless the handler says that nothing was sent (ADR 0228)."""
+    seen: list[str] = []
+
+    async def echo(data: Any, call: dict[str, Any]) -> Any:
+        seen.append(call["execution_id"])
+        if len(seen) == 1:
+            raise ActionFailure(error_class, "not now", nothing_sent=nothing_sent)
+        return {"n": len(seen)}
+
+    async def go() -> None:
+        app = provider_app(MANIFEST, actions={"echo": echo})
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://p"
+        ) as http:
+            first, *later = [
+                (
+                    await http.post(
+                        "/v1/actions/echo", headers={"Idempotency-Key": "k"}, json=_call("k", {})
+                    )
+                ).json()
+                for _ in range(3)
+            ]
+        assert first["error"] == {"class": error_class, "message": "not now"}
+        if nothing_sent:
+            assert [a.get("output") for a in later] == [{"n": 2}, {"n": 2}]
+        else:
+            assert later == [first, first]
+            assert len(seen) == 1
+
+    asyncio.run(go())
+
+
 # -- refusals carry a reason code and leave one warning line (FLOW-112) ----------------
 
 REF = "R" * 43

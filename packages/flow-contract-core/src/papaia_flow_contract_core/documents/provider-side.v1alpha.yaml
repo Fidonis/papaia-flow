@@ -14,6 +14,8 @@ info:
     Rules every provider follows (checked by the conformance suite, AR-60):
 
     * the same idempotency key gives the same answer and at most one effect;
+      only a call the provider refused before anything was sent to its target
+      may run again with the key;
     * the deadline of a call is kept; a call past its deadline fails;
     * failures carry one of the error classes of AR-57;
     * no answer contains a secret of the connection;

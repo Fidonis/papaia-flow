@@ -47,14 +47,23 @@ secret reference redeemed for this call, SE-93); without it nothing is
 called. The decision whether a step may use a service action at all is
 Flow's (release analysis and claim), not the bridge's.
 
+Files (ADR 0228). A string field declared with ``contentEncoding: base64``
+also takes an artifact reference of the run; the bridge fetches the content
+over ``artifacts`` and fills the field right before the call
+(:mod:`papaia_flow_providers.file_fields`). A file never goes into a path or
+the query of a reading method.
+
 Error classes (AR-57): before the call was sent nothing happened
 (``retryable``); 401, 403, 404, 409 and 429 map to ``auth``, ``forbidden``,
 ``not_found``, ``conflict`` and ``rate_limited``; a lost answer or a 5xx of a
-call that does not only read is ``unknown_outcome``.
+call that does not only read is ``unknown_outcome``. 413 is refused before
+the target does anything: ``permanent``, for a call with a file
+``invalid_input`` (``file_too_large``).
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -68,9 +77,11 @@ from starlette.applications import Starlette
 
 from papaia_flow_contract import link
 from papaia_flow_contract.context import ContextVerifier
+from papaia_flow_providers.file_fields import Files, TooLargeForTarget
 from papaia_flow_providers.mcp_bridge import McpClient, McpError
 from papaia_flow_providers.outbound import read_limited
 from papaia_flow_sdk import ActionFailure, provider_app
+from papaia_flow_sdk.artifacts import Fetcher
 
 ANSWER_MAX_BYTES = 1024 * 1024
 QUERY_METHODS = ("GET", "DELETE")
@@ -124,12 +135,12 @@ def _tls_refused(url: str) -> ActionFailure:
     )
 
 
-def _check_input(action: Mapping[str, Any], data: Any) -> None:
-    """The input against the declared schema; the message names the place,
-    never a value."""
-    problem = link.schema_problem(action["input_schema"], data)
-    if problem:
-        raise ActionFailure("invalid_input", problem)
+def _checked(action: Mapping[str, Any], data: Any) -> Files:
+    """The input against the declared schema, with the files of the run it
+    names; a message names the place, never a value."""
+    files = Files(action["input_schema"], data)
+    files.check()
+    return files
 
 
 def _bearer(action: Mapping[str, Any], call: Mapping[str, Any]) -> str:
@@ -162,7 +173,7 @@ async def _tool(
     except McpError as exc:
         if _untrusted(exc):
             raise _tls_refused(url) from exc
-        raise ActionFailure(exc.error_class, exc.message) from exc
+        raise exc.failure() from exc
     finally:
         await client.close()
     content = result.get("content", [])
@@ -259,7 +270,7 @@ def _route(action: Mapping[str, Any], data: Any, run: Mapping[str, Any]) -> tupl
     return path, ({**rest, **run} if run else rest)
 
 
-async def _rest(  # noqa: PLR0913 - the parts of one call
+async def _rest(  # noqa: PLR0912, PLR0913 - one branch per answer, the parts of one call
     http: httpx.AsyncClient,
     action: Mapping[str, Any],
     data: Any,
@@ -299,13 +310,15 @@ async def _rest(  # noqa: PLR0913 - the parts of one call
     except httpx.ConnectError as exc:
         if _untrusted(exc):
             raise _tls_refused(base) from exc
-        raise ActionFailure("retryable", "not connected") from exc
+        raise ActionFailure("retryable", "not connected", nothing_sent=True) from exc
     except httpx.HTTPError as exc:
         raise ActionFailure(lost, type(exc).__name__) from exc
     if status in _HTTP_CLASS:
         raise ActionFailure(_HTTP_CLASS[status], f"the application answered {status}")
     if status >= 500:  # noqa: PLR2004
         raise ActionFailure(lost, f"the application answered {status}")
+    if status == httpx.codes.REQUEST_ENTITY_TOO_LARGE:
+        raise TooLargeForTarget(f"the application answered {status}")
     if status >= 300:  # noqa: PLR2004 - redirects and other client errors
         raise ActionFailure("permanent", f"the application answered {status}")
     if content is None:
@@ -328,11 +341,14 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
     context: ContextVerifier | None = None,
     context_mode: str = "enforce",
     platform: httpx.AsyncClient | None = None,
+    artifacts: Fetcher | None = None,
 ) -> Starlette:
     """The bridge of the link ``addon`` for its approved ``declaration``.
     ``servers`` maps the name of each declared tool server to its address.
     ``platform`` is the client for addresses inside the installation, which
-    trusts the platform CA and nothing else; None: they get no call."""
+    trusts the platform CA and nothing else; None: they get no call.
+    ``artifacts`` is the way to the files of the run (ADR 0228); None: a call
+    that names one is refused."""
     errors = link.declaration_errors(declaration) or link.problems(addon, declaration)
     if errors:
         raise ValueError("invalid declaration: " + "; ".join(errors[:5]))
@@ -357,6 +373,9 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
             + ", ".join(sorted(readable))
         )
 
+    # Calls with files are made one at a time: each holds its content.
+    turn = asyncio.Lock()
+
     def client(url: str) -> httpx.AsyncClient:
         """The client for ``url``: inside the installation the one of the
         platform CA, which must exist before anything is sent."""
@@ -373,18 +392,32 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
     def handler(action: Mapping[str, Any]) -> Any:
         async def run(data: Any, call: dict[str, Any]) -> Any:
             if action["via"] == "tools":
-                _check_input(action, data)
+                files = _checked(action, data)
                 url = servers[action["server"]]
                 through = client(url)
-                return await _tool(through, url, action, data, _bearer(action, call))
+                bearer = _bearer(action, call)
+
+                async def tool(complete: Any) -> Any:
+                    return await _tool(through, url, action, complete, bearer)
+
+                return await files.send(tool, artifacts, turn, call)
             data, filled = _run_fields(action, data)
-            _check_input(action, data)
+            files = _checked(action, data)
             base = _rest_address(action, call, servers, every=every)
-            path, data = _route(action, data, filled)
+            # Refuses a file in the path: the reference is no segment.
+            _route(action, files.data, filled)
+            if files.fields and action["method"] in QUERY_METHODS:
+                raise ActionFailure(
+                    "invalid_input", f"{files.fields[0].name}: a query takes no file"
+                )
             through = client(base)
-            return await _rest(
-                through, action, data, _bearer(action, call), call, base=base, path=path
-            )
+            bearer = _bearer(action, call)
+
+            async def rest(complete: Any) -> Any:
+                path, body = _route(action, complete, filled)
+                return await _rest(through, action, body, bearer, call, base=base, path=path)
+
+            return await files.send(rest, artifacts, turn, call)
 
         return run
 

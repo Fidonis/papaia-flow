@@ -75,6 +75,9 @@ Rules a declaration must meet, or it has no effect and Flow records
   [data_class]`, a field Flow fills with the class of the run; a section
   uses `base_url` (see "REST operations of the catalog" in
   docs/operations/links.md).
+- A string field of `input_schema` with `contentEncoding: base64` also takes a
+  file of the run; the bridge fills it with the content. Its `maxLength`
+  bounds the file (see "Files in an action" in docs/operations/links.md).
 - An action with `identity: person` names an address `https://`: over
   `http://` the token of the person would travel readable (`link.invalid`,
   reason `clear_text`). Under the security profile `kritis` this holds for

@@ -270,10 +270,10 @@ def test_without_no_proxy_the_call_inside_goes_to_the_proxy(
 def test_the_platform_client_skips_the_proxy_for_the_services_of_the_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The value of the add-on (NO_PROXY with the core's two TLS bridges)
-    leaves every other address with the proxy."""
+    """The value of the add-on (NO_PROXY with flow-ingress and the core's two
+    TLS bridges) leaves every other address with the proxy."""
     monkeypatch.setenv("HTTPS_PROXY", DEAD_PROXY)
-    monkeypatch.setenv("NO_PROXY", "qdrant-mcp-tls,qdrant-ingest-tls")
+    monkeypatch.setenv("NO_PROXY", "flow-ingress,qdrant-mcp-tls,qdrant-ingest-tls")
     platform = Ca(tmp_path, "platform-ca")
     context = provider_host.platform_context(
         {provider_host.LINK_PLATFORM_CA_ENV: str(platform.bundle)}

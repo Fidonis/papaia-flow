@@ -90,6 +90,12 @@ subscription only if the run's own event names it; it is refused with
 subflow or a batch chunk. Sections 2 to 6 are otherwise unchanged; aligning
 the hand-over and `batch@1` with the narrower rule is open (ADR 0125).
 
+## Amendment of 2026-12-30: files in the fields of an action (ADR 0228)
+
+The link bridge and the MCP bridge fetch an input artifact with the token of
+section 2 and fill a field declared with `contentEncoding: base64` with its
+content. Sections 2 to 6 are unchanged.
+
 ## Verification
 
 - `packages/flow-contract/tests/test_flow_side.py::test_artifact_upload_fetch_and_tokens`

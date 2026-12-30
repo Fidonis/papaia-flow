@@ -105,7 +105,11 @@ async def read(data: ReadInput, call: Call) -> Reading:
   Wiederholung mit demselben Idempotenzschlüssel hat keine zweite Wirkung)
   oder `at_most_once`.
   - Innerhalb eines Prozesses beantwortet das SDK einen wiederholten
-    Schlüssel aus dem Speicher.
+    Schlüssel aus dem Speicher. Flow sendet jeden Versuch eines Schritts mit
+    demselben Schlüssel, die erste Antwort gilt also weiter. Bricht Ihre
+    Funktion ab, bevor etwas an das Zielsystem ging, sagen Sie das:
+    `ActionFailure("retryable", "...", nothing_sent=True)`. Diese Antwort wird
+    nicht aufbewahrt, und der nächste Versuch führt Ihre Funktion erneut aus.
   - Über Neustarts hinweg muss Ihr Code den Schlüssel aufbewahren, meist im
     Zielsystem: `call["idempotency_key"]`.
 - **Fehler**: Lösen Sie `ActionFailure(error_class, message)` aus. Die

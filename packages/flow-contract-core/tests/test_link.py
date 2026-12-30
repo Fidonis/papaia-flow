@@ -182,6 +182,14 @@ def test_a_declared_schema_never_reads_outside_itself(tmp_path: Path) -> None:
     assert link.foreign_refs(dynamic) == ["http://127.0.0.1:9/a.json#node"]
 
 
+def test_a_place_that_is_filled_later_does_not_count() -> None:
+    schema = {"properties": {"a": {"type": "string"}, "b": {"items": {"type": "integer"}}}}
+    value = {"a": {}, "b": ["x"]}
+    assert link.schema_problem(schema, value) == "a: type"
+    assert link.schema_problem(schema, value, skip={("a",)}) == "b/0: type"
+    assert link.schema_problem(schema, value, skip={("a",), ("b", 0)}) is None
+
+
 def test_clear_text_addresses_are_named() -> None:
     """An action with the person's identity never calls ``http://``; with
     ``every`` no action does (profile kritis)."""

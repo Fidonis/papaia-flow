@@ -1549,6 +1549,7 @@
   "editor.valueHelp": "Type a text or choose a value. Structured data goes in curly or square brackets.",
   "editor.listHelp": "Separate several values with commas.",
   "field.file": "File",
+  "field.fileHelp": "Choose a file from an earlier step or enter its content as Base64 text.",
   "field.base64": "Give the content directly (Base64)",
   "origin.groupTrigger": "Trigger",
   "origin.groupStep": "Step “{step}”",

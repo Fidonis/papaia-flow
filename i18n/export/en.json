@@ -7750,6 +7750,11 @@
     "kind": "text"
   },
   {
+    "key": "console.field.fileHelp",
+    "text": "Choose a file from an earlier step or enter its content as Base64 text.",
+    "kind": "text"
+  },
+  {
     "key": "console.field.base64",
     "text": "Give the content directly (Base64)",
     "kind": "text"

@@ -51,14 +51,19 @@ FLOW_PREFIX = "/provider/v1"
 
 
 class ActionFailure(Exception):  # noqa: N818 - part of the toolkit's vocabulary
-    """Raised by an action handler; ``error_class`` is one of AR-57."""
+    """Raised by an action handler; ``error_class`` is one of AR-57.
 
-    def __init__(self, error_class: str, message: str = "") -> None:
+    ``nothing_sent`` says that the handler stopped before the call went to its
+    target. Such an answer is not kept for the idempotency key of the
+    call: the next attempt with the same key runs the handler again."""
+
+    def __init__(self, error_class: str, message: str = "", *, nothing_sent: bool = False) -> None:
         if error_class not in limits.ERROR_CLASSES:
             raise ValueError(f"unknown error class {error_class!r}")
         super().__init__(message or error_class)
         self.error_class = error_class
         self.message = message
+        self.nothing_sent = nothing_sent
 
 
 # -- provider side -------------------------------------------------------------
@@ -226,10 +231,12 @@ async def _traced(
     traceparent: str | None,
     work: Awaitable[Any],
     remaining: float,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], bool]:
     """Run one action within its deadline, as a span that continues the
     worker's ``traceparent``, and count its outcome (OP-29, ADR 0081). Neither
-    the span nor the counter carries input or output."""
+    the span nor the counter carries input or output. Returns the answer and
+    whether it is kept for the idempotency key."""
+    keep = True
     parent = tracing.TraceContext.parse(traceparent)
     with tel.tracer.span("flow.provider.action", parent, tracing.SERVER) as span:
         with contextlib.suppress(tracing.AttributeRefusedError):
@@ -238,6 +245,7 @@ async def _traced(
             answer = {"status": "succeeded", "output": await asyncio.wait_for(work, remaining)}
         except ActionFailure as exc:
             answer = _failed(exc.error_class, exc.message)
+            keep = not exc.nothing_sent
             if exc.error_class in ("auth", "forbidden"):
                 _refusal("action", name, exc.error_class, HANDLER)
         except TimeoutError:
@@ -245,7 +253,7 @@ async def _traced(
         outcome = answer["error"]["class"] if "error" in answer else "succeeded"
         span.set("flow.outcome", outcome)
     tel.action(name, outcome)
-    return answer
+    return answer, keep
 
 
 def provider_app(  # noqa: PLR0915 - one closure per route
@@ -267,7 +275,9 @@ def provider_app(  # noqa: PLR0915 - one closure per route
     raises :class:`ActionFailure`. It must itself make its effect idempotent
     for the idempotency key in ``call`` when it is ``idempotent`` across
     process restarts; within a process the app answers a repeated key from
-    its memory without calling the handler again.
+    its memory without calling the handler again. The one answer it does not
+    keep is an :class:`ActionFailure` with ``nothing_sent``: every attempt of
+    a step brings the same key (ADR 0157), and this one did nothing yet.
 
     A call whose connection carries a ``secret_ref`` is redeemed with
     ``redeem`` before the handler runs; the handler finds the values in
@@ -371,6 +381,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
             error = refused["error"]
             return _refused(name, error["class"], error["message"])
         secret_values = _secrets(call.get("connection"))
+        keep = True
         if forward_bearer:
             auth = request.headers.get("authorization", "")
             bearer = auth[7:] if auth.startswith("Bearer ") else ""
@@ -391,7 +402,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
                 _refusal("action", name, "retryable", "deadline_passed")
                 answer = _failed("retryable", "deadline passed before the start")
             else:
-                answer = await _traced(
+                answer, keep = await _traced(
                     telemetry or TELEMETRY,
                     name,
                     request.headers.get(tracing.HEADER),
@@ -400,7 +411,8 @@ def provider_app(  # noqa: PLR0915 - one closure per route
                 )
         answer = _scrub({**answer, "execution_id": execution_id}, secret_values)
         executions[execution_id] = _Execution(answer, scoped)
-        by_key[scoped] = execution_id
+        if keep:
+            by_key[scoped] = execution_id
         return JSONResponse(answer)
 
     async def get_execution(request: Request) -> Response:

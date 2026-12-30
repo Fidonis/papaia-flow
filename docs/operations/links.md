@@ -271,7 +271,7 @@ to the hosts of the approved connections of that add-on.
 | `FLOW_LINK_BRIDGES` | `PAPAIA_FLOW_LINK_BRIDGES` | read by flow-control: `<provider>=https://provider-link:8443` |
 | `FLOW_PLATFORM_CATALOG` | fixed (`$PAPAIA_CONFIG_DIR/platform/services.json`) | read by flow-control: the platform catalog, the source of links in the stack; unset stand-alone |
 | `FLOW_ADDON_DIR` | none (stand-alone only) | read by flow-control: directory of a delivery with workflow files, provider manifests and `flow:` sections |
-| `FLOW_INGRESS_URL`, `FLOW_SIGNING_SECRET` | fixed | where the bridge redeems secrets of connections |
+| `FLOW_INGRESS_URL`, `FLOW_SIGNING_SECRET` | fixed | where the bridge redeems secrets of connections and fetches files of the run (ADR 0228) |
 
 ```sh
 flow link show archive --declaration > integration/papaia-flow/link/declaration.json
@@ -297,16 +297,78 @@ The bridge reaches the core's TLS bridges of the search server
 network, not through flow-egress (ADR 0198, decision 6 and addendum): the
 add-on names the network `${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link`
 (`<base>.61.0/24`), the core attaches each of them to it while its pairing
-counts, and `provider-link` sets `NO_PROXY: qdrant-mcp-tls,qdrant-ingest-tls`;
-every other address still leaves through flow-egress. `flow-doctor` accepts
-these two core services there and refuses any other foreign member. Before, the network was `<project>_flow-p-link` on
-`<base>.60.0/24`; `addon upgrade` creates the new one and removes the old one
-by itself, and a firewall or address plan naming the old range follows the
-move.
+counts, and `provider-link` sets `NO_PROXY:
+flow-ingress,qdrant-mcp-tls,qdrant-ingest-tls`; every other address still
+leaves through flow-egress. `flow-doctor` accepts these two core services there
+and refuses any other foreign member. Before, the network was
+`<project>_flow-p-link` on `<base>.60.0/24`; `addon upgrade` creates the new
+one and removes the old one by itself, and a firewall or address plan naming
+the old range follows the move.
 
 The compose file holds one bridge; a
 second add-on with actions needs a copy of the service with its own
 network (open point of ADR 0118).
+
+### Files in an action
+
+A field an action declares as a string with `contentEncoding: base64` takes a
+file of the run as well as Base64 text (ADR 0228). The add-on changes nothing;
+the editor offers "Datei" with the files of earlier steps for such a field.
+The example files the invoices of a mailbox, a PDF as well as a photo (JPEG),
+with `upload_document` of the document archive; the whole workflow is
+[docs/examples/file-invoice.workflow.yaml](../examples/file-invoice.workflow.yaml):
+
+```yaml
+- id: fetch
+  type: mail/attachment@1
+  connection: invoice-mailbox
+  input: {message: "${trigger.data.ref}", index: "${item.index}"}
+- id: file
+  type: paperless_documents/upload_document@1
+  input:
+    file_base64: "${steps.fetch.output.artifact}"
+    filename: "${steps.fetch.output.name}"
+```
+
+- **Which file.** Only an artifact of the run (ADR 0096); any other fails
+  with `artifact_not_of_run` before the bridge is called. The value must be
+  the reference alone, not text around it.
+- **How large.** At most 25 MiB for all files of one call, and no more than
+  the `maxLength` of the field takes as Base64. The server of the target may
+  take less: a tool server built on the `mcp` library 1.30.0 refuses a request
+  above 4 MiB, which is a file above about 3 MiB. The bridge cannot know that
+  bound before the call; raise it at the target.
+- **What stays.** The run record and the logs hold the reference, never the
+  content. When the target gives the content back in its answer or its error,
+  `[file content]` stands in its place.
+- **Whose rights.** The target decides over the identity of the action, as
+  for every other call.
+- **Not in an address.** A field of the path or of the query of a reading
+  method takes no file.
+
+A `try` catches these errors; in all of them the target did nothing:
+
+| Class | Message starts with | Meaning |
+|---|---|---|
+| `invalid_input` | `file_too_large: <field>` | above 25 MiB or above what the field takes |
+| `invalid_input` | `file_too_large: <field>: the target takes no request of this size` | the server of the target refused the size of the request (413) before it read it |
+| `invalid_input` | `file_not_handed_over: <field>` | the call does not come from a step of a run (a test run, a compensation) |
+| `permanent` | `file_unavailable: <field>` | the file expired (24 h), changed, or the bridge has no way to flow-ingress |
+| `retryable` | `file_unavailable: <field>` | flow-ingress did not answer |
+| `retryable` | `busy` | files of other calls took more than half of the step's time or more than four minutes; the bridge hands over one call with files at a time |
+
+Flow repeats a `retryable` error only for a step that names an
+`idempotency_key`. A step without one is not repeated: the run is held
+("Angehalten") and goes on when a person continues it. Inside a `try` the
+`catch` runs instead of the hold, also for `busy` and `file_unavailable`: the
+example then files nothing and tells the role `accounting`, who files that
+invoice by hand. With `idempotency_key` a repeat after an unclear answer may
+file a document twice in a target that does not know the key; the tool call
+does not carry it.
+
+The bridge of an MCP server (`FLOW_PROVIDER=mcp`) does the same; it needs
+`FLOW_INGRESS_URL`, `FLOW_SIGNING_SECRET` and `FLOW_SERVICE_CA` like the link
+bridge.
 
 ### REST operations of the catalog
 

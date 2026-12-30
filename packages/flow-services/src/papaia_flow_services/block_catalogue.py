@@ -16,6 +16,7 @@ from typing import Any
 
 from papaia_flow_contract import link
 from papaia_flow_definition.schema import BUILTIN_STEP_TYPES, BUILTIN_TRIGGER_TYPES, CONTROL_TYPES
+from papaia_flow_providers.file_fields import takes_file
 from papaia_flow_providers.form_texts import block_texts
 from papaia_flow_services.block_texts import texts_of
 from papaia_flow_services.builtin_forms import SETTINGS_ON_STEP, form_of, output_of
@@ -116,6 +117,21 @@ def _builtin() -> list[dict[str, Any]]:
     return out
 
 
+def _with_files(schema: Any) -> Any:
+    """The input schema of an action a bridge executes: a field the bridge
+    fills with a file of the run says so (``x-accepts: file``, ADR 0228), so
+    the editor offers one. The registration and its hash stay as they are."""
+    fields = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(fields, dict):
+        return schema
+    marked = {
+        name: {**field, "x-accepts": "file"}
+        for name, field in fields.items()
+        if isinstance(field, dict) and takes_file(field, schema)
+    }
+    return {**schema, "properties": {**fields, **marked}} if marked else schema
+
+
 def _manifest(
     manifest: dict[str, Any], origin: str, declaration: dict[str, Any] | None = None
 ) -> list[dict[str, Any]]:
@@ -125,6 +141,9 @@ def _manifest(
     # The provider acts through a connection (its account or server): the
     # editor says so when the folder offers none (``connects``).
     connects = "connection" in spec
+    # Actions of links and MCP servers run in a bridge of Flow (ADR 0228); a
+    # provider reads its input itself.
+    bridged = origin == "link" or manifest["metadata"].get("vendor") == "mcp"
     out: list[dict[str, Any]] = []
 
     def own(name: str) -> dict[str, Any]:
@@ -170,7 +189,9 @@ def _manifest(
                 # What a link says the action is for (ADR 0194).
                 "tags": sorted(declaration_of.get("tags") or []),
                 "connects": connects,
-                "input_schema": action.get("input_schema", {}),
+                "input_schema": _with_files(action.get("input_schema", {}))
+                if bridged
+                else action.get("input_schema", {}),
                 "output_schema": action.get("output_schema", {}),
             }
         )

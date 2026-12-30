@@ -7,6 +7,7 @@ The first part needs no database; the API part needs ``FLOW_TEST_DSN``.
 
 from __future__ import annotations
 
+import copy
 import re
 import uuid
 from dataclasses import replace
@@ -16,6 +17,7 @@ import pytest
 from api_support import api_rig, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
 
+from papaia_flow_providers import mcp_bridge
 from papaia_flow_release.environment import Environment
 from papaia_flow_release.routes import policy_from
 from papaia_flow_services import block_catalogue, connected_services, notifications, workflows
@@ -265,6 +267,44 @@ def test_actions_of_an_addon_without_a_bridge_are_locked_its_events_are_not() ->
         "reason": block_catalogue.NO_BRIDGE,
     }
     assert all("locked" not in e for e in listed("https://bridge:8443").values())
+
+
+def test_a_field_a_bridge_fills_with_a_file_says_so_and_no_other() -> None:
+    """ADR 0228: only the bridges of Flow resolve a file in a Base64 field; a
+    provider that reads its input itself is offered as it declares it."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "file_base64": {"type": "string", "contentEncoding": "base64"},
+            "thumb": {"anyOf": [{"$ref": "#/$defs/image"}, {"type": "null"}]},
+            "filename": {"type": "string"},
+        },
+        "$defs": {"image": {"type": "string", "contentEncoding": "base64"}},
+    }
+    tool = {"name": "upload", "inputSchema": schema}
+    served = mcp_bridge.manifest_from_tools("Archive", [tool]).manifest
+    kept = copy.deepcopy(served)
+    other = copy.deepcopy(served)
+    other["metadata"] |= {"name": "own_provider", "vendor": "example"}
+
+    def fields(manifest: dict[str, Any], links: list[dict[str, Any]]) -> dict[str, Any]:
+        name = manifest["metadata"]["name"]
+        row = {"name": name, "state": "accepted", "manifest": manifest, "endpoint": "https://b"}
+        listed = block_catalogue.entries([row], links)
+        found: dict[str, Any] = next(e for e in listed if e["type"] == f"{name}/upload@1")
+        return {k: f.get("x-accepts") for k, f in found["input_schema"]["properties"].items()}
+
+    marked = {"file_base64": "file", "thumb": "file", "filename": None}
+    link_row = {
+        "provider": "own_provider",
+        "addon": "own-provider",
+        "state": "active",
+        "approved_declaration": None,
+    }
+    assert fields(served, []) == marked
+    assert fields(other, [link_row]) == marked
+    assert fields(other, []) == dict.fromkeys(marked)
+    assert served == kept  # the registration, so its hash, stays
 
 
 def test_the_tool_block_is_locked_until_an_mcp_server_is_registered() -> None:
