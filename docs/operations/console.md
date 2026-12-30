@@ -612,6 +612,15 @@ Under "Arbeiten" the console shows "Meine Aufgaben" (`/tasks`),
   shared with the person and one that does not exist get the same 403. The
   run starts with the person as `started_by` and trigger `form`; the
   `Idempotency-Key` of the page makes a double click one run.
+- A send that is refused keeps the entries on the page and says why (#268):
+  the text, next step and code of flow-api's error, or that Flow is not
+  reachable. "Diese Seite gibt es nicht, oder Sie dürfen sie nicht sehen."
+  stands for 403 and 404 only. When the session ended (401, or a sign-in in
+  another tab), "Erneut anmelden" leads to the sign-in and back to the form:
+  the entries and the `Idempotency-Key` wait in the session storage of the tab,
+  bound to the account, and are removed as soon as the form is open again.
+  Secret entries are never stored. Nothing is sent by itself; the key makes the
+  second send start at most one run.
 - A field whose property in the `input_schema` carries `writeOnly: true` is
   "geheim" (FLO-53-A6): `GET /api/v1/forms` lists it with `"secret": true`,
   the page masks it while it is filled in (`type="password"`, no autofill),

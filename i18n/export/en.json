@@ -1550,6 +1550,56 @@
     "kind": "text"
   },
   {
+    "key": "console.forms.signedOut",
+    "text": "Your sign-in has ended.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.kept",
+    "text": "Your entries are kept.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.signIn",
+    "text": "Sign in again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.signInAndSend",
+    "text": "Sign in again and then send the form once more.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.refused",
+    "text": "The form was not accepted.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.tooMany",
+    "text": "Too many requests are coming in right now.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.sendLater",
+    "text": "Send the form once more in a few minutes; it starts at most one run.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.openLater",
+    "text": "Reload the page in a few minutes.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.restored",
+    "text": "Your entries are back. Check them and send the form.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.secretsGone",
+    "text": "Secret entries were not kept; please enter them again.",
+    "kind": "text"
+  },
+  {
     "key": "console.form.incomplete",
     "text": "The form is not complete yet. Your entries are kept. Correct the marked fields and send again.",
     "kind": "text"

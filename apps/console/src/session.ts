@@ -7,6 +7,8 @@ export type SessionState =
   | {
       readonly kind: "signed-in";
       readonly name: string;
+      /** The account name; the display name does not tell two persons apart. */
+      readonly user?: string;
       readonly roles: readonly string[];
       readonly csrf: string;
       readonly contact?: string | null;
@@ -58,7 +60,8 @@ export async function readSession(fetcher: Fetch = fetch): Promise<SessionState>
     return { kind: "no-access", name, contact: plain(body.contact), reference: plain(body.correlation_id) ?? "", csrf };
   }
   const roles = Array.isArray(body.roles) ? body.roles.filter((r): r is string => typeof r === "string") : [];
-  return { kind: "signed-in", name, roles, csrf, contact: plain(body.contact) };
+  const user = plain(body.user);
+  return { kind: "signed-in", name, ...(user === null ? {} : { user }), roles, csrf, contact: plain(body.contact) };
 }
 
 /** Where the browser goes to sign in, coming back to `here` afterwards. */

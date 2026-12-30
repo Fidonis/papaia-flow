@@ -4,7 +4,8 @@ import { Confirm } from "./Confirm";
 import { readFigures, WorkflowFigures } from "./Figures";
 import { text } from "./i18n";
 import { formatWhen } from "./labels";
-import { Alert, Badge, ErrorBlock, Loading, Message, StatePage } from "./kit";
+import { Alert, Badge, ErrorBlock, Loading, Message } from "./kit";
+import { RefusedLoad } from "./RefusedLoad";
 import { Compare } from "./Review";
 import { libraryWorkflows, type WorkflowChoice } from "./RunList";
 import { compareLines, judgeVersion, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
@@ -172,7 +173,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
     return <Loading lang={lang} />;
   }
   if (versions.kind === "refused") {
-    return <StatePage lang={lang} lines={[text(lang, "run.notFound")]} />;
+    return <RefusedLoad lang={lang} refusal={versions} />;
   }
 
   const compare = async () => {
