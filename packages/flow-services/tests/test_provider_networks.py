@@ -612,10 +612,10 @@ def test_doctor_still_holds_the_first_network_to_its_rules() -> None:
 
 def _warning(container: str, net: str) -> str:
     return (
-        f"{container} stands next to provider meter and also on network {net}, which leads outside"
-        " the add-on. If it forwards requests, the provider can reach targets that flow-egress does"
-        " not allow. Check that this service is no proxy, or take it off one of the two networks"
-        " (ADR 0229)."
+        f"provider meter can reach {container} over the networks of its add-on, and"
+        f" {container} also stands on network {net}, which leads outside the add-on. If it"
+        " forwards requests, the provider can reach targets that flow-egress does not allow."
+        f" Check that this service is no proxy, or take it off {net} (ADR 0229)."
     )
 
 

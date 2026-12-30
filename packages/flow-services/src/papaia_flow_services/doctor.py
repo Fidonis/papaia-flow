@@ -416,10 +416,10 @@ def _look(project: str, run: Docker) -> Report:
                     " the provider (flow-provider-networks, ADR 0101)"
                 )
         report.warnings.setdefault(provider, []).extend(
-            f"{neighbour} stands next to provider {provider} and also on network {leg}, which"
-            " leads outside the add-on. If it forwards requests, the provider can reach targets"
-            " that flow-egress does not allow. Check that this service is no proxy, or take it"
-            " off one of the two networks (ADR 0229)."
+            f"provider {provider} can reach {neighbour} over the networks of its add-on, and"
+            f" {neighbour} also stands on network {leg}, which leads outside the add-on. If it"
+            " forwards requests, the provider can reach targets that flow-egress does not allow."
+            f" Check that this service is no proxy, or take it off {leg} (ADR 0229)."
             for neighbour, leg in report.outside.get(provider, [])
         )
         errors.extend(_default_routes(run, cname))
