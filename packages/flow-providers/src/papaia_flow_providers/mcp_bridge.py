@@ -31,15 +31,24 @@ Error classes (AR-57):
   - 401, 403, 404 and 429 map to ``auth``, ``forbidden``, ``not_found`` and
     ``rate_limited``;
 - after ``tools/call`` was sent, a lost answer is ``unknown_outcome``;
+- a server that refuses the size of a request (413) did nothing:
+  ``permanent``, for a call with a file ``invalid_input`` (``file_too_large``);
 - JSON-RPC ``-32602`` is ``invalid_input`` and ``-32601`` is ``not_found``;
 - a tool result with ``isError`` is ``permanent``.
 
 Input is checked against the required and closed properties of the approved
 schema before anything is sent. The server checks the rest.
+
+Files (ADR 0228). A string field the approved schema declares with
+``contentEncoding: base64`` also takes an artifact reference of the run; the
+bridge fetches the content over ``artifacts`` and fills the field right
+before the call (:mod:`papaia_flow_providers.file_fields`). The complete
+input of such a call is checked against the approved schema.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import hashlib
 import json
@@ -53,7 +62,9 @@ from starlette.applications import Starlette
 
 from papaia_flow_contract import limits, spec
 from papaia_flow_contract.context import ContextVerifier
+from papaia_flow_providers.file_fields import Files, TooLargeForTarget
 from papaia_flow_sdk import ActionFailure, provider_app
+from papaia_flow_sdk.artifacts import Fetcher
 
 PROTOCOL_VERSION = "2025-06-18"
 SESSION_HEADER = "Mcp-Session-Id"
@@ -184,10 +195,20 @@ def _missing_or_closed(schema: Mapping[str, Any], data: Any) -> str | None:
 
 
 class McpError(Exception):
-    def __init__(self, error_class: str, message: str) -> None:
+    def __init__(self, error_class: str, message: str, *, too_large: bool = False) -> None:
         super().__init__(message)
         self.error_class = error_class
         self.message = message
+        # The server refused the size of the request before it read it.
+        self.too_large = too_large
+
+    def failure(self) -> ActionFailure:
+        if self.too_large:
+            return TooLargeForTarget(self.message)
+        # ``retryable`` is only raised before ``tools/call`` left (AR-57).
+        return ActionFailure(
+            self.error_class, self.message, nothing_sent=self.error_class == "retryable"
+        )
 
 
 _HTTP_CLASS = {401: "auth", 403: "forbidden", 404: "not_found", 429: "rate_limited"}
@@ -235,7 +256,11 @@ class McpClient:
             cls = "unknown_outcome" if sent_effect else "retryable"
             raise McpError(cls, f"MCP server answered {r.status_code}")
         if r.status_code >= 400:  # noqa: PLR2004
-            raise McpError("permanent", f"MCP server answered {r.status_code}")
+            raise McpError(
+                "permanent",
+                f"MCP server answered {r.status_code}",
+                too_large=r.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE,
+            )
         return r
 
     async def _bounded(self, body: dict[str, Any]) -> httpx.Response:
@@ -354,9 +379,15 @@ def create_app(
     *,
     context: ContextVerifier | None = None,
     context_mode: str = "enforce",
+    artifacts: Fetcher | None = None,
 ) -> Starlette:
-    """The bridge for the approved ``manifest`` of the MCP server at ``url``."""
+    """The bridge for the approved ``manifest`` of the MCP server at ``url``.
+    ``artifacts`` is the way to the files of the run (ADR 0228); None: a call
+    that names one is refused."""
     approved = {a["name"]: a for a in manifest["spec"].get("actions", [])}
+
+    # Calls with files are made one at a time: each holds its content.
+    turn = asyncio.Lock()
 
     def handler(name: str) -> Any:
         async def call_tool(data: Any, call: dict[str, Any]) -> Any:
@@ -364,7 +395,18 @@ def create_app(
             problem = _missing_or_closed(action["input_schema"], data)
             if problem:
                 raise ActionFailure("invalid_input", problem)
-            client = McpClient(http, url, str(call.get("bearer") or ""))
+            files = Files(action["input_schema"], data)
+            if files.fields:
+                files.check()
+            bearer = str(call.get("bearer") or "")
+
+            async def tool(complete: Any) -> Any:
+                return await sent(action, complete, bearer)
+
+            return await files.send(tool, artifacts, turn, call)
+
+        async def sent(action: Mapping[str, Any], data: Any, bearer: str) -> Any:
+            client = McpClient(http, url, bearer)
             try:
                 await client.open()
                 live = [t for t in await client.tools() if provider_name(t.get("name", "")) == name]
@@ -378,7 +420,7 @@ def create_app(
                     sent_effect=True,
                 )
             except McpError as exc:
-                raise ActionFailure(exc.error_class, exc.message) from exc
+                raise exc.failure() from exc
             finally:
                 await client.close()
             content = result.get("content", [])

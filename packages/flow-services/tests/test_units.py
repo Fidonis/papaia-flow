@@ -234,6 +234,69 @@ def test_provider_host_gives_sql_and_docs_an_artifact_channel(
     assert provider_host.app_for("docs", env) is not None
 
 
+def test_provider_host_gives_the_bridges_an_artifact_channel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """ADR 0228: the link bridge and the MCP bridge fetch files of the run
+    under the name of their registration."""
+    from papaia_flow_contract import spec  # noqa: PLC0415
+    from papaia_flow_providers import link_bridge, mcp_bridge  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        provider_host, "stream_client", lambda env, limits=None: httpx.AsyncClient()
+    )
+    monkeypatch.setattr(provider_host, "_certificate_key", lambda env: object())
+    given: dict[str, dict[str, Any]] = {}
+    for name, module in (("link", link_bridge), ("mcp", mcp_bridge)):
+        monkeypatch.setattr(
+            module, "create_app", lambda *a, name=name, **kw: given.setdefault(name, kw)
+        )
+    manifest = mcp_bridge.manifest_from_tools("Archive", [{"name": "upload"}]).manifest
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), "utf-8")
+    declaration = {
+        "api": 1,
+        "source": "urn:papaia:addon:paper-archive",
+        "actions": [
+            {
+                "name": "upload",
+                "version": 1,
+                "title": {"de": "Ablegen", "en": "File"},
+                "via": "tools",
+                "server": "archive-tools",
+                "tool": "upload",
+                "identity": "service",
+                "effect": "write",
+                "input_schema": {"type": "object"},
+                "output_schema": {"type": "object"},
+            }
+        ],
+    }
+    (tmp_path / "declaration.json").write_text(
+        json.dumps({"version": "1.0.0", "declaration": declaration}), "utf-8"
+    )
+    env = {
+        "FLOW_INGRESS_URL": "https://flow-ingress:8443",
+        "FLOW_INSTANCE": "bridge-1",
+        "FLOW_SIGNING_SECRET": "/run/flow/signing.secret",
+        "FLOW_SERVICE_CA": "/run/flow/service-ca.pem",
+        "FLOW_CONTEXT_MODE": "off",
+        "FLOW_MCP_MANIFEST": str(tmp_path / "manifest.json"),
+        "FLOW_MCP_URL": "http://archive/mcp",
+        "FLOW_LINK_ADDON": "paper-archive",
+        "FLOW_LINK_DECLARATION": str(tmp_path / "declaration.json"),
+    }
+    provider_host.app_for("mcp", env)
+    provider_host.app_for("link", env)
+    assert given["mcp"]["artifacts"].provider == "archive"
+    assert given["mcp"]["artifacts"].manifest_digest == spec.manifest_digest(manifest)
+    assert given["link"]["artifacts"].provider == "paper_archive"
+    # Without the channel the bridge starts; a call that names a file is refused.
+    given.clear()
+    del env["FLOW_INGRESS_URL"]
+    provider_host.app_for("link", env)
+    assert given["link"]["artifacts"] is None
+
+
 def test_a_provider_without_a_signing_secret_starts_without_an_artifact_channel(
     tmp_path: Path,
 ) -> None:
