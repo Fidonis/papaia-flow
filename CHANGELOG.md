@@ -107,6 +107,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Editor: a folded lane keeps a frame of one line instead of standing
+  empty beside long neighbours; the summary of a test run with one step
+  reads "1 Schritt"; the wide editor head keeps the words of its tools
+  (undo and redo as symbols), so it stays one line at 1600 px.
 - Run view: the redacted view no longer shows a note "type null" for a run
   without notes.
 - Link bridge: its requests to flow-ingress no longer go to the proxy, which
