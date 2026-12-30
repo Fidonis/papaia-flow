@@ -12,6 +12,21 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: large workflows are quicker to find one's way in. "Schritt
+  suchen" in the head, or Ctrl+K (Cmd+K on a Mac) outside a field, opens a
+  combobox that finds a step by its title, its block or its id, with its
+  number of problems; Enter opens the step's settings. Each lane with steps
+  (a case, "Sonst", a loop's body, an error path) folds on the canvas to one
+  line with the number of its steps and their problems; the folds are a view
+  of this browser, never part of the definition, and a lane opens again by
+  itself for a step shown inside it. F8 and Shift+F8, or "Nächstes" and
+  "Voriges" in the list of problems, go from problem to problem. The head of
+  the editor is one line: on a wide screen the page's own heading is kept
+  for assistive technology only, the tools of the head show their symbols
+  with their names as tooltip on a narrower head, the state of the draft
+  keeps one line, and why the submission waits is its tooltip and is shown
+  on a press of the button. The canvas starts 137 px higher at 1600 px and
+  153 px higher at 1280 px.
 - Editor: the test loop is quicker. "Erneut testen" in the panel of a test
   run, and Ctrl+Enter (Cmd+Enter on a Mac) anywhere outside a field, run the
   last test run again with its input, without the form; without a test run

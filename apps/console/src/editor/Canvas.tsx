@@ -8,6 +8,7 @@
 
 import "@xyflow/react/dist/base.css";
 import "./canvas.css";
+import "./bigFlows.css";
 import {
   createContext,
   useCallback,
@@ -129,6 +130,8 @@ export interface CanvasActions {
   readonly testUntil?: (id: string) => void;
   /** Whether a test run can stop after the step. */
   readonly stops?: (id: string) => boolean;
+  /** Lanes folded to one line (folds.ts): which are, and folding or unfolding one. */
+  readonly folds?: { readonly folded: ReadonlySet<string>; readonly toggle: (key: string) => void };
   /** A test run is shown: the canvas is read-only, yet the menu of a step
    * offers its settings (which close the test run) and "Bis hier testen". */
   readonly trialMenu?: boolean;
@@ -721,12 +724,61 @@ function LaneNameNode({ data }: NodeProps): ReactElement {
   const full = name.kind === "case" && name.when !== "" && conditionWords(lang, name.when, actions?.subjectLabel) === null ? `${words}: ${name.when}` : words;
   // The name may be cut off on its frame: its full text is its accessible
   // name (a note carries one), the tooltip shows it to the pointer.
+  const fold = (data as { fold?: { key: string; folded: boolean } }).fold;
   return (
     <div className="flow-editor-lane-label" data-lane={name.kind}>
       <span className="flow-editor-lane-name" role="note" aria-label={full} title={full}>
         {words}
       </span>
+      {fold !== undefined && !fold.folded && actions?.folds !== undefined && (
+        <button
+          type="button"
+          className={`${classes.btn} flow-editor-lane-fold nodrag nopan`}
+          data-pk-variant="ghost"
+          // The name's node takes no pointer; its button does.
+          style={{ pointerEvents: "all" }}
+          aria-expanded="true"
+          aria-label={text(lang, "editor.foldLane", { lane: full })}
+          title={text(lang, "editor.foldLane", { lane: full })}
+          onClick={() => actions.folds?.toggle(fold.key)}
+        >
+          <Icon name="chevron-up" size="sm" />
+        </button>
+      )}
     </div>
+  );
+}
+
+/** A folded lane: one line with its name, the number of its steps and their problems. */
+function FoldedNode({ data }: NodeProps): ReactElement {
+  const actions = useActions();
+  const { fold, name, inner } = data as { fold: string; name: LaneName; inner: readonly string[] };
+  const words = laneText(actions.lang, name, actions.subjectLabel);
+  const problems = inner.reduce((n, id) => n + actions.problems(id), 0);
+  const steps = text(actions.lang, inner.length === 1 ? "editor.foldedOne" : "editor.foldedMany", { n: String(inner.length) });
+  return (
+    <>
+    <Handle type="target" position={Position.Top} isConnectable={false} />
+    <button
+      type="button"
+      className={`${classes.btn} flow-editor-folded nodrag nopan`}
+      data-problem={problems > 0 ? "" : undefined}
+      aria-expanded="false"
+      aria-label={text(actions.lang, "editor.unfoldLane", { lane: words, steps })}
+      onClick={() => actions.folds?.toggle(fold)}
+    >
+      <Icon name="chevron-down" size="sm" />
+      <span className="flow-editor-folded-name">{words}</span>
+      <span className="flow-editor-folded-count">{steps}</span>
+      {problems > 0 && (
+        <span className="flow-editor-folded-problems">
+          <Icon name="warning" size="sm" />
+          {problems}
+        </span>
+      )}
+    </button>
+    <Handle type="source" position={Position.Bottom} isConnectable={false} />
+    </>
   );
 }
 
@@ -773,7 +825,7 @@ function handlesOf(n: LayoutNode): NodeHandle[] {
   return n.kind === "end" ? [target] : [target, { type: "source", position: Position.Bottom, x, y: n.height - 1, width: 1, height: 1 }];
 }
 
-const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode, laneName: LaneNameNode, end: EndNode, laneEnd: LaneEndNode, bypass: BypassNode };
+const NODE_TYPES = { step: StepNode, point: PointNode, frame: FrameNode, laneName: LaneNameNode, end: EndNode, laneEnd: LaneEndNode, bypass: BypassNode, folded: FoldedNode };
 const EDGE_TYPES = { lane: LaneEdge };
 
 /** The overview map shows from this many nodes (steps and insert points) on. */
@@ -801,7 +853,7 @@ export function Canvas({
 }) {
   const { box, onInit, reveal, refit, moved, moveStart, moveEnd, fitted, focusOn } = useRefit<HTMLElement>(FIT);
   const { nodes, edges } = useMemo(() => {
-    const computed = layout(definition, dense);
+    const computed = layout(definition, dense, actions.folds?.folded);
     const spec = definition.spec as Record<string, unknown> | undefined;
     const mainEmpty = !Array.isArray(spec?.steps) || spec.steps.length === 0;
     // The frames of the lanes lie behind the steps and take no pointer.
@@ -831,7 +883,7 @@ export function Canvas({
       focusable: false,
       zIndex: 1,
       style: { pointerEvents: "none" },
-      data: { name: f.name },
+      data: { name: f.name, ...(f.fold === undefined ? {} : { fold: f.fold }) },
     }));
     const stepNodes: Node[] = computed.nodes.map((n) => ({
       id: n.key,
@@ -854,7 +906,9 @@ export function Canvas({
           ? { point: n.point, join: n.join === true, ...(n.point?.list === MAIN && mainEmpty ? { alone: true } : {}) }
           : n.kind === "laneEnd"
             ? { lane: n.lane }
-            : { stepId: n.stepId, trigger: n.kind === "trigger" },
+            : n.kind === "folded"
+              ? { fold: n.fold, name: n.name, inner: n.inner }
+              : { stepId: n.stepId, trigger: n.kind === "trigger" },
     }));
     const passed = (key: string): boolean => {
       const node = computed.nodes.find((n) => n.key === key);

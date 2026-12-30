@@ -8960,6 +8960,96 @@
     "kind": "text"
   },
   {
+    "key": "console.finder.open",
+    "text": "Find step",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.keys",
+    "text": "Find step (Ctrl+K, on a Mac ⌘+K)",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.label",
+    "text": "Step by title, building block or id",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.placeholder",
+    "text": "Title, building block or id",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.list",
+    "text": "Steps found",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.none",
+    "text": "No step matches.",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.countOne",
+    "text": "1 step found",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.countMany",
+    "text": "{n} steps found",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.problemOne",
+    "text": "1 problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.problemMany",
+    "text": "{n} problems",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.foldLane",
+    "text": "Fold “{lane}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unfoldLane",
+    "text": "Unfold “{lane}”, {steps}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.foldedOne",
+    "text": "1 step",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.foldedMany",
+    "text": "{n} steps",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemNext",
+    "text": "Next",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemPrevious",
+    "text": "Previous",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemNextKeys",
+    "text": "To the next problem (F8)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemPreviousKeys",
+    "text": "To the previous problem (Shift+F8)",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

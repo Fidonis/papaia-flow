@@ -10,6 +10,8 @@ import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { stopsOf, takesTestData, testDataOf, withTestData } from "./testData";
 import { carryArmed, carryIn, carryOut } from "./carry";
+import { readFolds, unfoldAround, writeFolds } from "./folds";
+import { StepFinder, type FoundStep } from "./StepFinder";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
 import { ComplianceFields } from "./ComplianceFields";
@@ -270,6 +272,13 @@ export function Editor({
     root.current?.querySelector<HTMLElement>('[aria-controls="flow-editor-palette-over"], .flow-editor-rail button')?.focus();
   };
   const [compact, setCompact] = useState(() => remembered(COMPACT_KEY, false));
+  // Lanes folded to one line: a view of this browser, per workflow (folds.ts).
+  const flowName = nameOf(initial) === "workflow" ? "" : nameOf(initial);
+  const [folded, setFolded] = useState(() => readFolds(flowName));
+  const keepFolds = (next: ReadonlySet<string>) => {
+    setFolded(next);
+    writeFolds(flowName, next);
+  };
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
   // The focus view gives the form the whole width; the steps around the open
@@ -441,6 +450,11 @@ export function Editor({
    * the question when the open one holds changes.
    */
   const goTo = (id: string, field: string | null = null): void => {
+    // A step in a folded lane is shown again.
+    const shown = unfoldAround(definition, folded, id);
+    if (shown !== folded) {
+      keepFolds(shown);
+    }
     seq.current += 1;
     if (configuring !== null && configuring.id === id) {
       // The same form: only the focus moves.
@@ -1052,6 +1066,16 @@ export function Editor({
       openStep(id);
     },
     trialMenu: trial !== null && !readOnly && onCloseTrial !== undefined,
+    folds: {
+      folded,
+      toggle: (key: string) => {
+        const next = new Set(folded);
+        if (!next.delete(key)) {
+          next.add(key);
+        }
+        keepFolds(next);
+      },
+    },
     hasForm: (id) => formOf(definition, id) !== null,
     // The preview of a form is a part of its focus view; a second press closes it again.
     preview: (id) => {
@@ -1340,14 +1364,15 @@ export function Editor({
     <div className="flow-editor-more">
       <button
         type="button"
-        className={classes.btn}
+        className={`${classes.btn} flow-editor-tool`}
         data-pk-variant="ghost"
         aria-expanded={moreOpen}
         aria-controls="flow-editor-more-body"
+        title={text(lang, "editor.more")}
         onClick={() => setMoreOpen(!moreOpen)}
       >
-        <Icon name="user" size="sm" />
-        {text(lang, "editor.more")}
+        <Icon name="settings" size="sm" />
+        <span className="flow-editor-tool-label">{text(lang, "editor.more")}</span>
       </button>
       <div id="flow-editor-more-body" ref={morePanel} className="flow-editor-more-body" hidden={!moreOpen}>
         <IdentityField
@@ -1370,6 +1395,12 @@ export function Editor({
     </div>
   );
 
+  // The steps for the step finder: the triggers, then the steps in their order.
+  const foundSteps = (): FoundStep[] =>
+    [...triggersOf(definition).map((t) => String(t.id ?? "")), ...stepIds(definition)]
+      .filter((id) => id !== "")
+      .map((id) => ({ id, title: label(id), block: actions.look?.(id)?.block ?? "", problems: actions.problems(id) }));
+
   // The toolbar holds the actions of the draft in both layouts at the same
   // place of the tree: a change of the width keeps them (and an open dialog of
   // theirs, which returns the focus to its opener) mounted.
@@ -1385,49 +1416,60 @@ export function Editor({
         </div>
       </div>
       <div className="flow-editor-tools">
+        {wide && <StepFinder lang={lang} steps={foundSteps} onPick={(id) => actions.configure(id)} />}
         {wide && !readOnly && (
           <>
             <button
               type="button"
-              className={classes.btn}
+              className={`${classes.btn} flow-editor-tool`}
               data-pk-variant="ghost"
               disabled={history.past.length === 0}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              title={text(lang, "editor.undo")}
               onClick={() => travelAsking(true)}
             >
-              {text(lang, "editor.undo")}
+              <Icon name="undo-2" size="sm" />
+              <span className="flow-editor-tool-label">{text(lang, "editor.undo")}</span>
             </button>
             <button
               type="button"
-              className={classes.btn}
+              className={`${classes.btn} flow-editor-tool`}
               data-pk-variant="ghost"
               disabled={history.future.length === 0}
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
+              title={text(lang, "editor.redo")}
               onClick={() => travelAsking(false)}
             >
-              {text(lang, "editor.redo")}
+              <span className="flow-editor-redo-icon">
+                <Icon name="undo-2" size="sm" />
+              </span>
+              <span className="flow-editor-tool-label">{text(lang, "editor.redo")}</span>
             </button>
           </>
         )}
         {wide && (
           <button
             type="button"
-            className={classes.btn}
+            className={`${classes.btn} flow-editor-tool`}
             data-pk-variant="ghost"
             aria-pressed={compact}
+            title={text(lang, "editor.compact")}
             onClick={() => {
               remember(COMPACT_KEY, !compact);
               setCompact(!compact);
             }}
           >
             <Icon name="menu" size="sm" />
-            {text(lang, "editor.compact")}
+            <span className="flow-editor-tool-label">{text(lang, "editor.compact")}</span>
           </button>
         )}
         {wide && (
           <button
             type="button"
-            className={classes.btn}
+            className={`${classes.btn} flow-editor-tool`}
             data-pk-variant="ghost"
             aria-pressed={source}
+            title={text(lang, "editor.source")}
             onClick={() => {
               // The source shows the whole definition: an open step is left first.
               const show = () => setSource(!source);
@@ -1439,7 +1481,7 @@ export function Editor({
             }}
           >
             <Icon name="code" />
-            {text(lang, "editor.source")}
+            <span className="flow-editor-tool-label">{text(lang, "editor.source")}</span>
           </button>
         )}
         {wide && more}

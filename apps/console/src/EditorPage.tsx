@@ -871,12 +871,12 @@ function StatusLine({
   }
   return (
     <>
-      <p role="status" className="flow-draft-status" hidden={shown === "" && active}>
+      <p role="status" className="flow-draft-status" hidden={shown === "" && active} title={shown === "" ? undefined : shown}>
         {shown}
       </p>
       {/* A change of an active workflow is a draft beside it until its review. */}
       {shown === "" && active && (
-        <p className="flow-draft-status">
+        <p className="flow-draft-status" title={text(lang, storedActive ? "draft.isActive" : "draft.activeStays")}>
           <Badge text={text(lang, "status.active")} tone="success" /> {text(lang, storedActive ? "draft.isActive" : "draft.activeStays")}
         </p>
       )}

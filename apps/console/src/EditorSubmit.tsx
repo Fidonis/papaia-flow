@@ -39,6 +39,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
   const [latest, setLatest] = useState<Latest | null>(null);
   const [asking, setAsking] = useState<{ readonly definition: string; readonly preview: Preview } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Whether the person asked why the submission waits (a press of the waiting button).
+  const [told, setTold] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   // The reasons of the release check open on demand beside the action (feedback 2026-12-29).
   const [whyOpen, setWhyOpen] = useState(false);
@@ -83,7 +85,12 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
   const approved = latest !== null && latest.state === "approved";
 
   const open = async () => {
-    if (reason !== null || busy) {
+    if (reason !== null) {
+      // A press of the waiting button says why it waits (in the editor's head it is folded away).
+      setTold((t) => !t);
+      return;
+    }
+    if (busy) {
       return;
     }
     setBusy(true);
@@ -139,12 +146,17 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
           data-pk-variant="primary"
           aria-disabled={reason !== null || busy ? true : undefined}
           aria-describedby={reason !== null ? REASON_ID : undefined}
+          title={reason !== null && refused.length === 0 ? reasonText(lang, reason) : undefined}
           onClick={() => void open()}
         >
           {text(lang, rejected ? "submit.again" : "submit.action")}
         </button>
       </div>
-      {reason !== null && refused.length === 0 && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
+      {reason !== null && refused.length === 0 && (
+        <p id={REASON_ID} className="flow-editor-submit-reason" data-told={told ? "" : undefined}>
+          {reasonText(lang, reason)}
+        </p>
+      )}
       {/* The release check refused a draft the editor finds in order: its own reasons, not "see Probleme".
           One short button beside the action; the list opens below it and stays its description. */}
       {reason !== null && refused.length > 0 && (

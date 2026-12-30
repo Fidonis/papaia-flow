@@ -30,6 +30,7 @@ import { expertProblems, expertValue, whenDraft, whenProblem, whenValue, type Ex
 import { shown as shownValue, type Evaluated } from "./livePreview";
 import type { SubjectLabel } from "./lanes";
 import { StartFields } from "./StartFields";
+import { NEXT_KEYS, nextProblem, PREVIOUS_KEYS, problemStep } from "./problemKeys";
 import { ConditionRow } from "./inspector/ConditionRow";
 import { ExampleSection, type BlockExample } from "./inspector/ExampleSection";
 import { FailureSection } from "./inspector/FailureSection";
@@ -1464,6 +1465,32 @@ export function Problems(props: {
   const { lang, problems } = props;
   // The list folds to its count line, so it leaves the room to the canvas or the settings.
   const [folded, setFolded] = useState(false);
+  // F8 and Shift+F8 go through the problems one after the other.
+  const [at, setAt] = useState(-1);
+  const go = (direction: 1 | -1) => {
+    const jumpable = problems.map((p) => p.nowhere !== true);
+    const next = nextProblem(jumpable, at < 0 && direction === 1 ? -1 : at < 0 ? 0 : Math.min(at, problems.length - 1), direction);
+    const found = problems[next];
+    if (found === undefined) {
+      return;
+    }
+    setAt(next);
+    props.onJump(found);
+  };
+  const latest = useRef(go);
+  latest.current = go;
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      const direction = problemStep(event);
+      if (direction !== 0) {
+        event.preventDefault();
+        latest.current(direction);
+      }
+    };
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
+  const jumps = problems.filter((p) => p.nowhere !== true).length;
   const consequence = (problem: Problem, given: string): string =>
     props.unsaved === true ? text(lang, "editor.notSavedYet") : problem.warning === true ? consequenceText(lang, "change_kept") : given;
   // Findings that block are problems; the others (warnings) are hints.
@@ -1491,6 +1518,16 @@ export function Problems(props: {
             <p className="flow-editor-problems-title" aria-hidden="true">
               {summary}
             </p>
+            {jumps > 1 && (
+              <span className="flow-editor-problems-step">
+                <button type="button" className={classes.btn} data-pk-variant="ghost" aria-keyshortcuts={PREVIOUS_KEYS} title={text(lang, "editor.problemPreviousKeys")} onClick={() => go(-1)}>
+                  {text(lang, "editor.problemPrevious")}
+                </button>
+                <button type="button" className={classes.btn} data-pk-variant="ghost" aria-keyshortcuts={NEXT_KEYS} title={text(lang, "editor.problemNextKeys")} onClick={() => go(1)}>
+                  {text(lang, "editor.problemNext")}
+                </button>
+              </span>
+            )}
             <button type="button" className={classes.btn} data-pk-variant="ghost" aria-expanded={!folded} onClick={() => setFolded((f) => !f)}>
               {text(lang, folded ? "editor.problemsShow" : "editor.problemsHide")}
             </button>
