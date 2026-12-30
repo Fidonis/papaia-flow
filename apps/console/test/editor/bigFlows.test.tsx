@@ -130,7 +130,7 @@ describe("folded lanes", () => {
     expect(readFolds("purchase").size).toBe(0);
   });
 
-  it("folds and unfolds a lane on the canvas, and unfolds it for a step found inside", async () => {
+  it("folds and unfolds a lane on the canvas", async () => {
     const user = userEvent.setup();
     render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} />);
     const fold = screen.getAllByRole("button", { name: /einklappen$/ }).find((b) => b.classList.contains("flow-editor-lane-fold"));

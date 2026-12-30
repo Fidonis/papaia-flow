@@ -89,6 +89,8 @@ const DIALOGS: Record<string, Opener[]> = {
       },
       shown: (page) => page.getByRole("form", { name: "Einstellungen für Antrag" }),
     },
+    // The step finder (power-user round, 2026-12-30): a combobox in a small dialog.
+    { name: "finder", open: button("Schritt suchen") },
   ],
 };
 

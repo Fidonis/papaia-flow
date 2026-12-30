@@ -757,6 +757,8 @@ function FoldedNode({ data }: NodeProps): ReactElement {
   const problems = inner.reduce((n, id) => n + actions.problems(id), 0);
   const steps = text(actions.lang, inner.length === 1 ? "editor.foldedOne" : "editor.foldedMany", { n: String(inner.length) });
   return (
+    <>
+    <Handle type="target" position={Position.Top} isConnectable={false} />
     <button
       type="button"
       className={`${classes.btn} flow-editor-folded nodrag nopan`}
@@ -775,6 +777,8 @@ function FoldedNode({ data }: NodeProps): ReactElement {
         </span>
       )}
     </button>
+    <Handle type="source" position={Position.Bottom} isConnectable={false} />
+    </>
   );
 }
 
