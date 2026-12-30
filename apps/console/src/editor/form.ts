@@ -217,6 +217,11 @@ function kindOf(prop: Schema, required: boolean): FieldKind {
   if (Array.isArray(prop.enum) && prop.enum.length > 0 && (prop.enum.every((v) => typeof v === "string") || prop.enum.every((v) => typeof v === "number"))) {
     return "choice";
   }
+  if (prop.type === "string" && isFile(prop)) {
+    // A file field of an action of another system: a file of an earlier step
+    // taken as a whole, or its content typed as Base64 text (ADR 0228).
+    return "value";
+  }
   if (typeof prop.type === "string" && SIMPLE[prop.type] !== undefined) {
     return SIMPLE[prop.type] ?? "text";
   }
@@ -302,7 +307,7 @@ export function fieldsOf(schema: Schema | undefined, lang: Language): Field[] {
       name,
       kind,
       label: label === "" ? fallbackLabel(name, prop, lang) : label,
-      help: localized(prop, "description", lang),
+      help: localized(prop, "description", lang) || (kind === "value" && isFile(prop) ? text(lang, "field.fileHelp") : ""),
       required: required.has(name),
       level,
       ...(kind === "choice"

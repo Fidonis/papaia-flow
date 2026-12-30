@@ -1549,6 +1549,7 @@
   "editor.valueHelp": "Einen Text eingeben oder einen Wert wählen. Strukturierte Daten stehen in geschweiften oder eckigen Klammern.",
   "editor.listHelp": "Mehrere Werte durch Komma trennen.",
   "field.file": "Datei",
+  "field.fileHelp": "Eine Datei aus einem früheren Schritt wählen oder ihren Inhalt als Base64-Text eingeben.",
   "field.base64": "Inhalt direkt angeben (Base64)",
   "origin.groupTrigger": "Auslöser",
   "origin.groupStep": "Schritt „{step}“",

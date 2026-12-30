@@ -7750,6 +7750,11 @@
     "kind": "text"
   },
   {
+    "key": "console.field.fileHelp",
+    "text": "Eine Datei aus einem früheren Schritt wählen oder ihren Inhalt als Base64-Text eingeben.",
+    "kind": "text"
+  },
+  {
     "key": "console.field.base64",
     "text": "Inhalt direkt angeben (Base64)",
     "kind": "text"
