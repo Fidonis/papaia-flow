@@ -113,6 +113,8 @@ def test_probe(ev: Evaluator, probe: dict[str, Any]) -> None:
         elapsed_ms = (time.perf_counter() - start) * 1000
         aborted = isinstance(failed.value, ExpressionTimeoutError | ExpressionMemoryError)
         assert aborted == (probe["expect"] == "aborted"), repr(failed.value)
-        assert elapsed_ms <= ABORT_LIMIT_MS + TRANSFER_SLACK_MS, elapsed_ms
+        # An expression out of time is tried once more in a fresh helper (#242).
+        attempts = 2 if isinstance(failed.value, ExpressionTimeoutError) else 1
+        assert elapsed_ms <= attempts * (ABORT_LIMIT_MS + TRANSFER_SLACK_MS), elapsed_ms
     # No service crashes: the same evaluator answers the next request.
     assert ev.evaluate("1 + 1", _scope({})) == 2  # noqa: PLR2004

@@ -1464,6 +1464,16 @@
   "cause": "An expression and the run data it reads get at most 16 MiB.",
   "next": "Keep large contents in an artifact and pass its reference; do not join large texts in an expression."
  },
+ "FLOW-EXPR-TIMEOUT": {
+  "text": "An expression exceeded the time limit.",
+  "cause": "An expression gets 50 ms and, after exceeding them, a second attempt of 50 ms; neither was enough. Usually the machine is overloaded, rarely the expression too costly.",
+  "next": "Start the run again. If the error stays, simplify the expression or compute parts before it in a “set” step."
+ },
+ "FLOW-EXPR-FAILED": {
+  "text": "An expression could not be evaluated.",
+  "cause": "A value the expression reads is missing or has the wrong type.",
+  "next": "Read the message of the run and correct the expression or the values before it."
+ },
  "FLOW-DELEGATION-REQUIRED": {
   "text": "Flow needs your delegation to run your workflows in your name.",
   "cause": "A run with a person identity calls target systems in your name; this needs the delegation \"Run the steps of your workflows\", which is missing or expired.",

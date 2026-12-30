@@ -128,6 +128,17 @@ function PassOn({ lang, report, runId }: { readonly lang: Language; readonly rep
   );
 }
 
+const EXPRESSION_TIMEOUT = "FLOW-EXPR-TIMEOUT";
+
+function noStepRan(run: Run): boolean {
+  return run.steps.length === 0;
+}
+
+/** A run that ran out of time before its first step starts anew; every other one goes on. */
+function resumeLabel(run: Run): TextKey {
+  return run.problem?.reason === EXPRESSION_TIMEOUT && noStepRan(run) ? "action.startAgain" : "action.resume";
+}
+
 function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   const found = run.problem;
   if (found === null) {
@@ -140,6 +151,27 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
       consequence: text(lang, "consequence.ended"),
       todo: text(lang, "next.ended"),
       reference: `${found.code} ${run.traceId ?? String(run.runId)}`,
+    };
+  }
+  if (found.reason?.startsWith("FLOW-EXPR-") === true) {
+    // The expression belongs to a step that was never started (#242).
+    const step = named(found.step);
+    return {
+      what: text(
+        lang,
+        found.reason === EXPRESSION_TIMEOUT
+          ? "problem.expressionTime"
+          : found.reason === "FLOW-EXPR-MEMORY"
+            ? "problem.expressionSize"
+            : "problem.expression",
+        { step },
+      ),
+      consequence: noStepRan(run) ? text(lang, "consequence.noStepRan") : text(lang, "consequence.stepNotStarted"),
+      todo:
+        found.next === "resume"
+          ? text(lang, "next.startAgain", { action: text(lang, resumeLabel(run)) })
+          : text(lang, found.next === "check_input" ? "next.checkExpression" : "next.askOperator", { step }),
+      reference: `${found.reason} ${run.traceId ?? String(run.runId)}`,
     };
   }
   if (found.step === "") {
@@ -320,7 +352,7 @@ function Actions({
             }
           }}
         >
-          {text(lang, action === "resume" ? "action.resume" : "action.cancel")}
+          {text(lang, action === "resume" ? resumeLabel(run) : "action.cancel")}
         </button>
       ))}
       {asking?.action === "resume" && resume}

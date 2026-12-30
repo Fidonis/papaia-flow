@@ -61,6 +61,7 @@ log = logging.getLogger(__name__)
 __all__ = [
     "ACTIONS",
     "CONNECTION_WITHDRAWN",
+    "EXPRESSION_TIMEOUT",
     "STEP_FAILED",
     "STEP_UNAPPROVED",
     "TARGET_FORBIDDEN",
@@ -81,6 +82,7 @@ __all__ = [
 TARGET_UNREACHABLE = "FLOW-TARGET-UNREACHABLE"
 TARGET_FORBIDDEN = "FLOW-TARGET-FORBIDDEN"
 STEP_FAILED = "FLOW-STEP-FAILED"
+EXPRESSION_TIMEOUT = "FLOW-EXPR-TIMEOUT"
 # "Verbindung nicht mehr freigegeben" (FLO-33-A2, ADR 0158): the cause of the
 # hold, and the class of a step that sharing again cannot help.
 CONNECTION_WITHDRAWN = "FLOW-CONNECTION-WITHDRAWN"
@@ -325,6 +327,28 @@ def _held(view: RunView, step: StepView, actions: Iterable[str]) -> dict[str, An
     return {"code": TARGET_UNREACHABLE, "attempts": step.attempts, "next": following}
 
 
+def _expression(view: RunView, actions: Iterable[str]) -> dict[str, Any] | None:
+    """The plain error of a run that ended at an expression, with the step the
+    expression belongs to and the reason (#242). That step was never started,
+    so no row of the steps names it. Only the time limit can pass by itself:
+    the same expression over the same values fails again for any other reason."""
+    code = view.error_code or ""
+    if view.state != "failed" or view.error_class != "expression" or view.failed_step is None:
+        return None
+    if not code.startswith("FLOW-EXPR-"):
+        return None  # a run that ended before the reason was stored
+    following = "check_input"
+    if code == EXPRESSION_TIMEOUT:
+        following = "resume" if "resume" in actions else "ask_operator"
+    return {
+        "code": STEP_FAILED,
+        "attempts": 0,
+        "next": following,
+        "step": view.failed_step,
+        "reason": _token(code),
+    }
+
+
 def decorate(
     out: dict[str, Any],
     view: RunView,
@@ -348,6 +372,7 @@ def decorate(
             row["problem"] = problem(step, allowed) or _held(view, step, allowed)
         if row["problem"] is not None and (failed is None or step.id == view.failed_step):
             failed = row["problem"] | {"step": step.id}
+    failed = _expression(view, allowed) or failed
     if failed is None and view.state == "failed" and view.error_class == _ENDED_FAILED:
         # An end step stopped the run with "failed" as the workflow says;
         # it may stand in a branch (``check[0]/too-high``), so no row of
