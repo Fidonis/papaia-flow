@@ -249,3 +249,17 @@ def test_expression_syntax_in_run_data_stays_data(ev: Evaluator, hostile: str) -
     assert interpolate("${steps.form.output.note}", evaluate) == hostile
     assert interpolate("Answer: ${steps.model.output.text}!", evaluate) == f"Answer: {hostile}!"
     assert interpolate("${steps.model.output}", evaluate) == {"text": hostile}
+
+
+def test_entry_link_takes_the_address_of_an_entry_apart(ev: Evaluator) -> None:
+    # ADR 0227: app, page and entry of a hand-over link, as data for a step.
+    link = "https://studio.example.com/a/dispatch/orders/0b9d4c1e-5f7a-4c3b-9e2d-1a2b3c4d5e6f"
+    data = scope(trigger={"data": {"link": link}})
+    assert ev.evaluate("entryLink(trigger.data.link)", data) == {
+        "app": "dispatch",
+        "page": "orders",
+        "entry": "0b9d4c1e-5f7a-4c3b-9e2d-1a2b3c4d5e6f",
+    }
+    assert ev.evaluate("entryLink('/a/dispatch/orders/7').entry", scope()) == "7"
+    with pytest.raises(ExpressionFailedError, match="not the address of an entry"):
+        ev.evaluate("entryLink('https://studio.example.com/a/dispatch/../x/7')", scope())

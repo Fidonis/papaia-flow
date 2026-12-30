@@ -27,9 +27,11 @@ every call. Flow's own entry (audience ``flow``) is left out; a flow starts
 another flow with the step of the engine, not through its own interface for
 other modules.
 
-How a derived action is called (tool call or REST route with method and
-path) stays in the catalog entry; the declaration names the entry as
-``server`` and the operation as ``tool``.
+How a derived action is called stays in the catalog entry: an operation
+``via: tools`` names the entry as ``server`` and the operation as ``tool``;
+an operation ``via: rest`` names the entry as ``server`` with the declared
+method and path (ADR 0227). The address is no part of the declaration:
+flow-control hands it over with each call (:class:`LinkAddresses`).
 
 The catalog also carries the four-eyes setting of the installation
 (``approvals.four_eyes``, E-18), the only one of the platform: Flow keeps
@@ -113,6 +115,27 @@ def described(entry: kit.Entry, capability: Mapping[str, Any]) -> str:
     return kit.content_hash({"entry": about, "capability": capability})
 
 
+def _authored(schema: Any) -> tuple[Any, list[str]]:
+    """The input schema an author fills and the fields Flow fills from the
+    run (ADR 0227): a top-level property ``data_class`` is the class of the
+    run. It leaves the schema of the author; with ``additionalProperties:
+    false`` a value the author writes is refused when the definition is
+    checked, and flow-control writes the class of the run at every call."""
+    if not isinstance(schema, dict):
+        return schema, []
+    properties = schema.get("properties")
+    if not isinstance(properties, dict) or "data_class" not in properties:
+        return schema, []
+    out = dict(schema)
+    out["properties"] = {k: v for k, v in properties.items() if k != "data_class"}
+    required = schema.get("required")
+    if isinstance(required, list):
+        out["required"] = [field for field in required if field != "data_class"]
+        if not out["required"]:
+            del out["required"]
+    return out, ["data_class"]
+
+
 def _action(name: str, entry: kit.Entry, operation: Mapping[str, Any]) -> dict[str, Any] | None:
     capability = capability_name(str(operation["name"]))
     if capability is None:
@@ -133,6 +156,19 @@ def _action(name: str, entry: kit.Entry, operation: Mapping[str, Any]) -> dict[s
         "data_class_max": str(operation["data_class_max"]),
         "described": described(entry, operation),
     }
+    if operation.get("via") == "rest":
+        # A REST route of the entry (ADR 0227): method and path are part of
+        # the capability; the address is not and comes with each call.
+        del out["tool"]
+        out |= {
+            "via": "rest",
+            "method": str(operation["method"]),
+            "path": str(operation["path"]),
+            "operation": str(operation["name"]),
+        }
+        out["input_schema"], fields = _authored(out["input_schema"])
+        if fields:
+            out["run_fields"] = fields
     if person and "audience" in entry.data:
         out["audience"] = str(entry.data["audience"])
     if "timeout" in operation:
@@ -254,6 +290,26 @@ def run_token_targets(
     }
 
 
+def addresses(
+    catalog: kit.Catalog, *, own_audiences: tuple[str, ...] = names.AUDIENCES
+) -> dict[str, str]:
+    """The addresses of the entries that are links, by the provider name of
+    the link (ADR 0227): where a REST operation of the entry is called.
+    Entries whose ids share a link name give none, as they give no link."""
+    named: Counter[str] = Counter()
+    found: dict[str, str] = {}
+    for entry_id in sorted(catalog.entries):
+        name = link_name(entry_id)
+        if name is None:
+            continue
+        named[name] += 1
+        data = catalog.entries[entry_id].data
+        address = data.get("address")
+        if isinstance(address, str) and data.get("audience") not in own_audiences:
+            found[name] = address
+    return {link.provider_id(name): url for name, url in found.items() if named[name] == 1}
+
+
 class PlatformCatalog:
     """The platform catalog as flow-control reads it: the last valid state.
     Every pass of the file reader looks at the file (size, time and inode)
@@ -331,6 +387,23 @@ class RunTokenTargets(Mapping[str, str]):
 
     def __len__(self) -> int:
         return len(self._current())
+
+
+class LinkAddresses:
+    """The address of a link's entry as the catalog names it now (ADR 0227),
+    read anew whenever the file changed; a file that is not valid keeps the
+    last valid state, and without one there is no address."""
+
+    def __init__(self, source: PlatformCatalog) -> None:
+        self.source = source
+        self._digest = ""
+        self._found: dict[str, str] = {}
+
+    def __call__(self, provider: str) -> str | None:
+        catalog = self.source.reader.refresh()
+        if catalog is not None and catalog.digest != self._digest:
+            self._digest, self._found = catalog.digest, addresses(catalog)
+        return self._found.get(provider)
 
 
 def from_env(env: Mapping[str, str]) -> PlatformCatalog | None:

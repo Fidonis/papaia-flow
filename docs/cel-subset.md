@@ -30,6 +30,7 @@ CEL syntax stays text and is never evaluated (FLO-54-A3).
 | Size and text | `size` `startsWith` `endsWith` `contains` `matches` |
 | Conversion | `string` `int` `double` `timestamp` `duration` |
 | Bounded text functions (ADR 0103) | `join` `base64.encode` `base64.decode` `htmlEscape` `icalEvent` `table` `htmlTable` |
+| Address of an entry of an app (ADR 0227) | `entryLink` gives `{app, page, entry}` of `<origin>/a/<app>/<page>/<entry>`, at most 2048 characters |
 
 Everything else is refused with `FLOW-EXPR-OUTSIDE-SUBSET`: the macros `all`,
 `exists`, `exists_one`, `map` and `filter` (they repeat over data), `uint` and

@@ -1319,6 +1319,11 @@
   "cause": "Die Aktion reicht das Token der Identität des Laufs an die Anwendung weiter: das der Person in einem Abschnitt einer Person, das der Dienst-Identität in einem Lauf, den ein Ereignis gestartet hat. Die Installation führt das Add-on nicht als Ressource von Lauf-Tokens; es gibt also kein Token für den Aufruf. Es wurde nichts gesendet.",
   "next": "Den Betrieb bitten, das Add-on mit der Audience, die es angibt, in FLOW_OIDC_RESOURCES aufzunehmen oder, mit einem Core, der die freigegebenen Aufrufer eines Eintrags im Plattformkatalog zeigt, die Kopplung von flow-engine mit dieser Audience zu bestätigen (papaia-ctl pairing approve); in einem Lauf, den ein Ereignis gestartet hat, braucht die Dienst-Identität die Audience zusätzlich im Identitätsanbieter. Oder das Nötige aus dem Ereignis nehmen."
  },
+ "FLOW-LINK-PERSON-ONLY": {
+  "text": "Dieser Schritt aus dem Plattformkatalog läuft nur als Person.",
+  "cause": "Der Schritt ruft eine Schnittstelle eines anderen Moduls über REST auf. Ein solcher Aufruf trägt immer das Token der Person, für die der Lauf handelt, nie ein Dienstkonto; hier handelt der Lauf als Dienst-Identität, oder das Modul bietet die Operation nur Dienst-Identitäten an. Es wurde nichts gesendet.",
+  "next": "Den Ablauf als die Person laufen lassen, die ihn startet, oder als seine Besitzerin (run_as caller oder owner), oder den Schritt in den Abschnitt der Person legen."
+ },
  "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
   "text": "Die Entscheidung nennt nicht das interne Ziel des Vorschlags.",
   "cause": "Der vorgeschlagene Kanal sendet an eine Adresse innerhalb der Installation, und die Freigabe nannte keine oder eine andere Adresse; oder die Freigabe nannte eine Adresse für einen Kanal, der keine hat. Der Vorschlag kann sich seit dem Lesen geändert haben. Es wurde nichts entschieden.",

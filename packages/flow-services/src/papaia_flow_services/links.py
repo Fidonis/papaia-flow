@@ -1338,6 +1338,14 @@ class Links:
             # the description that was approved, whether a new declaration
             # waits, was rejected or cannot be made.
             return "link_changed"
+        if (
+            from_catalog
+            and action.get("via") == "rest"
+            and (action["identity"] != "person" or mode == "service")
+        ):
+            # A REST operation of the catalog carries the person's token
+            # and never a service account's (ADR 0227).
+            return "link_person"
         if action["identity"] == "service" and mode != "service":
             return "link_identity"
         # What is not known is refused: a data class nobody defined cannot
@@ -1352,6 +1360,27 @@ class Links:
         if action["identity"] == "person" and not resource:
             return "link_token"
         return ""
+
+    async def handover(self, provider: str | None, capability: str | None) -> dict[str, Any]:
+        """What flow-control hands over with a call of an approved REST action
+        of a catalog link (ADR 0227): the name of its entry (``server``) and
+        the fields Flow fills from the run (``run_fields``). Empty for every
+        other step."""
+        if not provider:
+            return {}
+        row = await self.pool.fetchrow(
+            "SELECT state, approved_declaration FROM flow_api.links WHERE provider = $1",
+            provider,
+        )
+        if row is None or row["state"] != "active":
+            return {}
+        action = link.actions(row["approved_declaration"]).get(str(capability))
+        if action is None or action.get("via") != "rest" or "server" not in action:
+            return {}
+        return {
+            "server": str(action["server"]),
+            "run_fields": [str(f) for f in action.get("run_fields", ())],
+        }
 
     # -- quarantine -------------------------------------------------------------------
 

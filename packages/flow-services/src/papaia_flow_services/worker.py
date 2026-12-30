@@ -250,10 +250,11 @@ class ProviderCaller:
             }
             if isinstance(connection.get("config"), dict):
                 body["connection"]["config"] = connection["config"]
-        if isinstance(step.get("internal_target"), str):
-            # Named by flow-control for a delivery of an approved notification
-            # channel, never by a step, its input or a connection (ADR 0120).
-            body["internal_target"] = step["internal_target"]
+        # Named by flow-control, never by a step, its input or a connection:
+        # the internal target of a delivery of an approved notification
+        # channel (ADR 0120), the address of a catalog entry for a REST
+        # action of its link (ADR 0227).
+        body |= {k: step[k] for k in ("internal_target", "address") if isinstance(step.get(k), str)}
         callback_id = None
         if names[1] in target.get("async_actions", []):
             cb = await self.control.post("callbacks", {"proof": proof})

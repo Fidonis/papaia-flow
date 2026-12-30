@@ -25,6 +25,10 @@ superseded_by: null
 > run token inside the installation (the TLS bridge of the search server)
 > against the platform CA; without it the step fails with a TLS error before
 > the token is sent.
+>
+> Amended by ADR 0227 on 2026-12-30: a REST operation of a catalog link
+> runs only as a person; point 5 (a service run with a token the identity
+> provider allows) holds for tool calls only.
 
 ## Context
 

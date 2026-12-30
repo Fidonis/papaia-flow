@@ -339,6 +339,10 @@ class TrialReads:
         self.models = models
         self.clock = clock
         self.lease_s = lease_s
+        # A reading REST action of a catalog link (ADR 0227): what goes with
+        # its call and the address of its entry, wired like a run step's.
+        self.link_handover: Callable[[str, str], Awaitable[dict[str, Any]]] | None = None
+        self.link_address: Callable[[str], str | None] | None = None
         self._reads: OrderedDict[str, _Read] = OrderedDict()
 
     def __repr__(self) -> str:
@@ -599,7 +603,10 @@ class TrialReads:
             if self.connection_config is not None:
                 connection["config"] = await self.connection_config(read.connection)
         log.info("test run read handed to %s", worker)
+        handed = await self._rest_handover(read)
+        config = handed.pop("config", read.config)
         return {
+            **handed,
             "kind": KIND,
             "version": VERSION,
             "id": read.id,
@@ -610,7 +617,7 @@ class TrialReads:
             "call": {
                 "step_id": read.step,
                 "type": read.type,
-                "config": read.config,
+                "config": config,
                 "idempotency_key": read.execution,
                 "execution": read.execution,
                 "attempt": 1,
@@ -626,6 +633,28 @@ class TrialReads:
             "token": credentials.token,
             "context": credentials.context,
         }
+
+    async def _rest_handover(self, read: _Read) -> dict[str, Any]:
+        """The address of the entry and the class of the draft for a reading
+        REST action of a catalog link, as a run step gets them (ADR 0227)."""
+        if self.link_handover is None:
+            return {}
+        found = await self.link_handover(read.provider, read.action)
+        if not found:
+            return {}
+        out: dict[str, Any] = {}
+        if "data_class" in found.get("run_fields", ()):
+            config = dict(read.config) if isinstance(read.config, dict) else {}
+            given = config.get("input")
+            config["input"] = {
+                **(given if isinstance(given, dict) else {}),
+                "data_class": read.data_class,
+            }
+            out["config"] = config
+        address = self.link_address(read.provider) if self.link_address is not None else None
+        if address:
+            out["address"] = address
+        return out
 
     async def _model_job(self, read: _Read, worker: str) -> dict[str, Any] | None:
         """A model step of a test run (ADR 0222): the route is checked again

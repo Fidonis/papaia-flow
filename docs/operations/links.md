@@ -266,7 +266,7 @@ to the hosts of the approved connections of that add-on.
 | `FLOW_LINK_ADDON` | `PAPAIA_FLOW_LINK_ADDON` | name of the add-on; flow-pki-init issues the certificate and the signing secret of the bridge for it |
 | `FLOW_EGRESS_LINK_PROVIDER` | `PAPAIA_FLOW_LINK_PROVIDER` | name of the add-on as a provider (`flow link list`); flow-egress opens the way out under it |
 | `FLOW_LINK_DECLARATION` | `PAPAIA_FLOW_LINK_DIR` | `declaration.json` in that directory, written by `flow link show <add-on> --declaration` |
-| `FLOW_LINK_SERVERS` | `PAPAIA_FLOW_LINK_SERVERS` | `name=https://...,...` for the tool servers the declaration names |
+| `FLOW_LINK_SERVERS` | `PAPAIA_FLOW_LINK_SERVERS` | `name=https://...,...` for the tool servers the declaration names; for a REST operation of the catalog it overrides the address of the catalog (ADR 0227) |
 | `FLOW_LINK_PLATFORM_CA` | fixed (`$PAPAIA_PKI_DIR/ca-bundle.crt`, empty without `PAPAIA_PKI_DIR`) | the only trust anchor of `https` addresses inside the installation (a single service name, ADR 0198) |
 | `FLOW_LINK_BRIDGES` | `PAPAIA_FLOW_LINK_BRIDGES` | read by flow-control: `<provider>=https://provider-link:8443` |
 | `FLOW_PLATFORM_CATALOG` | fixed (`$PAPAIA_CONFIG_DIR/platform/services.json`) | read by flow-control: the platform catalog, the source of links in the stack; unset stand-alone |
@@ -307,3 +307,37 @@ move.
 The compose file holds one bridge; a
 second add-on with actions needs a copy of the service with its own
 network (open point of ADR 0118).
+
+### REST operations of the catalog
+
+An operation the catalog declares `via: rest` is a REST action of its link
+(ADR 0227): the bridge calls the declared method and path at the address of
+the entry. That address is the one in `FLOW_LINK_SERVERS` under the link
+name (`studio-api=https://...`), else the one flow-control reads from the
+catalog and hands over with each call; without either nothing is sent. The
+catalog address follows the file without a restart.
+
+- **Path fields.** `{app}`, `{entry}` and the like are filled from the
+  input field of that name, percent-encoded as one segment; the field
+  leaves the body. The rest of the input is the JSON body, for `GET` and
+  `DELETE` the query.
+- **Class of the run.** When the input of the operation has a field
+  `data_class`, Flow writes the data class of the workflow into it at every
+  call. It is not part of the block's form, and a definition that sets it
+  is refused.
+- **As the person.** The call carries the person's token, exchanged for the
+  audience of the entry while the pairing `flow-engine` → that audience is
+  confirmed (ADR 0196), with the groups of the person. A step that acts as
+  a service identity, or an operation the entry offers to service
+  identities only, fails with `FLOW-LINK-PERSON-ONLY` before anything is
+  sent.
+- **Idempotency.** The call carries `Idempotency-Key`, the step's declared
+  key or `<run>:<step>:0`, the same in every attempt.
+- **Clear text.** An `http://` address never carries a person's token: in
+  the profile `standard` the core renders module addresses as `http://`, so
+  such a step fails with a message starting `clear text:` until the module
+  is reached over `https` (for example a TLS front with a certificate of
+  the platform PKI, named in `FLOW_LINK_SERVERS`). An `http://` address in
+  `FLOW_LINK_SERVERS` stops the bridge at its start.
+- **Test runs** never call a writing REST operation; a reading one is
+  called once, as in a run.

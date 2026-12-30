@@ -65,9 +65,16 @@ Rules a declaration must meet, or it has no effect and Flow records
 - An event with `format: plain` has a `map`; one with `format: cloudevents`
   has none.
 - `via: tools` names `server` and `tool`; `via: rest` names `base_url`,
-  `method` and `path`. The path is fixed: version 1 has no path parameters.
-  `GET` and `DELETE` send the input as query (scalars only), the others as
-  JSON body. Redirects are not followed; an answer is read up to 1 MiB.
+  `method` and `path`. A segment `{name}` of the path is filled from the
+  required input field `name` as one percent-encoded segment (no `/`, `\`,
+  control characters, `.` or `..`) and leaves the body (ADR 0227).
+  `GET` and `DELETE` send the rest of the input as query (scalars only),
+  the others as JSON body. Redirects are not followed; an answer is read up
+  to 1 MiB. A REST action derived from the platform catalog names its entry
+  as `server` instead of `base_url`, and may list `run_fields:
+  [data_class]`, a field Flow fills with the class of the run; a section
+  uses `base_url` (see "REST operations of the catalog" in
+  docs/operations/links.md).
 - An action with `identity: person` names an address `https://`: over
   `http://` the token of the person would travel readable (`link.invalid`,
   reason `clear_text`). Under the security profile `kritis` this holds for

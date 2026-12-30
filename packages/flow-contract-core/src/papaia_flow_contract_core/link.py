@@ -24,6 +24,7 @@ import hashlib
 import re
 from functools import cache
 from typing import Any
+from urllib.parse import quote
 
 from jsonschema import Draft202012Validator
 from referencing import Registry
@@ -64,7 +65,25 @@ REFUSAL_CODES = {
     # Links derived from the platform catalog (ADR 0136).
     "link_changed": "FLOW-CAPABILITY-CHANGED",
     "link_gone": "FLOW-BLOCK-GONE",
+    # A REST operation of the catalog runs only as a person (ADR 0227).
+    "link_person": "FLOW-LINK-PERSON-ONLY",
 }
+# A segment ``{name}`` of a REST path, filled from the input (ADR 0227).
+PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]{0,63})\}")
+# Fields of the body Flow fills from the run (ADR 0227); never the author.
+RUN_FIELDS = ("data_class",)
+DATA_CLASSES = (
+    "public",
+    "internal",
+    "partner_contact",
+    "personal",
+    "employee",
+    "confidential",
+    "special",
+    "professional_secret",
+)
+_SEGMENT_MAX = 256
+_NO_SEGMENT = re.compile(r"[/\\\x00-\x1f\x7f]")
 _SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$")
 _INVALID = re.compile(r"[^a-z0-9_]")
 
@@ -185,7 +204,64 @@ def problems(addon: str, declaration: dict[str, Any]) -> list[str]:
         if foreign_refs(entry.get(key))
     )
     out.extend(f"base_url of {name} is clear text" for name in clear_text(declaration))
+    out.extend(
+        f"path of {action['name']} names {field} that the input does not require"
+        for action in declaration.get("actions", [])
+        for field in placeholders(str(action.get("path", "")))
+        if field not in _required(action.get("input_schema"))
+    )
     return out
+
+
+def _required(schema: Any) -> set[str]:
+    """The fields an input schema declares and requires."""
+    if not isinstance(schema, dict):
+        return set()
+    required = schema.get("required")
+    declared = schema.get("properties")
+    if not isinstance(required, list) or not isinstance(declared, dict):
+        return set()
+    return {str(name) for name in required if name in declared}
+
+
+def placeholders(path: str) -> list[str]:
+    """The names of the ``{name}`` segments of a REST path, in order."""
+    return PLACEHOLDER.findall(path)
+
+
+def fill_path(path: str, data: Any) -> tuple[str, dict[str, Any]]:
+    """The path with every ``{name}`` segment filled from ``data`` and the
+    rest of ``data`` (ADR 0227). A value is a string or an integer without
+    ``/``, ``\\`` or control characters, percent-encoded as one segment: it
+    can add no segment, query or fragment and never move the call
+    elsewhere. A missing, empty or dot value, or any other type, raises
+    ``ValueError`` naming the field, never the value (it may be personal
+    data)."""
+    names = placeholders(path)
+    if not names:
+        return path, dict(data) if isinstance(data, dict) else data
+    if not isinstance(data, dict):
+        raise ValueError("value: the input of a path with fields is an object")
+    rest = dict(data)
+
+    def one(found: re.Match[str]) -> str:
+        name = found.group(1)
+        value = rest.pop(name, None)
+        if isinstance(value, bool) or not isinstance(value, str | int):
+            raise ValueError(f"{name}: a path field is a string or an integer")
+        text = str(value)
+        # An encoded slash is decoded by many servers before they route, so a
+        # value with one could reach another route: refused, as is a dot
+        # segment, a backslash or a control character.
+        if (
+            text in ("", ".", "..")
+            or len(text) > _SEGMENT_MAX
+            or _NO_SEGMENT.search(text) is not None
+        ):
+            raise ValueError(f"{name}: no path segment")
+        return quote(text, safe="")
+
+    return PLACEHOLDER.sub(one, path), rest
 
 
 def schema_problem(schema: dict[str, Any], value: Any) -> str | None:
