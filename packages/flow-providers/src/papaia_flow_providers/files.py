@@ -76,6 +76,7 @@ from papaia_flow_contract import limits
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import Fetcher, Uploader, fetch_input
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 
 log = logging.getLogger(__name__)
 
@@ -696,7 +697,13 @@ def create_app(root: Path, artifacts: _Channel | None = None) -> Starlette:
 def main() -> None:  # pragma: no cover - process entry point
     root = Path(os.environ.get("FLOW_FILES_ROOT", "."))
     port = int(os.environ.get("FLOW_FILES_PORT", "8080"))
-    uvicorn.run(create_app(root), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(
+        create_app(root),
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -49,6 +49,7 @@ from papaia_flow_engine.pg import PgExecutionLayer
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.environment import Environment
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_services import (
     connected_services,
     console,
@@ -360,6 +361,7 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
                     log_level="warning",
                     ssl_certfile=env["FLOW_API_CERT"],
                     ssl_keyfile=env["FLOW_API_KEY"],
+                    timeout_keep_alive=KEEP_ALIVE_SECONDS,
                 )
             )
         ]
@@ -380,6 +382,7 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
                         log_level="warning",
                         ssl_certfile=listener.cert,
                         ssl_keyfile=listener.key,
+                        timeout_keep_alive=KEEP_ALIVE_SECONDS,
                     )
                 )
             )

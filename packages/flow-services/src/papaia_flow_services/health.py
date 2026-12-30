@@ -47,6 +47,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
+
 log = logging.getLogger("papaia.flow.health")
 
 Probe = Callable[[], Awaitable[None]]
@@ -195,6 +197,7 @@ def probe_server(
             lifespan="off",
             log_level="warning",
             access_log=False,
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
         )
     )
 

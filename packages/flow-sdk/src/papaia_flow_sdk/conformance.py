@@ -72,6 +72,7 @@ from papaia_flow_contract_core import limits, spec
 from papaia_flow_contract_core.context import HEADER as CONTEXT_HEADER
 from papaia_flow_contract_core.context import ContextAssertions
 from papaia_flow_sdk.flow_stub import FlowStub
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 
 LEVELS = ("core", "context", "pull", "async", "back_channel", "stream")
 FLOW_LEVELS = {"async", "back_channel", "stream"}
@@ -706,7 +707,13 @@ def main(argv: list[str] | None = None) -> int:
             host, _, port = args.flow_listen.rpartition(":")
             flow = FlowStub(args.provider, args.trigger, args.trigger_config)
             server = uvicorn.Server(
-                uvicorn.Config(flow.app(), host=host, port=int(port), log_level="warning")
+                uvicorn.Config(
+                    flow.app(),
+                    host=host,
+                    port=int(port),
+                    log_level="warning",
+                    timeout_keep_alive=KEEP_ALIVE_SECONDS,
+                )
             )
             serving = asyncio.create_task(server.serve())
         try:

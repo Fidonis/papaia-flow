@@ -54,6 +54,7 @@ from papaia_flow_contract.load_shed import LoadGate, Thresholds, pg_sample
 from papaia_flow_contract.tls import MTLSProtocol, Revocations, client_context, server_context
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_interpreter.evaluator import Evaluator
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_services import secret_files, security_profile, suite_pki
 from papaia_flow_services.health import (
     ProcessServer,
@@ -168,6 +169,7 @@ def link_listener(
         log_level="warning",
         ssl_certfile=cert,
         ssl_keyfile=key,
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
     )
     return receiver, config
 
@@ -205,6 +207,7 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
         log_level="warning",
         ssl_certfile=str(cert),
         ssl_context_factory=lambda _c, _d: server_context(cert, key, Path(env["FLOW_PROVIDER_CA"])),
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
     )
     server = ProcessServer(config)
     # Ready while the database answers, whatever flow-control does; on SIGTERM

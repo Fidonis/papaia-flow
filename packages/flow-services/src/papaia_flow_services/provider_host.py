@@ -102,6 +102,7 @@ from papaia_flow_providers import (
 )
 from papaia_flow_providers.internal_target import InternalTargets
 from papaia_flow_sdk import TELEMETRY, FlowClient, SecretRedeemer
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_services import security_profile
 from papaia_flow_services.observability import Telemetry
 
@@ -398,6 +399,7 @@ def action_listener(env: dict[str, str], app: Any) -> uvicorn.Config:
         log_level="warning",
         ssl_certfile=str(cert),
         ssl_context_factory=lambda _c, _d: server_context(cert, key, Path(env["FLOW_WORKER_CA"])),
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
     )
 
 
@@ -427,6 +429,7 @@ def webhook_servers(env: dict[str, str], runner: webhook.WebhookReceiver) -> lis
         lifespan="off",
         log_level="warning",
         proxy_headers=False,
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
     )
     servers = [uvicorn.Server(plain)]
     if env.get("FLOW_WEBHOOK_MTLS_PORT"):
@@ -443,6 +446,7 @@ def webhook_servers(env: dict[str, str], runner: webhook.WebhookReceiver) -> lis
             proxy_headers=False,
             ssl_certfile=str(cert),
             ssl_context_factory=lambda _c, _d: server_context(cert, key, client_ca),
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
         )
         servers.append(uvicorn.Server(mtls))
     return servers

@@ -51,6 +51,7 @@ from papaia_flow_contract_core.tls import MTLSProtocol, client_context, server_c
 from papaia_flow_sdk.app import SecretRedeemer
 from papaia_flow_sdk.client import FlowClient
 from papaia_flow_sdk.provider import Provider
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_sdk.stream import StreamBridge
 
 
@@ -174,6 +175,7 @@ def server_config(app: Any, settings: Settings) -> uvicorn.Config:
         ssl_context_factory=lambda _c, _d: server_context(
             settings.cert, settings.key, settings.worker_ca
         ),
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
     )
 
 
