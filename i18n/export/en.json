@@ -8835,6 +8835,41 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.testUntil",
+    "text": "Test up to here",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rerun",
+    "text": "Test again",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rerunKeys",
+    "text": "Test again with the same input (Ctrl+Enter, on a Mac ⌘+Enter)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testKeys",
+    "text": "Test run (Ctrl+Enter, on a Mac ⌘+Enter)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.fold",
+    "text": "Fold",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.unfold",
+    "text": "Unfold",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.editStep",
+    "text": "Edit step",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"
