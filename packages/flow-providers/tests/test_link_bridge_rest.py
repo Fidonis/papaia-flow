@@ -197,31 +197,46 @@ def test_an_operator_address_in_clear_text_refuses_the_start() -> None:
     [
         ("app", "../admin"),
         ("table", "orders/../../x"),
-        ("entry", "1?admin=true"),
-        ("entry", "1#x"),
-        ("entry", "%2e%2e"),
+        ("entry", "a/b"),
+        ("entry", "a\\b"),
+        ("entry", "1\n2"),
         ("app", ".."),
+        ("app", "."),
         ("app", ""),
         ("app", 7.5),
         ("app", ["a"]),
         ("app", True),
+        ("app", None),
     ],
 )
-def test_a_path_field_stays_one_segment(field: str, value: Any) -> None:
+def test_a_path_field_that_is_no_single_segment_sends_nothing(field: str, value: Any) -> None:
     rest = Rest()
-    input_ = {**GIVEN, field: value, "data_class": "internal"}
-    answer = _assign(input_, rest, address=ADDRESS)
-    if rest.requests:
-        # A text value is sent as one encoded segment under the same route.
-        (request,) = rest.requests
-        assert request.url.host == "apps-gateway"
-        path = request.url.raw_path.decode().split("?", 1)[0]
-        assert path.startswith("/api/v1/apps/")
-        assert path.endswith("/assignment")
-        assert path.count("/") == 9  # noqa: PLR2004 - exactly the declared segments
-        assert request.url.query == b""
-    else:
-        assert answer["error"]["class"] == "invalid_input", answer
+    answer = _assign({**GIVEN, field: value, "data_class": "internal"}, rest, address=ADDRESS)
+    assert answer["error"]["class"] == "invalid_input", answer
+    assert field in answer["error"]["message"]
+    assert rest.requests == []
+
+
+@pytest.mark.parametrize(
+    ("value", "segment"),
+    [
+        ("1?admin=true", "1%3Fadmin%3Dtrue"),
+        ("1#x", "1%23x"),
+        ("%2e%2e", "%252e%252e"),
+        ("%2F", "%252F"),
+        ("Grüße", "Gr%C3%BC%C3%9Fe"),
+    ],
+)
+def test_a_path_field_is_sent_as_one_encoded_segment(value: str, segment: str) -> None:
+    rest = Rest()
+    answer = _assign({**GIVEN, "entry": value, "data_class": "internal"}, rest, address=ADDRESS)
+    assert answer["status"] == "succeeded", answer
+    (request,) = rest.requests
+    assert request.url.host == "apps-gateway"
+    assert request.url.raw_path.decode() == (
+        f"/api/v1/apps/dispatch/tables/orders/entries/{segment}/assignment"
+    )
+    assert request.url.query == b""
 
 
 def test_the_class_of_the_run_must_be_there() -> None:

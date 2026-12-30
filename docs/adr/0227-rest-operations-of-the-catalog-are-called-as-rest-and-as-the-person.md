@@ -74,9 +74,10 @@ cannot set.
 4. **Path fields.** A segment `{name}` of the path is filled from the input
    field `name`, which the input schema must declare and require (else the
    entry gives no declaration, reason `source`). A value is a string or an
-   integer, at most 256 characters, not empty, `.` or `..`, and is
-   percent-encoded as one segment: it can add no segment, query or
-   fragment and never change the address. The field leaves the body. The
+   integer of at most 256 characters, not empty, `.` or `..`, without `/`,
+   `\` or control characters (many servers decode an encoded slash before
+   they route), and is percent-encoded as one segment: it can add no
+   segment, query or fragment and never change the address. The field leaves the body. The
    rest of the input is the JSON body (`POST`, `PUT`, `PATCH`) or the query
    of a reading method (`GET`, `DELETE`, scalar values only), as for every
    REST action.
@@ -95,8 +96,10 @@ cannot set.
    entry offers the operation to service identities only:
    `FLOW-LINK-PERSON-ONLY`, before a token is asked for. A run as the
    caller or as the owner (ADR 0214) carries the person's token exchanged
-   for the entry's audience with `azp` `flow-engine` (ADR 0196); the
-   identity provider puts the person's groups into it. Tool calls keep
+   for the entry's audience with `azp` `flow-engine` (ADR 0196). Flow asks
+   for the client scope of that audience (`aud-<audience>`) and nothing
+   else; whether the person's groups are in the token is the configuration
+   of that scope in the realm, which the core keeps. Tool calls keep
    ADR 0196 point 5 (the template of the knowledge base reads as a service
    identity).
 7. **One key per step.** The call carries the idempotency key of the step,
@@ -141,6 +144,18 @@ cannot set.
   the bridge's network or allows it at its exit (ADR 0198, ADR 0199).
 
 ## Open points
+
+- A module that needs the person's groups in the token (Studio refuses a
+  token without them, `groups_missing`) depends on the core mapping the
+  groups into the client scope of its audience. Flow neither adds nor
+  checks them.
+- A tool call of the catalog (`via: tools`) still sends no idempotency
+  key: MCP has no field for it in the platform contract.
+- A compensation that names a REST action of the catalog gets neither the
+  address nor the class of the run, so it fails before anything is sent.
+- After the new declaration of a link is approved, the operator writes
+  `declaration.json` again and restarts the bridge (as for every changed
+  declaration).
 
 - The platform renders the address of a module's REST entry as `http://`
   in the profile `standard`. The bridge refuses the person's token there,

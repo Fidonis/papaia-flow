@@ -191,3 +191,50 @@ def test_the_example_plans_against_an_entry_of_studio(dsn: str, tmp_path: Path) 
             assert planned["submission"]["refused"] == [], planned["submission"]
 
     run(body())
+
+
+def test_an_approved_link_derived_as_tool_calls_is_proposed_again_and_keeps_its_approval(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: Any,
+) -> None:
+    """Upgrade: before ADR 0227 a REST operation was derived as a tool call.
+    The new declaration is a new proposal; the descriptions did not change,
+    so nothing approved is held meanwhile."""
+    derive = platform_catalog._action  # noqa: SLF001 - the derivation under test
+
+    def as_tools(name: str, entry: Any, operation: Any) -> Any:
+        out = derive(name, entry, operation)
+        if out is not None and out["via"] == "rest":
+            for key in ("method", "path", "operation", "run_fields"):
+                out.pop(key, None)
+            out |= {"via": "tools", "tool": str(operation["name"])}
+            out["input_schema"] = platform_catalog._plain(operation["input_schema"])  # noqa: SLF001
+        return out
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            catalog = cs.write(tmp_path / "platform" / "services.json", cs.rest_entry())
+            paths = _paths(r, catalog)
+            with monkeypatch.context() as patched:
+                patched.setattr(platform_catalog, "_action", as_tools)
+                await paths.scan()
+                await _approve(r, "apps-api")
+            refusal = _links(r).refusal
+            assert await refusal("apps_api", "list_tasks", "personal", "caller") == ""
+            cs.write(catalog, cs.rest_entry(version="0.4.1"))
+            fresh = _paths(r, catalog)
+            assert await fresh.scan() == {"link.proposed": 1}
+            # Proposed again, the approved capabilities stay usable.
+            assert await refusal("apps_api", "list_tasks", "personal", "caller") == ""
+            assert await refusal("apps_api", "assign_entry", "personal", "caller") == ""
+            # What goes with a call follows the approved declaration until
+            # the new one is approved.
+            assert await _links(r).handover("apps_api", "assign_entry") == {}
+            await _approve(r, "apps-api")
+            assert await _links(r).handover("apps_api", "assign_entry") == {
+                "server": "apps-api",
+                "run_fields": ["data_class"],
+            }
+
+    run(body())

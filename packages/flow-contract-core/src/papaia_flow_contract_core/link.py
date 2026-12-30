@@ -83,6 +83,7 @@ DATA_CLASSES = (
     "professional_secret",
 )
 _SEGMENT_MAX = 256
+_NO_SEGMENT = re.compile(r"[/\\\x00-\x1f\x7f]")
 _SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$")
 _INVALID = re.compile(r"[^a-z0-9_]")
 
@@ -230,11 +231,12 @@ def placeholders(path: str) -> list[str]:
 
 def fill_path(path: str, data: Any) -> tuple[str, dict[str, Any]]:
     """The path with every ``{name}`` segment filled from ``data`` and the
-    rest of ``data`` (ADR 0227). A value is a string or an integer, one
-    segment percent-encoded as a whole: it can add no segment, query or
-    fragment and never move the call elsewhere. A missing, empty or
-    dot value, or any other type, raises ``ValueError`` naming the field,
-    never the value (it may be personal data)."""
+    rest of ``data`` (ADR 0227). A value is a string or an integer without
+    ``/``, ``\\`` or control characters, percent-encoded as one segment: it
+    can add no segment, query or fragment and never move the call
+    elsewhere. A missing, empty or dot value, or any other type, raises
+    ``ValueError`` naming the field, never the value (it may be personal
+    data)."""
     names = placeholders(path)
     if not names:
         return path, dict(data) if isinstance(data, dict) else data
@@ -248,7 +250,14 @@ def fill_path(path: str, data: Any) -> tuple[str, dict[str, Any]]:
         if isinstance(value, bool) or not isinstance(value, str | int):
             raise ValueError(f"{name}: a path field is a string or an integer")
         text = str(value)
-        if text in ("", ".", "..") or len(text) > _SEGMENT_MAX:
+        # An encoded slash is decoded by many servers before they route, so a
+        # value with one could reach another route: refused, as is a dot
+        # segment, a backslash or a control character.
+        if (
+            text in ("", ".", "..")
+            or len(text) > _SEGMENT_MAX
+            or _NO_SEGMENT.search(text) is not None
+        ):
             raise ValueError(f"{name}: no path segment")
         return quote(text, safe="")
 
