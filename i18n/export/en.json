@@ -5626,12 +5626,12 @@
   },
   {
     "key": "console.compliance.title",
-    "text": "AI Act",
+    "text": "Regulation (EU) 2024/1689",
     "kind": "text"
   },
   {
     "key": "console.compliance.aiAct",
-    "text": "Category under the AI Act",
+    "text": "Category under Regulation (EU) 2024/1689",
     "kind": "text"
   },
   {
@@ -5656,7 +5656,7 @@
   },
   {
     "key": "console.compliance.aiAct.not_ai",
-    "text": "No AI system",
+    "text": "No system in the sense of the regulation",
     "kind": "text"
   },
   {
@@ -5706,7 +5706,7 @@
   },
   {
     "key": "console.compliance.disclosure",
-    "text": "The people concerned are told that AI is involved.",
+    "text": "The people concerned are told that an automated system is involved.",
     "kind": "text"
   },
   {
@@ -5716,7 +5716,7 @@
   },
   {
     "key": "console.compliance.changed",
-    "text": "Category under the AI Act changed.",
+    "text": "Category under Regulation (EU) 2024/1689 changed.",
     "kind": "text"
   },
   {
