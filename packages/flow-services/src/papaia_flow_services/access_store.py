@@ -182,16 +182,21 @@ class AccessStore:
 
     async def private_folders(self, folders: list[str], environment: str) -> set[str]:
         """Of ``folders``, those :meth:`private` calls private, with one read."""
+        return set(await self.private_holders(folders, environment))
+
+    async def private_holders(self, folders: list[str], environment: str) -> dict[str, str]:
+        """Of ``folders``, the private ones with the one person who reaches
+        each (bindings at the root left out), with one read."""
         rows = await self.pool.fetch(
             "SELECT kind, subject, folder FROM flow_access.bindings"
             " WHERE environment = $1 AND revoked_at IS NULL AND folder <> '/'",
             environment,
         )
-        out: set[str] = set()
+        out: dict[str, str] = {}
         for folder in folders:
             reaching = {(r["kind"], r["subject"]) for r in rows if within(folder, r["folder"])}
             if len(reaching) == 1 and next(iter(reaching))[0] == "person":
-                out.add(folder)
+                out[folder] = str(next(iter(reaching))[1])
         return out
 
     async def create_folder(self, path: str, *, actor: str) -> None:

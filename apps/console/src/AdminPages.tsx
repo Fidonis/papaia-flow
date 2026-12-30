@@ -28,6 +28,7 @@ import {
 import type { Fetch } from "./api";
 import { Refused, SERVICE_TONES } from "./Admin";
 import { Confirm } from "./Confirm";
+import { scopeLabel } from "./EmergencyStop";
 import { CopyButton } from "./Copy";
 import { csvChecksum, downloadCsv, toCsv } from "./csv";
 import { text, type TextKey } from "./i18n";
@@ -408,172 +409,12 @@ export function ServicesPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
 
 // -- Not-Aus -------------------------------------------------------------------------
 
-type Scope = "global" | "folder" | "workflow";
+// The page has a file of its own (ADR 0225).
+export { EmergencyStopPage } from "./EmergencyStop";
 
-function scopeOf(kind: Scope, target: string): string | null {
-  if (kind === "global") {
-    return "global";
-  }
-  const t = target.trim();
-  if (kind === "folder") {
-    return FOLDER.test(t) && t !== "/" ? `folder:${t}` : null;
-  }
-  return NAME.test(t) ? `workflow:${t}` : null;
-}
-
+/** A scope in words for the audit trail, without the names of folders and workflows. */
 function scopeText(lang: Language, scope: string): string {
-  if (scope === "global") {
-    return text(lang, "admin.halt.scopeGlobal");
-  }
-  if (scope === "platform") {
-    return text(lang, "admin.halt.scopePlatform");
-  }
-  const [kind, name] = [scope.slice(0, scope.indexOf(":")), scope.slice(scope.indexOf(":") + 1)];
-  const keys: Readonly<Record<string, TextKey>> = {
-    folder: "admin.halt.scopeFolder",
-    workflow: "admin.halt.scopeWorkflow",
-    provider: "admin.halt.scopeProvider",
-    capability: "admin.halt.scopeProvider",
-  };
-  const key = keys[kind];
-  return key === undefined ? scope : text(lang, key, { name });
-}
-
-export function EmergencyStopPage({ lang, csrf, fetcher }: AdminPageProps) {
-  const load = useCallback(() => halt(lang, fetcher), [lang, fetcher]);
-  const [state, reload] = useReload<Halt>(load);
-  const [kind, setKind] = useState<Scope>("global");
-  const [target, setTarget] = useState("");
-  const [reason, setReason] = useState("");
-  const [clearing, setClearing] = useState("");
-  const [clearReason, setClearReason] = useState("");
-  const [asking, setAsking] = useState<{ scope: string; on: boolean; reason: string } | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [busy, setBusy] = useState(false);
-  if (state === null || state.kind !== "ok") {
-    return <Refused lang={lang} state={state} />;
-  }
-  const on = state.value.switches;
-  const ask = (e: FormEvent) => {
-    e.preventDefault();
-    const scope = scopeOf(kind, target);
-    if (scope === null || reason.length > REASON_MAX) {
-      setOutcome({ ok: false, forbidden: false, problem: text(lang, "admin.halt.invalid") });
-      return;
-    }
-    if (reason.trim() === "") {
-      // flow-control keeps the reason of every switch (AR-48).
-      setOutcome({ ok: false, forbidden: false, problem: text(lang, "admin.halt.reasonRequired") });
-      return;
-    }
-    setAsking({ scope, on: true, reason: reason.trim() });
-  };
-  const askClear = (e: FormEvent) => {
-    e.preventDefault();
-    const scope = clearing === "" ? (on[0] ?? "") : clearing;
-    if (scope === "" || clearReason.trim() === "" || clearReason.length > REASON_MAX) {
-      setOutcome({ ok: false, forbidden: false, problem: text(lang, "admin.halt.reasonRequired") });
-      return;
-    }
-    setAsking({ scope, on: false, reason: clearReason.trim() });
-  };
-  const confirm = () => {
-    if (asking === null) {
-      return;
-    }
-    setBusy(true);
-    void setSwitch(asking.scope, asking.on, asking.reason, csrf, crypto.randomUUID(), lang, fetcher).then((done) => {
-      setBusy(false);
-      setAsking(null);
-      setOutcome(done);
-      if (done.ok) {
-        setReason("");
-        setClearReason("");
-        reload();
-      }
-    });
-  };
-  return (
-    <>
-      {state.value.stopped && (
-        <Alert tone="error">
-          <Message>{state.value.notice}</Message>
-        </Alert>
-      )}
-      <Section title={text(lang, "admin.halt.active")} id="halt-active" lang={lang} about={text(lang, "admin.halt.description")}>
-        {on.length === 0 ? (
-          <Empty text={text(lang, "admin.halt.none")} symbol="circle-check" />
-        ) : (
-          <ul>
-            {on.map((s) => (
-              <li key={s}>{scopeText(lang, s)}</li>
-            ))}
-          </ul>
-        )}
-      </Section>
-      <Section title={text(lang, "admin.halt.set")} id="halt-set">
-        <form onSubmit={ask} noValidate>
-          <Field id="h-scope" label={text(lang, "admin.halt.scope")}>
-            <select id="h-scope" value={kind} onChange={(e) => setKind(e.target.value as Scope)}>
-              <option value="global">{text(lang, "admin.halt.scopeGlobal")}</option>
-              <option value="folder">{text(lang, "admin.halt.kindFolder")}</option>
-              <option value="workflow">{text(lang, "admin.halt.kindWorkflow")}</option>
-            </select>
-          </Field>
-          {kind !== "global" && (
-            <Field id="h-target" label={text(lang, kind === "folder" ? "admin.halt.folder" : "admin.halt.workflow")}>
-              <input id="h-target" required maxLength={255} value={target} onChange={(e) => setTarget(e.target.value)} />
-            </Field>
-          )}
-          <Field id="h-reason" label={text(lang, "admin.halt.reason")}>
-            <input id="h-reason" required maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-          <div className={classes.formActions}>
-            <button type="submit" className={classes.btn} data-pk-variant="danger">
-              {text(lang, "admin.halt.setButton")}
-            </button>
-          </div>
-        </form>
-      </Section>
-      {on.length > 0 && (
-        <Section title={text(lang, "admin.halt.clear")} id="halt-clear">
-          <form onSubmit={askClear} noValidate>
-            <Field id="h-clear" label={text(lang, "admin.halt.scope")}>
-              <select id="h-clear" value={clearing === "" ? on[0] : clearing} onChange={(e) => setClearing(e.target.value)}>
-                {on.map((s) => (
-                  <option key={s} value={s}>
-                    {scopeText(lang, s)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field id="h-clear-reason" label={text(lang, "admin.halt.reason")}>
-              <input id="h-clear-reason" required maxLength={REASON_MAX} value={clearReason} onChange={(e) => setClearReason(e.target.value)} />
-            </Field>
-            <div className={classes.formActions}>
-              <button type="submit" className={classes.btn} data-pk-variant="primary">
-                {text(lang, "admin.halt.clearButton")}
-              </button>
-            </div>
-          </form>
-        </Section>
-      )}
-      <Said lang={lang} outcome={outcome} />
-      {asking !== null && (
-        <Confirm
-          lang={lang}
-          action={asking.on ? "halt.set" : "halt.clear"}
-          title={text(lang, asking.on ? "admin.halt.confirmSet" : "admin.halt.confirmClear", { scope: scopeText(lang, asking.scope) })}
-          confirm={text(lang, asking.on ? "admin.halt.setButton" : "admin.halt.clearButton")}
-          busy={busy}
-          onConfirm={confirm}
-          onCancel={() => setAsking(null)}
-        >
-          <p>{text(lang, asking.on ? "admin.halt.confirmSetText" : "admin.halt.confirmClearText")}</p>
-        </Confirm>
-      )}
-    </>
-  );
+  return scopeLabel(lang, scope, [], []);
 }
 
 // -- Prüfspur --------------------------------------------------------------------------

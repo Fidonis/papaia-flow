@@ -4760,11 +4760,6 @@
     "kind": "text"
   },
   {
-    "key": "console.admin.halt.active",
-    "text": "State",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.description",
     "text": "An emergency stop halts what you choose: no new step begins there and triggers are refused.",
     "kind": "text"
@@ -4780,11 +4775,6 @@
     "kind": "text"
   },
   {
-    "key": "console.admin.halt.scope",
-    "text": "Applies to",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.scopeGlobal",
     "text": "All of Flow",
     "kind": "text"
@@ -4795,28 +4785,8 @@
     "kind": "text"
   },
   {
-    "key": "console.admin.halt.scopeFolder",
-    "text": "Folder {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.admin.halt.scopeWorkflow",
-    "text": "Workflow {name}",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.scopeProvider",
     "text": "Integration {name}",
-    "kind": "text"
-  },
-  {
-    "key": "console.admin.halt.kindFolder",
-    "text": "Folder …",
-    "kind": "text"
-  },
-  {
-    "key": "console.admin.halt.kindWorkflow",
-    "text": "Workflow …",
     "kind": "text"
   },
   {
@@ -4840,19 +4810,9 @@
     "kind": "button"
   },
   {
-    "key": "console.admin.halt.clear",
-    "text": "Clear emergency stop",
-    "kind": "text"
-  },
-  {
     "key": "console.admin.halt.clearButton",
     "text": "Clear emergency stop",
     "kind": "button"
-  },
-  {
-    "key": "console.admin.halt.invalid",
-    "text": "Name a folder like “/sales” or a workflow. Nothing was changed.",
-    "kind": "text"
   },
   {
     "key": "console.admin.halt.reasonRequired",
@@ -4877,6 +4837,156 @@
   {
     "key": "console.admin.halt.confirmClearText",
     "text": "Waiting runs continue. Held schedules are not caught up.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.now",
+    "text": "Halted now",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.lift",
+    "text": "Lift",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.liftOne",
+    "text": "Lift the emergency stop of “{scope}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.since",
+    "text": "since {when}",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.because",
+    "text": "Reason: {reason}",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.what",
+    "text": "What should be halted?",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.kind.folder",
+    "text": "One folder with all folders below it",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.kind.workflow",
+    "text": "One workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.kind.global",
+    "text": "All of Flow",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseFolderOption",
+    "text": "Choose a folder …",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseWorkflowOption",
+    "text": "Choose a workflow …",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseFolder",
+    "text": "Choose a folder. Nothing was changed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.chooseWorkflow",
+    "text": "Choose a workflow. Nothing was changed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.sharedFolders",
+    "text": "Shared folders",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.ownFolders",
+    "text": "Own folders of single persons",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.folderPath",
+    "text": "{name} ({path})",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.folderOf",
+    "text": "{name}, own folder of {person} ({path})",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.scope.folder",
+    "text": "Folder {name}",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.scope.workflow",
+    "text": "Workflow “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.title",
+    "text": "Affected",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.global",
+    "text": "All {count} workflows in all folders. No new step begins anywhere.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.none",
+    "text": "No workflow is affected at present.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.some",
+    "text": "{count} workflows, {active} of them active:",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.reach.more",
+    "text": "and {count} more",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.title",
+    "text": "Who sees which folder?",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.tree",
+    "text": "Every workflow lies in exactly one folder. Folders form a tree; a right holds for the folder and everything below it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.roles",
+    "text": "Whoever manages a folder gives rights to persons or groups: view, start, edit, review and approve, manage. This is done in “Workflows” at the folder with “Access …”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.own",
+    "text": "A folder only one person has rights in is that person's own folder. It is listed here with their name; its emergency stop halts all of their workflows.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.share",
+    "text": "A single workflow can also be shared with persons or groups; its folder stays the same.",
+    "kind": "text"
+  },
+  {
+    "key": "console.halt.concept.admin",
+    "text": "The administration of Flow sees all folders, the own ones too, and can halt any of them.",
     "kind": "text"
   },
   {

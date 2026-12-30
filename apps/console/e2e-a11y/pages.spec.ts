@@ -52,15 +52,19 @@ const DIALOGS: Record<string, Opener[]> = {
     {
       name: "set",
       open: async (page) => {
+        // The page starts with "Ordner"; the whole of Flow needs no folder list (ADR 0225).
+        await page.getByRole("radio", { name: "Ganz Flow" }).check();
         await page.locator("#h-reason").fill("Wartung");
         return button("Not-Aus setzen")(page);
       },
     },
     {
       name: "clear",
+      // Each active stop is lifted from its row; the reason is asked in the dialog (ADR 0225).
       open: async (page) => {
-        await page.locator("#h-clear-reason").fill("Wartung beendet");
-        return button("Not-Aus aufheben")(page);
+        const lift = page.getByRole("button", { name: /^Not-Aus für .* aufheben$/ }).first();
+        await lift.click();
+        return lift;
       },
     },
   ],

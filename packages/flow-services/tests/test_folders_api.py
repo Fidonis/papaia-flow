@@ -129,6 +129,20 @@ def test_folders_to_create_in_come_from_group_bindings_and_inheritance(dsn: str)
             assert _paths(seen) == ["/hr"]
             assert seen["folders"][0]["may_create"] is False
             assert seen["folders"][0]["private"] is True
+            # Dora is not told her own name; the administration is told whose it is.
+            assert "holder" not in seen["folders"][0]
+            await r.env.pool.execute(
+                "INSERT INTO flow_directory.persons"
+                " (person_id, external_id, user_name, active, source, display_name)"
+                " VALUES ('P-dora', 'P-dora', 'dora', true, 'idp', 'Dora Beispiel')"
+            )
+            hr = {f["path"]: f for f in (await _folders(r, _admin()))["folders"]}["/hr"]
+            assert hr["holder"] == {"id": "P-dora", "name": "Dora Beispiel"}
+            # A shared folder names no holder.
+            assert (
+                "holder"
+                not in {f["path"]: f for f in (await _folders(r, _admin()))["folders"]}["/vertrieb"]
+            )
             assert _paths(await _folders(r, dora, "create")) == []
             status, out = await _call(r, "GET", "/folders?for=edit", dora)
             assert (status, out["code"]) == (400, "FLOW-API-INVALID-REQUEST")

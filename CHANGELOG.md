@@ -79,6 +79,14 @@ file mirrors the published releases.
   not exist at that point in another colour, and below the field the values
   it reads are named in words.
 
+### Changed
+
+- Emergency stop: folders and workflows are chosen from lists, a person's own
+  folder names the person, the page names the workflows a switch reaches,
+  and each switch shows since when, by whom and why, with its own button to
+  lift it (ADR 0225). `GET /folders` names the holder of a private folder to
+  those who manage it; `GET /admin/emergency-stop` adds `details`.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and
