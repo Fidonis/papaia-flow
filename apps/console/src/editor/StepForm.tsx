@@ -1466,15 +1466,15 @@ export function Problems(props: {
   // The list folds to its count line, so it leaves the room to the canvas or the settings.
   const [folded, setFolded] = useState(false);
   // F8 and Shift+F8 go through the problems one after the other.
-  const [cursor, setCursor] = useState(-1);
+  const [at, setAt] = useState(-1);
   const go = (direction: 1 | -1) => {
     const jumpable = problems.map((p) => p.nowhere !== true);
-    const at = nextProblem(jumpable, cursor < 0 && direction === 1 ? -1 : cursor < 0 ? 0 : Math.min(cursor, problems.length - 1), direction);
-    const found = problems[at];
+    const next = nextProblem(jumpable, at < 0 && direction === 1 ? -1 : at < 0 ? 0 : Math.min(at, problems.length - 1), direction);
+    const found = problems[next];
     if (found === undefined) {
       return;
     }
-    setCursor(at);
+    setAt(next);
     props.onJump(found);
   };
   const latest = useRef(go);
