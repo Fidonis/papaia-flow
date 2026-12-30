@@ -1,4 +1,4 @@
-// What a person typed into a form when the sign-in had ended (#268). Signing
+// What a person typed into a form when the sign-in had ended (issue 268). Signing
 // in leaves the page, so the entries wait in the session storage of this tab,
 // for the same person only, and are taken out once the form shows them again.
 // The idempotency key travels along: whatever became of the first send, the

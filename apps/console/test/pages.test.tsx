@@ -438,7 +438,7 @@ describe("a run that waits for a new sign-in", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("This page does not exist, or you may not see it.");
   });
 
-  it("names any other refusal by its own words (#268)", async () => {
+  it("names any other refusal by its own words (issue 268)", async () => {
     const { fetcher } = api({ "POST /api/v1/runs/42/reauth": { status: 409, body: { title: "Der Lauf wartet nicht mehr.", next: "Laden Sie die Seite neu." } } });
     render(<ReauthPage lang="de" runId="42" csrf="tok" fetcher={fetcher} />);
     fireEvent.click(screen.getByRole("button", { name: "Anmelden und fortsetzen" }));
@@ -567,7 +567,7 @@ describe("built-in forms", () => {
   };
   const SEND = "POST /api/v1/forms/travel-request/submissions";
 
-  it("asks for a new sign-in and starts one run with the entries as they were (#268)", async () => {
+  it("asks for a new sign-in and starts one run with the entries as they were (issue 268)", async () => {
     const out = api({ "GET /api/v1/forms": { status: 200, body: FORMS }, [SEND]: { status: 401, body: { code: "FLOW-API-UNAUTHENTICATED", title: "Nicht angemeldet.", next: "Token mitsenden." } } });
     const go = vi.fn();
     render(<FormPage lang="de" name="travel-request" csrf="old" person="anna" fetcher={out.fetcher} go={go} />);

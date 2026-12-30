@@ -74,7 +74,7 @@ test("a sent form links to its run, and the link opens the run view", async ({ p
   await expect(page.getByText("Angemeldet als Anna Albrecht")).toHaveCount(0);
 });
 
-test("a form sent after the session ended keeps the entries and starts one run (#268)", async ({ page, context }) => {
+test("a form sent after the session ended keeps the entries and starts one run (issue 268)", async ({ page, context }) => {
   // Entries: the form with fields. Its run needs a delegation Anna has not
   // granted, so the stand-in starts nothing for it.
   await signIn(page, "/forms/antrag");

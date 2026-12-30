@@ -59,7 +59,7 @@ function signedOut(answer: Answer): boolean {
   return answer.status === 401 || (answer.status === 403 && answer.body.detail === "csrf or origin");
 }
 
-/** What flow-api or the way there refused, with the next step (#268). `typed`:
+/** What flow-api or the way there refused, with the next step (issue 268). `typed`:
  * the person sent entries, which stay on the page. */
 function refusalParts(lang: Language, answer: Answer, typed: boolean): ErrorParts {
   const consequence = typed ? text(lang, "forms.kept") : "";

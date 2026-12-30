@@ -17,7 +17,8 @@ file mirrors the published releases.
   excepted) and starts exactly one run when the form is sent again; every other
   refusal shows its own text, next step and code. "Diese Seite gibt es nicht"
   stands only for a form that does not exist or is not shared. The page of a run
-  that waits for a new sign-in names its refusals the same way (#268).
+  that waits for a new sign-in, the review page and the versions of a workflow
+  name their refusals the same way (#268).
 
 ## [0.3.0] - 2026-12-29
 
