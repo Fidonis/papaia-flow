@@ -707,12 +707,17 @@ function Results({
               {rows.map((item) => (
                 <tr key={item.workflow}>
                   <td>
-                    {starButton(item)}
-                    <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })} className="flow-library-title">
-                      <Icon name={iconOf(item.icon)} />
-                      {item.title}
-                    </a>
-                    {tags(item)}
+                    {/* Pin and symbol stay at the start; a long title wraps in its own column (feedback 2026-12-29). */}
+                    <div className="flow-library-name">
+                      {starButton(item)}
+                      <div className="flow-library-words">
+                        <a href={`/workflows/${encodeURIComponent(item.workflow)}/edit`} aria-label={text(lang, "library.editTitle", { title: item.title })} className="flow-library-title">
+                          <Icon name={iconOf(item.icon)} />
+                          <span>{item.title}</span>
+                        </a>
+                        {tags(item)}
+                      </div>
+                    </div>
                   </td>
                   <td>
                     <Badge text={text(lang, `status.${item.status}` as TextKey)} tone={STATUS_TONES[item.status]} />

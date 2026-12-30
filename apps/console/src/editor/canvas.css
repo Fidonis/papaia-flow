@@ -155,8 +155,44 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--pk-space-2);
-  align-items: flex-start;
+  align-items: center;
   margin-inline-start: auto;
+}
+
+/* "Testen" and "Zur Prüfung einreichen" on one line and of one height. */
+.flow-editor-actions .pk-btn {
+  min-height: 2.5rem;
+}
+
+.flow-editor-submit > .pk-form-actions {
+  margin: 0;
+}
+
+/* The reasons of the release check: a short button, the list below it. */
+.flow-editor-submit-why {
+  position: relative;
+}
+
+.flow-editor-submit-why-list {
+  position: absolute;
+  top: calc(100% + var(--pk-space-1));
+  right: 0;
+  z-index: 40;
+  width: min(24rem, 80vw);
+  padding: var(--pk-space-3) var(--pk-space-4);
+  border: 1px solid var(--pk-color-border);
+  background: var(--pk-color-surface-raised);
+  box-shadow: var(--pk-shadow-md);
+}
+
+.flow-editor-submit-why-list > p {
+  margin: 0 0 var(--pk-space-2);
+  font-weight: 600;
+}
+
+.flow-editor-submit-why-list > ul {
+  margin: 0;
+  padding-inline-start: var(--pk-space-4);
 }
 
 /* The submission of the draft (FL-06) at the end of the toolbar. */
@@ -1897,4 +1933,23 @@
 .flow-editor-origin .flow-editor-var {
   padding-inline: 0.3em;
   color: var(--pk-color-text);
+}
+
+/* A block of a connected source in the palette (feedback 2026-12-29): the
+   kind word stands below the name, so the name keeps the width of the row
+   and short names do not break. */
+.flow-editor-palette .flow-editor-block-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.flow-editor-palette .flow-editor-block-line .flow-editor-block-kind {
+  margin-inline-start: 0;
+  font-weight: 400;
+}
+
+.flow-editor-palette .flow-editor-block-name {
+  hyphens: manual;
+  overflow-wrap: normal;
 }

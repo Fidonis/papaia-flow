@@ -121,12 +121,14 @@ export function Palette({ lang, blocks, hidden, later = [], onPick, onHide }: Pa
           ))}
         </details>
       )}
-      {hidden.map(({ count, reason }) => (
-        <Alert key={reason} tone="info">
+      {hidden.map(({ count, reason, tools }) => (
+        <Alert key={tools === true ? "tools" : reason} tone="info">
           <Message>
-            {count === 1
-              ? text(lang, "editor.hiddenOne", { reason })
-              : text(lang, "editor.hiddenMany", { n: String(count), reason })}
+            {tools === true
+              ? text(lang, "editor.hiddenTools")
+              : count === 1
+                ? text(lang, "editor.hiddenOne", { reason })
+                : text(lang, "editor.hiddenMany", { n: String(count), reason })}
           </Message>
         </Alert>
       ))}

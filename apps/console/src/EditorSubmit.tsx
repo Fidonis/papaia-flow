@@ -39,6 +39,8 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
   const [asking, setAsking] = useState<{ readonly definition: string; readonly preview: Preview } | null>(null);
   const [busy, setBusy] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
+  // The reasons of the release check open on demand beside the action (feedback 2026-12-29).
+  const [whyOpen, setWhyOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -142,15 +144,28 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         </button>
       </div>
       {reason !== null && refused.length === 0 && <p id={REASON_ID}>{reasonText(lang, reason)}</p>}
-      {/* The release check refused a draft the editor finds in order: its own reasons, not "see Probleme". */}
+      {/* The release check refused a draft the editor finds in order: its own reasons, not "see Probleme".
+          One short button beside the action; the list opens below it and stays its description. */}
       {reason !== null && refused.length > 0 && (
-        <div id={REASON_ID}>
-          <p>{text(lang, "submit.why.releaseCheck")}</p>
-          <ul>
-            {refused.map((r, i) => (
-              <li key={`${i}:${r.code}`}>{validationMessage(lang, r.code, {}).what}</li>
-            ))}
-          </ul>
+        <div className="flow-editor-submit-why">
+          <button
+            type="button"
+            className={classes.btn}
+            data-pk-variant="ghost"
+            aria-expanded={whyOpen}
+            aria-controls={REASON_ID}
+            onClick={() => setWhyOpen(!whyOpen)}
+          >
+            {text(lang, refused.length === 1 ? "submit.why.missingOne" : "submit.why.missingMany", { n: String(refused.length) })}
+          </button>
+          <div id={REASON_ID} className="flow-editor-submit-why-list" hidden={!whyOpen}>
+            <p>{text(lang, "submit.why.releaseCheck")}</p>
+            <ul>
+              {refused.map((r, i) => (
+                <li key={`${i}:${r.code}`}>{validationMessage(lang, r.code, {}).what}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
       {unreachable && (
