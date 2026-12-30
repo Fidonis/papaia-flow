@@ -257,12 +257,15 @@ describe("ReviewPage", () => {
         { kind: "trigger", depth: 0, name: "hand", block: { de: "Von Hand starten", en: "Start by hand" } },
         { kind: "step", depth: 0, name: "Chef fragen", block: { de: "Freigabe", en: "Approval" } },
         { kind: "step", depth: 1, name: "tell", block: { de: "Benachrichtigen", en: "Notify" } },
+        { kind: "step", depth: 1, name: "file", titled: false, block: { de: "Zwischenergebnis ablegen", en: "File" } },
       ],
     };
     shown(release({ review }), vi.fn(), vi.fn());
     const items = await screen.findAllByRole("listitem");
     expect(items.map((i) => i.textContent)).toContain("Start: hand (Von Hand starten)");
     expect(items.map((i) => i.textContent)).toContain("tell (Benachrichtigen)");
+    // Without a title of its own only the block is named, not the id.
+    expect(items.map((i) => i.textContent)).toContain("Zwischenergebnis ablegen");
     expect(screen.getByRole("link", { name: /im Editor ansehen/ }).getAttribute("href")).toBe("/workflows/ra1");
     expect(screen.getByText("Textvergleich der Definition zeigen").tagName).toBe("SUMMARY");
   });

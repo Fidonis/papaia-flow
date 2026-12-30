@@ -166,6 +166,14 @@ def test_the_outline_names_triggers_and_steps_in_order_with_their_block() -> Non
         ("step", 1, "tell", "Benachrichtigen"),
         ("step", 1, "stop", "Ende"),
     ]
+    assert [r["titled"] for r in rows] == [False, True, False, False, False]
+    # A value in a title reads as a placeholder (feedback 2026-12-29).
+    titled = {
+        "spec": {
+            "steps": [{"id": "d", "type": "approval@1", "title": "Antrag: ${trigger.data.subject}"}]
+        }
+    }
+    assert review_view.outline(titled)[0]["name"] == "Antrag: ‹subject›"
     assert review_view.outline({"spec": {"steps": [{"id": "x", "type": "files/write_file@1"}]}})[0][
         "block"
     ] == {

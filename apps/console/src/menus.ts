@@ -17,11 +17,22 @@ export function placeMenu(details: HTMLDetailsElement, width: number): void {
   panel.style.left = "";
   panel.style.right = "";
   const box = panel.getBoundingClientRect();
-  if (box.left < 0 || box.right > width) {
+  if (box.left < 0 || box.right > width || covered(panel, box)) {
     // Inline values win over the kit's inset-inline-end: 0; the console is written left to right.
     panel.style.left = "0px";
     panel.style.right = "auto";
   }
+}
+
+/** Whether something else, such as the side bar, lies over the start of the
+ * panel (feedback 2026-12-29: the menu of a folder opened behind it). */
+function covered(panel: HTMLElement, box: DOMRect): boolean {
+  const doc = panel.ownerDocument;
+  if (typeof doc.elementFromPoint !== "function") {
+    return false;
+  }
+  const hit = doc.elementFromPoint(box.left + 2, box.top + 2);
+  return hit !== null && !panel.contains(hit);
 }
 
 export function keepMenusInView(doc: Document = document, win: Window = window): void {
