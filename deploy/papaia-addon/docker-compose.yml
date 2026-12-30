@@ -1536,7 +1536,7 @@ services:
   # read by nobody: the command stops before it opens it.
   flow-provider-enrol:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:dbea430aa0afd41e69fc7668c4d9a2b8f1f672c4eaf7031f1af2d725e616d5e0}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:755652c96b1641b32aad4357cf77eb82dd54f5ff5515dfa3ea917d6ee023d037}
     profiles: [actions]
     restart: "no"
     depends_on:
