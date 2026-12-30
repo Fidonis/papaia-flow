@@ -830,6 +830,21 @@
     "kind": "text"
   },
   {
+    "key": "console.problem.expressionTime",
+    "text": "Eine Berechnung für den Schritt „{step}“ hat das Zeitlimit überschritten.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.expressionSize",
+    "text": "Eine Berechnung für den Schritt „{step}“ hat mehr Speicher gebraucht als erlaubt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.expression",
+    "text": "Eine Berechnung für den Schritt „{step}“ ist fehlgeschlagen.",
+    "kind": "text"
+  },
+  {
     "key": "console.problem.ended",
     "text": "Der Ablauf hat am Schritt „{step}“ wie vorgesehen mit „Fehlgeschlagen“ geendet.",
     "kind": "text"
@@ -870,6 +885,11 @@
     "kind": "text"
   },
   {
+    "key": "console.consequence.stepNotStarted",
+    "text": "Der Schritt wurde nicht gestartet; was davor lief, bleibt erledigt.",
+    "kind": "text"
+  },
+  {
     "key": "console.consequence.ended",
     "text": "Das ist im Ablauf so gebaut; kein Schritt ist kaputt, und Wiederholen würde wieder dort enden.",
     "kind": "text"
@@ -893,6 +913,16 @@
     "key": "console.next.resume",
     "text": "Wählen Sie „Fortsetzen“, sobald das Zielsystem wieder erreichbar ist.",
     "kind": "message"
+  },
+  {
+    "key": "console.next.startAgain",
+    "text": "Meist war nur der Rechner ausgelastet. Wählen Sie „{action}“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.checkExpression",
+    "text": "Wiederholen hilft hier nicht. Prüfen Sie im Ablauf die Einstellungen des Schritts „{step}“ und die Werte, die er von vorher bekommt, und starten Sie danach neu.",
+    "kind": "text"
   },
   {
     "key": "console.next.askOperator",
@@ -1028,6 +1058,11 @@
     "key": "console.action.resume",
     "text": "Fortsetzen",
     "kind": "button"
+  },
+  {
+    "key": "console.action.startAgain",
+    "text": "Noch einmal starten",
+    "kind": "text"
   },
   {
     "key": "console.action.cancel",

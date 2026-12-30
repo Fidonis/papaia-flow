@@ -171,6 +171,31 @@ describe("RunPage", () => {
     expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-IDENTITY-SUBJECT-REFUSED 4bf92f3577b34da6a3ce929d0e0e4736");
   });
 
+  it("names the time limit of an expression and starts the run again when no step ran (issue 242)", async () => {
+    const problem = { code: "FLOW-STEP-FAILED", attempts: 0, next: "resume", step: "ablegen", reason: "FLOW-EXPR-TIMEOUT" } as const;
+    shown({ kind: "found", run: run({ state: "failed", problem, steps: [], actions: ["resume"], traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-pk-part="what"]')?.textContent).toBe("Eine Berechnung für den Schritt „ablegen“ hat das Zeitlimit überschritten. Kein Schritt wurde ausgeführt.");
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toContain("Wählen Sie „Noch einmal starten“.");
+    expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-EXPR-TIMEOUT 4bf92f3577b34da6a3ce929d0e0e4736");
+    expect(screen.getByRole("button", { name: "Noch einmal starten" })).toBeTruthy();
+  });
+
+  it("does not say that no step ran when an expression of a later step failed", async () => {
+    const late = { code: "FLOW-STEP-FAILED", attempts: 0, next: "resume", step: "danach", reason: "FLOW-EXPR-TIMEOUT" } as const;
+    shown({ kind: "found", run: run({ state: "failed", problem: late, actions: ["resume"] }) });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Der Schritt wurde nicht gestartet; was davor lief, bleibt erledigt.");
+    expect(alert.textContent).not.toContain("Kein Schritt wurde ausgeführt");
+    expect(screen.getByRole("button", { name: "Fortsetzen" })).toBeTruthy();
+    cleanup();
+    const broken = { ...late, next: "check_input", reason: "FLOW-EXPR-MEMORY" } as const;
+    shown({ kind: "found", run: run({ state: "failed", problem: broken }) });
+    const other = await screen.findByRole("alert");
+    expect(other.textContent).toContain("mehr Speicher gebraucht als erlaubt");
+    expect(other.textContent).toContain("Wiederholen hilft hier nicht.");
+  });
+
   it("names a refusal of the target and never another identity", async () => {
     const problem = { code: "FLOW-TARGET-FORBIDDEN", attempts: 1, next: "ask_target_owner", step: "ablegen" } as const;
     shown({ kind: "found", run: run({ state: "failed", problem }) });

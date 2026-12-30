@@ -43,7 +43,7 @@ Everything else is refused with `FLOW-EXPR-OUTSIDE-SUBSET`: the macros `all`,
 |---|---|---|---|
 | Length | 4096 characters | check of the definition, before parsing | `FLOW-EXPR-TOO-LONG` |
 | Nesting | 32 levels of operators, calls, member accesses and literals around the innermost operand | check of the definition | `FLOW-EXPR-TOO-DEEP` |
-| Time | 50 ms per evaluation (the platform allows 100 ms); the helper process is killed and replaced | evaluation | time limit error of the step |
+| Time | 50 ms per evaluation (the platform allows 100 ms); the helper process is killed and replaced, and the expression gets one more attempt with the same limit | evaluation | `FLOW-EXPR-TIMEOUT` |
 | Memory | 16 MiB for the expression and the run data it gets | evaluation | `FLOW-EXPR-MEMORY` |
 
 The check runs when a definition is validated, released and deployed, and
@@ -51,7 +51,13 @@ again before every evaluation. A refused expression never reaches the process
 that evaluates.
 
 Evaluation runs in a helper process of its own with an empty environment. The
-time limit is enforced from outside. The memory limit has two parts: a request
+time limit is enforced from outside. It is wall-clock time, so on a busy host a
+helper that was not scheduled exceeds it without having evaluated anything;
+that is why the expression is tried once more in the fresh helper. A second
+timeout is final. An expression that fails for another reason during the
+evaluation (a missing value, a wrong type) is `FLOW-EXPR-FAILED` and is not
+tried again. The run keeps the code (`error_code`) and the log of flow-control
+names run, step and code, never the message or a value. The memory limit has two parts: a request
 larger than 16 MiB is refused before it is sent, and on Linux, where the
 product runs, the helper caps its address space at its size after start plus
 16 MiB, so the kernel refuses anything beyond it. A helper that reports the

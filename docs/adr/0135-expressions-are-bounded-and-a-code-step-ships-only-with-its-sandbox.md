@@ -94,6 +94,33 @@ of the catalogue, written down nowhere a build would notice.
 - **Only the limits of the library** — they are defaults of a dependency and
   could change with an update without a failing test.
 
+## Addendum 1 (2026-12-30): one more attempt after the time limit (#242)
+
+On a host under load the first run after a start ended for good because one
+expression, a plain read of `env`, was aborted after 56.7 ms. The first
+evaluation of a fresh helper takes about 1 ms, so the time went to a process
+that was not scheduled, and nothing said so.
+
+1. **One more attempt.** An expression that exceeded the 50 ms is evaluated
+   once more by the helper that replaces the killed one, with the same limit.
+   A second timeout ends the step as before. Expressions are pure, so the
+   second attempt repeats no effect. The protection stays: every attempt is
+   aborted from outside after 50 ms, and a costly expression gets two of them
+   instead of one, never more.
+2. **A named reason.** The error of the run carries a code of the catalogue:
+   `FLOW-EXPR-TIMEOUT`, `FLOW-EXPR-MEMORY`, or `FLOW-EXPR-FAILED` for an error
+   in the expression. The code is stored with the run, shown on its page and
+   written to the log. The message of the evaluation can hold data of the run;
+   it stays with the payload of the run.
+3. **Starting again.** The page offers to go on after a time limit only: what
+   succeeded is kept (ADR 0116), so nothing is done twice. For the other
+   reasons it asks to check the expression and its values.
+
+Considered and not chosen: a limit in CPU time (it would let a helper that
+waits hold the planner for as long as the host is busy, and needs a wall-clock
+limit on top) and a longer warm-up of the helper (measured: the first
+evaluation is far below the limit).
+
 ## References
 
 - `docs/cel-subset.md`

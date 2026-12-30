@@ -1469,6 +1469,16 @@
   "cause": "Ein Ausdruck und die Laufdaten, die er liest, erhalten höchstens 16 MiB.",
   "next": "Große Inhalte in einem Artefakt halten und dessen Verweis weitergeben; große Texte nicht in einem Ausdruck verketten."
  },
+ "FLOW-EXPR-TIMEOUT": {
+  "text": "Ein Ausdruck hat das Zeitlimit überschritten.",
+  "cause": "Ein Ausdruck erhält 50 ms und nach einer Überschreitung einen zweiten Versuch mit 50 ms; beide reichten nicht. Meist ist der Rechner überlastet, selten der Ausdruck zu aufwendig.",
+  "next": "Lauf noch einmal starten. Bleibt der Fehler, den Ausdruck vereinfachen oder Teile vorher in einem Schritt „set“ berechnen."
+ },
+ "FLOW-EXPR-FAILED": {
+  "text": "Ein Ausdruck konnte nicht berechnet werden.",
+  "cause": "Ein Wert, den der Ausdruck liest, fehlt oder hat einen unpassenden Typ.",
+  "next": "Die Meldung am Lauf lesen und den Ausdruck oder die Werte davor korrigieren."
+ },
  "FLOW-DELEGATION-REQUIRED": {
   "text": "Flow braucht Ihre Vollmacht, um Ihre Abläufe in Ihrem Namen auszuführen.",
   "cause": "Ein Lauf mit Personenidentität ruft Zielsysteme in Ihrem Namen auf; dafür ist die Vollmacht „Schritte Ihrer Abläufe ausführen“ nötig, und sie fehlt oder ist abgelaufen.",
