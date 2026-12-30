@@ -176,6 +176,29 @@ def test_a_kept_answer_is_given_to_the_chain_and_to_the_identity_that_got_it() -
     assert values == ["x 1", "x 2", "x 2", "x 1", "x 1", "x 3", "x 1"]
 
 
+def test_an_attempt_that_sent_nothing_is_kept_for_neither_the_chain_nor_the_identity() -> None:
+    provider = Provider("desk", vendor="example", run_context=True)
+    seen: list[RunContext] = []
+
+    @provider.action(effect="send", retry="idempotent")
+    async def echo(data: Text, call: Call) -> Text:
+        seen.append(run_context(call))
+        if len(seen) == 1:
+            raise ActionFailure("retryable", nothing_sent=True)
+        return data
+
+    ben = {"kind": "person", "subject": "6a1d2f3b-2222-4333-8444-a55566667777"}
+    continued = {**BLOCK, "run": 13, "identity": ben}
+    blocks = (BLOCK, continued, BLOCK)
+    answers = _answers(
+        provider,
+        *(_call("same", block, execution_id=f"e-{n}") for n, block in enumerate(blocks)),
+    )
+    # The second attempt runs again and is kept; the chain then finds it.
+    assert [a["status"] for a in answers] == ["failed", "succeeded", "succeeded"]
+    assert len(seen) == 2
+
+
 # -- conformance ----------------------------------------------------------------------------
 
 
