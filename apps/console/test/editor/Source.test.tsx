@@ -111,12 +111,16 @@ describe("the source view of the editor", () => {
     expect(screen.getByRole("button", { name: "Herunterladen" })).toBeTruthy();
   });
 
-  it("leaves the outline when the source opens, and back", () => {
+  it("keeps the compact choice while the source is open and after it", () => {
+    window.localStorage.removeItem("flow.editor.compact");
     open(fiveSteps());
-    fireEvent.click(screen.getByRole("button", { name: "Gliederung" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kompakt" }));
     fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
-    expect(screen.getByRole("button", { name: "Gliederung" }).getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(screen.getByRole("button", { name: "Gliederung" }));
+    expect(screen.getByRole("textbox", { name: "Definition als Text" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kompakt" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Code-Ansicht" }));
     expect(screen.queryByRole("textbox", { name: "Definition als Text" })).toBeNull();
+    expect(document.querySelector(".flow-editor")?.hasAttribute("data-compact")).toBe(true);
+    window.localStorage.removeItem("flow.editor.compact");
   });
 });

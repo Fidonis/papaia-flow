@@ -56,8 +56,9 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
   // Reopen: the same workflow, its steps in the order they were inserted.
   await page.reload();
   await expect(page.getByRole("button", { name: "Aktionen für Ergebnis festhalten" })).toBeVisible();
-  await page.getByRole("button", { name: "Gliederung", exact: true }).click();
-  const outline = page.getByRole("region", { name: "Gliederung des Ablaufs" }).or(page.getByLabel("Gliederung des Ablaufs", { exact: true }));
-  await expect(outline.first()).toContainText(/Formular[\s\S]*Freigabe[\s\S]*Benachrichtigen[\s\S]*Ergebnis festhalten/);
+  // The definition as text lists the steps in their order.
+  await page.getByRole("button", { name: "Code-Ansicht", exact: true }).click();
+  const source = page.getByRole("textbox", { name: "Definition als Text" });
+  await expect(source).toHaveValue(/form@1[\s\S]*approval@1[\s\S]*notify@1[\s\S]*Ergebnis festhalten/);
   await expect(page.getByText("Wird von")).toHaveCount(0);
 });

@@ -84,7 +84,7 @@
   "editor.identityOwnerGrant": "This workflow needs your delegation for workflows. Without it, it does not start.",
   "editor.identityOwnerLink": "Grant or renew the delegation",
   "editor.identityChanged": "Identity changed: {who}",
-  "editor.outline": "Outline",
+  "editor.compact": "Compact",
   "editor.source": "Code view",
   "source.title": "Definition as text",
   "source.help": "JSON, which is valid YAML too. Change the text and choose “Apply” or Ctrl+Enter. Undo brings back the former version; on saving Flow checks the rules as for every change.",

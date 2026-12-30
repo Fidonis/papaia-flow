@@ -63,6 +63,16 @@ file mirrors the published releases.
   settings, the branch fields, the test data and the terms on the overview.
   Text that says a state or a consequence stays visible.
 
+### Changed
+
+- Editor: "Kompakt" in the toolbar shows a dense view for technicians: one
+  slim line per step (30 instead of 56 px, narrower, tight gaps, small
+  insert points), the palette as one line per block without hints, the
+  labels of a step's settings left of their fields with an asterisk for
+  required ones; it is kept in the browser. It replaces
+  the outline toggle ("Gliederung"); the list of steps stays only where the
+  context column beside an open step is too narrow for cards (ADR 0223).
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

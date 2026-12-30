@@ -14,6 +14,20 @@ export const POINT_W = 28;
 export const POINT_H = 28;
 const GAP_Y = 14;
 const GAP_X = 64;
+// The compact editor (feedback 2026-12-29, round 2): one slim line per step,
+// narrower cards, tight gaps and small insert points (still 24 × 24 px,
+// WCAG 2.5.8), so a long workflow fits the window.
+interface Spacing {
+  readonly stepW: number;
+  readonly stepH: number;
+  readonly gapY: number;
+  readonly gapX: number;
+  readonly pointW: number;
+  readonly pointH: number;
+}
+const PLAIN: Spacing = { stepW: STEP_W, stepH: STEP_H, gapY: GAP_Y, gapX: GAP_X, pointW: POINT_W, pointH: POINT_H };
+export const DENSE: Spacing = { stepW: 216, stepH: 30, gapY: 4, gapX: 28, pointW: 24, pointH: 24 };
+let spacing: Spacing = PLAIN;
 /** Room above the lanes of a step for their names, and below them before the join. */
 const LANE_TOP = 22;
 const LANE_BOTTOM = 14;
@@ -155,7 +169,7 @@ function hasBypass(step: Item): boolean {
 function cardHeight(step: Item): number {
   const end = typeof step.type === "string" && step.type.startsWith("end@");
   const long = (typeof step.when === "string" && step.when.trim() !== "") || (typeof step.message === "string" && step.message !== "");
-  return end && long ? END_CARD_H : STEP_H;
+  return end && long ? END_CARD_H : spacing.stepH;
 }
 
 function columns(step: Item, pointer: string): { items: readonly unknown[]; at: string; width: number }[] {
@@ -173,21 +187,30 @@ function columns(step: Item, pointer: string): { items: readonly unknown[]; at: 
 function listWidth(items: readonly unknown[], pointer: string): number {
   return items.reduce<number>(
     (widest, item, index) => (isItem(item) ? Math.max(widest, stepWidth(item, `${pointer}/${index}`)) : widest),
-    POINT_W,
+    spacing.pointW,
   );
 }
 
 function stepWidth(step: Item, pointer: string): number {
   const nested = columns(step, pointer);
   if (nested.length === 0) {
-    return STEP_W;
+    return spacing.stepW;
   }
-  const bypass = hasBypass(step) ? GAP_X + BYPASS_W : 0;
-  const width = nested.reduce((sum, c) => sum + c.width, 0) + GAP_X * (nested.length - 1) + bypass;
-  return Math.max(STEP_W, width);
+  const bypass = hasBypass(step) ? spacing.gapX + BYPASS_W : 0;
+  const width = nested.reduce((sum, c) => sum + c.width, 0) + spacing.gapX * (nested.length - 1) + bypass;
+  return Math.max(spacing.stepW, width);
 }
 
-export function layout(definition: Definition): Layout {
+export function layout(definition: Definition, dense = false): Layout {
+  spacing = dense ? DENSE : PLAIN;
+  try {
+    return placed(definition);
+  } finally {
+    spacing = PLAIN;
+  }
+}
+
+function placed(definition: Definition): Layout {
   const nodes: LayoutNode[] = [];
   const edges: LayoutEdge[] = [];
   const frames: LayoutFrame[] = [];
@@ -196,7 +219,7 @@ export function layout(definition: Definition): Layout {
   const main = isItem(spec) && Array.isArray(spec.steps) ? spec.steps : [];
   const triggers = triggersOf(definition);
 
-  const triggerRow = Math.max(POINT_W, triggers.length * STEP_W + Math.max(0, triggers.length - 1) * GAP_X);
+  const triggerRow = Math.max(spacing.pointW, triggers.length * spacing.stepW + Math.max(0, triggers.length - 1) * spacing.gapX);
   const width = Math.max(triggerRow, listWidth(main, MAIN));
   const centre = width / 2;
 
@@ -216,10 +239,10 @@ export function layout(definition: Definition): Layout {
     nodes.push({
       key,
       kind: "insert",
-      x: Math.round(centreOf(list) - POINT_W / 2),
+      x: Math.round(centreOf(list) - spacing.pointW / 2),
       y,
-      width: POINT_W,
-      height: POINT_H,
+      width: spacing.pointW,
+      height: spacing.pointH,
       ...(found === undefined ? {} : { point: found }),
       ...(join ? { join: true as const } : {}),
     });
@@ -231,7 +254,7 @@ export function layout(definition: Definition): Layout {
     centres.set(list, x);
     let y = top;
     let exits = [point(list, 0, y, from)];
-    y += POINT_H + GAP_Y;
+    y += spacing.pointH + spacing.gapY;
     // After a step that ends the run the list has no insert point, and the
     // steps after it (from the text view) have no way in.
     const end = endIndex(items);
@@ -245,9 +268,9 @@ export function layout(definition: Definition): Layout {
       nodes.push({
         key,
         kind: "step",
-        x: Math.round(x - STEP_W / 2),
+        x: Math.round(x - spacing.stepW / 2),
         y,
-        width: STEP_W,
+        width: spacing.stepW,
         height: cardHeight(item),
         stepId: id,
         ...(unreachable ? { unreachable: true as const } : {}),
@@ -255,11 +278,11 @@ export function layout(definition: Definition): Layout {
       connect(unreachable ? [] : exits, key);
       // An end has no way out, unless it ends the run only under a condition.
       exits = typeof item.type === "string" && item.type.startsWith("end@") && !conditional(item) ? [] : [key];
-      y += cardHeight(item) + GAP_Y;
+      y += cardHeight(item) + spacing.gapY;
       const nested = columns(item, `${list}/${index}`);
       if (nested.length > 0) {
         const bypass = hasBypass(item);
-        const total = nested.reduce((a, c) => a + c.width, 0) + GAP_X * (nested.length - 1) + (bypass ? GAP_X + BYPASS_W : 0);
+        const total = nested.reduce((a, c) => a + c.width, 0) + spacing.gapX * (nested.length - 1) + (bypass ? spacing.gapX + BYPASS_W : 0);
         let left = x - total / 2;
         y += LANE_TOP;
         let bottom = y;
@@ -270,7 +293,7 @@ export function layout(definition: Definition): Layout {
           bottom = Math.max(bottom, placed.bottom);
           joined.push(...placed.exits);
           placedColumns.push({ at: column.at, items: column.items, left, width: column.width });
-          left += column.width + GAP_X;
+          left += column.width + spacing.gapX;
         });
         // Every lane gets a frame of the same height, so the lanes read as one row.
         for (const column of placedColumns) {
@@ -279,7 +302,7 @@ export function layout(definition: Definition): Layout {
             x: Math.round(column.left - LANE_PAD),
             y: y - LANE_PAD,
             width: Math.round(column.width + 2 * LANE_PAD),
-            height: bottom - GAP_Y - y + 2 * LANE_PAD,
+            height: bottom - spacing.gapY - y + 2 * LANE_PAD,
             name: lanePlaced(item, `${list}/${index}`, column.at, column.items),
           });
         }
@@ -289,7 +312,7 @@ export function layout(definition: Definition): Layout {
           nodes.push({ key: past, kind: "bypass", x: Math.round(left), y, width: BYPASS_W, height: BYPASS_H, stepId: id });
           connect(unreachable ? [] : [key], past, "bypass");
           joined.push(past);
-          bottom = Math.max(bottom, y + BYPASS_H + GAP_Y);
+          bottom = Math.max(bottom, y + BYPASS_H + spacing.gapY);
         }
         y = bottom + LANE_BOTTOM;
         // A step with a condition is skipped when it does not hold: when no
@@ -301,7 +324,7 @@ export function layout(definition: Definition): Layout {
         return;
       }
       exits = [point(list, index + 1, y, exits, nested.length > 0)];
-      y += POINT_H + GAP_Y;
+      y += spacing.pointH + spacing.gapY;
     });
     // An if/else lane that goes on ends in a node of its own: there the
     // person decides where it goes on (ADR 0154: by drag and drop or menu).
@@ -310,7 +333,7 @@ export function layout(definition: Definition): Layout {
       nodes.push({ key, kind: "laneEnd", x: Math.round(x - LANE_END_W / 2), y, width: LANE_END_W, height: LANE_END_H, lane: list });
       connect(exits, key);
       exits = [key];
-      y += LANE_END_H + GAP_Y;
+      y += LANE_END_H + spacing.gapY;
     }
     return { bottom: y, exits };
   };
@@ -320,17 +343,17 @@ export function layout(definition: Definition): Layout {
   if (triggers.length === 0) {
     centres.set(TRIGGERS, centre);
     point(TRIGGERS, 0, 0, []);
-    top = POINT_H + GAP_Y;
+    top = spacing.pointH + spacing.gapY;
   } else {
-    let left = centre - (triggers.length * STEP_W + (triggers.length - 1) * GAP_X) / 2;
+    let left = centre - (triggers.length * spacing.stepW + (triggers.length - 1) * spacing.gapX) / 2;
     for (const trigger of triggers) {
       const id = String(trigger.id ?? "");
       const key = `trigger:${id}`;
-      nodes.push({ key, kind: "trigger", x: Math.round(left), y: 0, width: STEP_W, height: STEP_H, stepId: id });
+      nodes.push({ key, kind: "trigger", x: Math.round(left), y: 0, width: spacing.stepW, height: spacing.stepH, stepId: id });
       start.push(key);
-      left += STEP_W + GAP_X;
+      left += spacing.stepW + spacing.gapX;
     }
-    top = STEP_H + GAP_Y;
+    top = spacing.stepH + spacing.gapY;
   }
   const { bottom, exits } = place(main, MAIN, centre, top, start);
   // The main line ends visibly, unless every way through it ends before.

@@ -5,6 +5,7 @@
 // no. 14, FLO-04-A4). While another person edits the draft the editor only shows it.
 
 import type { UsableConnection } from "../adminApi";
+import "./compact.css";
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
 import { takesTestData, testDataOf, withTestData } from "./testData";
@@ -148,6 +149,8 @@ function callsOf(step: Readonly<Record<string, unknown>> | undefined, workflows:
 const NO_WORKFLOWS: readonly Workflow[] = [];
 
 const PALETTE_KEY = "flow.editor.palette";
+// The compact editor (feedback 2026-12-25 and 2026-12-29): less room, less ornament, for those who click through fast.
+const COMPACT_KEY = "flow.editor.compact";
 
 function remembered(key: string, fallback: boolean): boolean {
   try {
@@ -245,7 +248,7 @@ export function Editor({
     setPaletteOver(false);
     root.current?.querySelector<HTMLElement>('[aria-controls="flow-editor-palette-over"], .flow-editor-rail button')?.focus();
   };
-  const [outline, setOutline] = useState(false);
+  const [compact, setCompact] = useState(() => remembered(COMPACT_KEY, false));
   // The definition as text (JSON, which is YAML too), for those who write it.
   const [source, setSource] = useState(false);
   // The focus view gives the form the whole width; the steps around the open
@@ -1300,12 +1303,18 @@ export function Editor({
           </>
         )}
         {wide && (
-          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-pressed={outline} onClick={() => {
-            setOutline(!outline);
-            setSource(false);
-          }}>
+          <button
+            type="button"
+            className={classes.btn}
+            data-pk-variant="ghost"
+            aria-pressed={compact}
+            onClick={() => {
+              remember(COMPACT_KEY, !compact);
+              setCompact(!compact);
+            }}
+          >
             <Icon name="menu" size="sm" />
-            {text(lang, "editor.outline")}
+            {text(lang, "editor.compact")}
           </button>
         )}
         {wide && (
@@ -1316,10 +1325,7 @@ export function Editor({
             aria-pressed={source}
             onClick={() => {
               // The source shows the whole definition: an open step is left first.
-              const show = () => {
-                setSource(!source);
-                setOutline(false);
-              };
+              const show = () => setSource(!source);
               if (configuring !== null) {
                 leave({ to: null, then: show });
               } else {
@@ -1435,7 +1441,7 @@ export function Editor({
   ) : null;
 
   return (
-    <div className="flow-editor" ref={root} data-trial={trial === null ? undefined : ""}>
+    <div className="flow-editor" ref={root} data-trial={trial === null ? undefined : ""} data-compact={compact ? "" : undefined}>
       {lockedBy !== null && (
         <Alert tone="warning">
           <Message>{text(lang, "editor.lockedBy", { name: lockedBy })}</Message>
@@ -1489,11 +1495,11 @@ export function Editor({
                     }
               }
             />
-          ) : outline || (focusing && narrowContext) ? (
+          ) : focusing && narrowContext ? (
             // A context column too narrow for readable cards shows the steps as a list.
             <Outline definition={definition} actions={actions} />
           ) : (
-            <Canvas definition={definition} actions={actions} focus={focusing ? { id: configuring.id, around: aroundOf(configuring.id) } : null} />
+            <Canvas definition={definition} actions={actions} dense={compact} focus={focusing ? { id: configuring.id, around: aroundOf(configuring.id) } : null} />
           )}
           {chooser !== null && (
             <Chooser
