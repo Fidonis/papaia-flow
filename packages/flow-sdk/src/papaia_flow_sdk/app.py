@@ -259,6 +259,15 @@ async def _traced(
     return answer, keep
 
 
+def _run_missing(call: dict[str, Any], *, wanted: bool) -> bool:
+    """Whether a provider that declares the context of the run got a call
+    without a valid one; a provider that does not declare it never sees one."""
+    if wanted:
+        return not spec.run_context_valid(call.get("run_context"))
+    call.pop("run_context", None)
+    return False
+
+
 def _scopes(name: str, key: str, call: dict[str, Any]) -> tuple[str, ...]:
     """Where the answer for ``key`` is kept and looked for. Without a run
     context the action and the key; with one (ADR 0230) the chain of the run,
@@ -397,9 +406,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
         ):
             # A test run never writes, sends or deletes (FLO-06-A1, ADR 0180).
             return _refused(name, "forbidden", "test_run", "test run", 403)
-        if not wants_run:
-            call.pop("run_context", None)
-        elif not spec.run_context_valid(call.get("run_context")):
+        if _run_missing(call, wanted=wants_run):
             return _refused(name, "auth", RUN_CONTEXT_MISSING)
         scopes = _scopes(name, key, call)
         for scoped in scopes:
