@@ -735,6 +735,8 @@ function LaneNameNode({ data }: NodeProps): ReactElement {
           type="button"
           className={`${classes.btn} flow-editor-lane-fold nodrag nopan`}
           data-pk-variant="ghost"
+          // The name's node takes no pointer; its button does.
+          style={{ pointerEvents: "all" }}
           aria-expanded="true"
           aria-label={text(lang, "editor.foldLane", { lane: full })}
           title={text(lang, "editor.foldLane", { lane: full })}

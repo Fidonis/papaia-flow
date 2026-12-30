@@ -179,7 +179,6 @@
   transform: translateY(-50%);
   border: 1px solid var(--pk-color-border);
   background: var(--pk-color-surface-raised);
-  pointer-events: all;
 }
 
 .flow-editor-lane-fold .pk-icon {
