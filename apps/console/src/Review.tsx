@@ -3,7 +3,8 @@ import { classes, type Language } from "@papaia/kit";
 import { Confirm } from "./Confirm";
 import { text, type TextKey } from "./i18n";
 import { formatWhen } from "./labels";
-import { Alert, Badge, Card, ErrorBlock, Icon, List, ListRow, Loading, Message, Reference, StatePage } from "./kit";
+import { Alert, Badge, Card, ErrorBlock, Icon, List, ListRow, Loading, Message, Reference } from "./kit";
+import { RefusedLoad } from "./RefusedLoad";
 import {
   activate,
   decide,
@@ -196,7 +197,7 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
     return <Loading lang={lang} />;
   }
   if (release.kind === "refused") {
-    return <StatePage lang={lang} lines={[text(lang, "run.notFound")]} />;
+    return <RefusedLoad lang={lang} refusal={release} />;
   }
   const r = release.value;
   const reviewSlot = SLOTS.has(slot) ? slot : "reviewer";

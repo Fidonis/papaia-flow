@@ -73,3 +73,36 @@ test("a sent form links to its run, and the link opens the run view", async ({ p
   await expect(page.getByText("Urlaubsantrag", { exact: true })).toBeVisible();
   await expect(page.getByText("Angemeldet als Anna Albrecht")).toHaveCount(0);
 });
+
+test("a form sent after the session ended keeps the entries and starts one run (issue 268)", async ({ page, context }) => {
+  // Entries: the form with fields. Its run needs a delegation Anna has not
+  // granted, so the stand-in starts nothing for it.
+  await signIn(page, "/forms/antrag");
+  await page.getByLabel(/Betreff/).fill("Messe");
+  await page.getByLabel(/Betrag/).fill("120");
+  await context.clearCookies();
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByText("Ihre Anmeldung ist abgelaufen.")).toBeVisible();
+  await expect(page.getByText("Diese Seite gibt es nicht")).toHaveCount(0);
+  await page.getByRole("button", { name: "Erneut anmelden" }).click();
+  await page.getByRole("button", { name: "Anna Albrecht" }).click();
+  await expect(page).toHaveURL(/\/forms\/antrag$/);
+  await expect(page.getByLabel(/Betreff/)).toHaveValue("Messe");
+  await expect(page.getByLabel(/Betrag/)).toHaveValue("120");
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+
+  // One run: the refused send started none, the second starts one.
+  await page.goto("/runs");
+  await expect(runLinks(page).first()).toBeVisible(); // count once the list is there
+  const before = await runLinks(page).count();
+  await page.goto("/forms/leave-request");
+  await expect(page.getByRole("button", { name: "Senden" })).toBeVisible();
+  await context.clearCookies();
+  await page.getByRole("button", { name: "Senden" }).click();
+  await page.getByRole("button", { name: "Erneut anmelden" }).click();
+  await page.getByRole("button", { name: "Anna Albrecht" }).click();
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(page.getByRole("link", { name: "Stand des Laufs ansehen" })).toBeVisible();
+  await page.goto("/runs");
+  await expect(runLinks(page)).toHaveCount(before + 1);
+});

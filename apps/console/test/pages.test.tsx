@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { keepDraft, readDraft } from "../src/formDraft";
 import { FormPage, FormsPage } from "../src/Forms";
 import { ApprovalPage, ReauthPage, readTaskList, TasksPage } from "../src/Tasks";
 
@@ -436,6 +437,16 @@ describe("a run that waits for a new sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in and continue" }));
     expect((await screen.findByRole("alert")).textContent).toBe("This page does not exist, or you may not see it.");
   });
+
+  it("names any other refusal by its own words (issue 268)", async () => {
+    const { fetcher } = api({ "POST /api/v1/runs/42/reauth": { status: 409, body: { title: "Der Lauf wartet nicht mehr.", next: "Laden Sie die Seite neu." } } });
+    render(<ReauthPage lang="de" runId="42" csrf="tok" fetcher={fetcher} />);
+    fireEvent.click(screen.getByRole("button", { name: "Anmelden und fortsetzen" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Der Lauf wartet nicht mehr.");
+    expect(alert.textContent).toContain("Laden Sie die Seite neu.");
+    expect(alert.textContent).not.toContain("Diese Seite gibt es nicht");
+  });
 });
 
 const FORMS = {
@@ -547,6 +558,92 @@ describe("built-in forms", () => {
     fireEvent.click(screen.getByRole("button", { name: "Senden" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Diese Seite gibt es nicht, oder Sie dürfen sie nicht sehen.");
     expect(screen.queryByRole("link", { name: "Vollmacht erteilen" })).toBeNull();
+  });
+
+  const fill = async () => {
+    fireEvent.change(await screen.findByLabelText(/Betreff/), { target: { value: "Messe" } });
+    fireEvent.change(screen.getByLabelText(/Betrag/), { target: { value: "120" } });
+    fireEvent.click(screen.getByRole("button", { name: "Senden" }));
+  };
+  const SEND = "POST /api/v1/forms/travel-request/submissions";
+
+  it("asks for a new sign-in and starts one run with the entries as they were (issue 268)", async () => {
+    const out = api({ "GET /api/v1/forms": { status: 200, body: FORMS }, [SEND]: { status: 401, body: { code: "FLOW-API-UNAUTHENTICATED", title: "Nicht angemeldet.", next: "Token mitsenden." } } });
+    const go = vi.fn();
+    render(<FormPage lang="de" name="travel-request" csrf="old" person="anna" fetcher={out.fetcher} go={go} />);
+    await fill();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Ihre Anmeldung ist abgelaufen.");
+    expect(alert.textContent).toContain("Ihre Eingaben sind erhalten.");
+    expect(alert.textContent).not.toContain("Diese Seite gibt es nicht");
+    expect(alert.textContent).not.toContain("Token"); // the words for a client of the API
+    fireEvent.click(screen.getByRole("button", { name: "Erneut anmelden" }));
+    expect(go).toHaveBeenCalledWith(expect.stringMatching(/^\/auth\/login\?return_to=/));
+    cleanup(); // the sign-in leaves the page
+
+    const back = api({ "GET /api/v1/forms": { status: 200, body: FORMS }, [SEND]: { status: 201, body: { run_id: 5 } } });
+    render(<FormPage lang="de" name="travel-request" csrf="new" person="anna" fetcher={back.fetcher} />);
+    expect((await screen.findByLabelText(/Betreff/)).getAttribute("value")).toBe("Messe");
+    expect(screen.getByRole("status").textContent).toContain("Ihre Eingaben sind wieder da.");
+    expect(back.calls.filter((c) => c.method === "POST")).toHaveLength(0); // nothing is sent by itself
+    fireEvent.click(screen.getByRole("button", { name: "Senden" }));
+    expect(await screen.findByText(/Gesendet\./)).toBeTruthy();
+    // One key for both sends: flow-api starts one run for it.
+    const key = (calls: typeof out.calls) => new Headers(calls.find((c) => c.method === "POST")?.init?.headers).get("idempotency-key");
+    expect(key(out.calls)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(key(back.calls)).toBe(key(out.calls));
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
+  it("takes a sign-in in another tab for what it is", async () => {
+    const { fetcher } = api({ "GET /api/v1/forms": { status: 200, body: FORMS }, [SEND]: { status: 403, body: { code: "FLOW-API-FORBIDDEN", detail: "csrf or origin" } } });
+    render(<FormPage lang="de" name="travel-request" csrf="old" person="anna" fetcher={fetcher} go={vi.fn()} />);
+    await fill();
+    expect(await screen.findByRole("button", { name: "Erneut anmelden" })).toBeTruthy();
+  });
+
+  it("shows kept entries to nobody else and keeps no secret one", async () => {
+    const fields = [
+      { name: "subject", label: "Betreff", kind: "text" as const, required: true },
+      { name: "pin", label: "PIN", kind: "text" as const, required: true, secret: true },
+    ];
+    const key = crypto.randomUUID();
+    keepDraft("travel-request", "anna", fields, { subject: "Messe", pin: "s3cret" }, key);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("s3cret");
+    expect(readDraft("travel-request", "anna")).toEqual({ key, values: { subject: "Messe" }, secretsGone: true });
+    const { fetcher } = api({ "GET /api/v1/forms": { status: 200, body: FORMS } });
+    render(<FormPage lang="de" name="travel-request" csrf="tok" person="ben" fetcher={fetcher} />);
+    expect((await screen.findByLabelText(/Betreff/)).getAttribute("value")).toBe("");
+    expect(window.sessionStorage).toHaveLength(0); // gone for Anna, too
+  });
+
+  it.each([
+    [409, { code: "FLOW-API-HALTED", title: "Flow ist angehalten.", next: "Warten Sie." }, ["Flow ist angehalten.", "Warten Sie.", "FLOW-API-HALTED"]],
+    [429, {}, ["Im Moment gehen zu viele Anfragen ein.", "höchstens ein Lauf"]],
+    [503, {}, ["nicht erreichbar", "höchstens ein Lauf"]],
+    [409, {}, ["Das Formular wurde nicht angenommen."]],
+  ])("names a refusal with status %i by its own words", async (status, body, words) => {
+    const { fetcher } = api({ "GET /api/v1/forms": { status: 200, body: FORMS }, [SEND]: { status, body } });
+    render(<FormPage lang="de" name="travel-request" csrf="tok" fetcher={fetcher} />);
+    await fill();
+    const alert = await screen.findByRole("alert");
+    for (const word of words) {
+      expect(alert.textContent).toContain(word);
+    }
+    expect(alert.textContent).toContain("Ihre Eingaben sind erhalten.");
+    expect(alert.textContent).not.toContain("Diese Seite gibt es nicht");
+    expect(screen.queryByRole("button", { name: "Erneut anmelden" })).toBeNull();
+    expect(screen.getByLabelText(/Betreff/).getAttribute("value")).toBe("Messe");
+  });
+
+  it("says why the forms could not be read", async () => {
+    const down = vi.fn(async () => Promise.reject(new Error("down")));
+    render(<FormPage lang="de" name="travel-request" csrf="tok" fetcher={down} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("nicht erreichbar");
+    cleanup();
+    const { fetcher } = api({ "GET /api/v1/forms": { status: 401, body: {} } });
+    render(<FormPage lang="de" name="travel-request" csrf="tok" fetcher={fetcher} go={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Erneut anmelden" })).toBeTruthy();
   });
 
   it("answers a form that is not shared like one that does not exist", async () => {

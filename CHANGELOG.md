@@ -18,6 +18,13 @@ file mirrors the published releases.
   once then ended the session some minutes later. Now one request renews, and
   the others wait for its result, also with more than one replica of flow-api
   (#266, ADR 0178 addendum 1).
+- A form that could not be sent says why. After the end of the session the page
+  offers "Erneut anmelden", keeps the entries over the sign-in (secret ones
+  excepted) and starts exactly one run when the form is sent again; every other
+  refusal shows its own text, next step and code. "Diese Seite gibt es nicht"
+  stands only for a form that does not exist or is not shared. The page of a run
+  that waits for a new sign-in, the review page and the versions of a workflow
+  name their refusals the same way (#268).
 
 ## [0.3.0] - 2026-12-29
 

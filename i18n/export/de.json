@@ -1465,6 +1465,56 @@
     "kind": "text"
   },
   {
+    "key": "console.forms.signedOut",
+    "text": "Ihre Anmeldung ist abgelaufen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.kept",
+    "text": "Ihre Eingaben sind erhalten.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.signIn",
+    "text": "Melden Sie sich erneut an.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.signInAndSend",
+    "text": "Melden Sie sich erneut an und senden Sie das Formular danach noch einmal.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.refused",
+    "text": "Das Formular wurde nicht angenommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.tooMany",
+    "text": "Im Moment gehen zu viele Anfragen ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.sendLater",
+    "text": "Senden Sie das Formular in einigen Minuten noch einmal; es startet dabei höchstens ein Lauf.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.openLater",
+    "text": "Laden Sie die Seite in einigen Minuten neu.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.restored",
+    "text": "Ihre Eingaben sind wieder da. Prüfen Sie sie und senden Sie das Formular.",
+    "kind": "text"
+  },
+  {
+    "key": "console.forms.secretsGone",
+    "text": "Geheime Angaben wurden nicht aufbewahrt; geben Sie sie bitte erneut ein.",
+    "kind": "text"
+  },
+  {
     "key": "console.form.incomplete",
     "text": "Das Formular ist noch nicht vollständig. Ihre Eingaben sind erhalten. Korrigieren Sie die markierten Felder und senden Sie erneut.",
     "kind": "text"
