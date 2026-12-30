@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 const BASE: Definition = { apiVersion: "flow.papaia/v1beta1", kind: "Workflow", metadata: { name: "w" }, spec: { steps: [] } };
 
-describe("the category under the AI Act in the settings of the workflow", () => {
+describe("the category under Regulation (EU) 2024/1689 in the settings of the workflow", () => {
   it("stores the category and asks for the area of a high-risk use", () => {
     const onApply = vi.fn();
     const { rerender } = render(<ComplianceFields lang="de" definition={BASE} readOnly={false} onApply={onApply} />);
@@ -38,7 +38,7 @@ describe("the category under the AI Act in the settings of the workflow", () => 
 });
 
 describe("where a finding of the release check is fixed", () => {
-  it("maps the findings of the AI Act to their fields", () => {
+  it("maps the findings of the regulation to their fields", () => {
     expect(complianceField({ code: "FLOW-COMPLIANCE-CATEGORY-MISSING", path: "/spec" })).toBe("flow-ai-act");
     expect(complianceField({ code: "FLOW-COMPLIANCE-ANNEX-AREA", path: "/spec/compliance" })).toBe("flow-ai-annex");
     expect(complianceField({ code: "FLOW-COMPLIANCE-DISCLOSURE", path: "/spec/compliance" })).toBe("flow-ai-disclosure");

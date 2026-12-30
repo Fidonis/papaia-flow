@@ -52,7 +52,7 @@ file mirrors the published releases.
 - Review: the outline names a step without a title by its block, not by
   its id, and shows a value in a title as a placeholder (`‹subject›`).
 
-- Editor: the reasons of the release check beside "Zur Prüfung einreichen" each take the person to the field that fixes it ("Hier eintragen"): a finding of a step opens its settings at the field, the category under the AI Act opens "Weitere Einstellungen" at the new field "Einstufung nach der KI-Verordnung"; the list closes so it covers nothing.
+- Editor: the reasons of the release check beside "Zur Prüfung einreichen" each take the person to the field that fixes it ("Hier eintragen"): a finding of a step opens its settings at the field, the category under Regulation (EU) 2024/1689 opens "Weitere Einstellungen" at the new field "Einstufung nach der KI-Verordnung"; the list closes so it covers nothing.
 - Editor: "Weitere Einstellungen" stays inside the window, at the right edge of its button, and scrolls in itself when tall.
 - Library: a long title wraps in a column of its own beside the pin and the
   symbol of the workflow.
@@ -65,7 +65,7 @@ file mirrors the published releases.
 
 ### Changed
 
-- Editor: "Weitere Einstellungen" holds the category of the workflow under the AI Act, with the area of Annex III for a high-risk use and the confirmation of the notice for a use with transparency duties; a prohibited practice is not offered.
+- Editor: "Weitere Einstellungen" holds the category of the workflow under Regulation (EU) 2024/1689, with the area of Annex III for a high-risk use and the confirmation of the notice for a use with transparency duties; a prohibited practice is not offered.
 - Step settings: "Das liefert dieser Schritt" names each output with where it is used; what it means, its example and the example of the block open on demand behind the small "i" (ADR 0224).
 - Console: explanations open on demand behind a small "i" button after the
   label or heading and stay the description of their input for screen

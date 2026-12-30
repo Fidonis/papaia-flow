@@ -381,7 +381,7 @@ describe("submit from the editor", () => {
     fireEvent.click(why);
     const fix = screen.getByRole("button", { name: "Hier eintragen" });
     fireEvent.click(fix);
-    // The list closes, "Weitere Einstellungen" opens at the category under the AI Act.
+    // The list closes, "Weitere Einstellungen" opens at the category under Regulation (EU) 2024/1689.
     expect(why.getAttribute("aria-expanded")).toBe("false");
     const field = await screen.findByRole("combobox", { name: "Einstufung nach der KI-Verordnung" });
     await waitFor(() => expect(document.activeElement).toBe(field));
