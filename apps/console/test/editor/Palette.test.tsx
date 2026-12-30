@@ -39,7 +39,9 @@ describe("palette", () => {
     await user.type(screen.getByRole("searchbox", { name: "Bausteine suchen" }), "ticket");
     const palette = screen.getByRole("complementary", { name: "Bausteine" });
     // The name is the button's name; its description describes it and is not part of the name.
-    const found = within(palette).getAllByRole("button");
+    const found = within(palette)
+      .getAllByRole("button")
+      .filter((b) => b.querySelector(".flow-editor-block-name") !== null);
     expect(found.map((b) => b.querySelector(".flow-editor-block-name")?.textContent)).toEqual(["Ticket schließen"]);
     expect(found[0]?.getAttribute("aria-describedby")).toBeTruthy();
     await user.clear(screen.getByRole("searchbox", { name: "Bausteine suchen" }));

@@ -26,7 +26,7 @@ async function create(page: Page, title: string): Promise<void> {
   // From the library, as an author starts a new workflow.
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill(title);
+  await page.getByLabel("Titel", { exact: true }).fill(title);
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   // Started by itself or waiting for a decision: under a service account.
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
@@ -81,7 +81,7 @@ test("RA1: form, approval and filing in K1, built with forms only", async ({ pag
   await insert(page, "Schritt nach Freigabe einfügen", "Dokument ablegen");
 
   const approval = await settings(page, "Freigabe");
-  await approval.getByLabel("Art von „Wer entscheidet“").selectOption({ label: "Gruppe" });
+  await approval.getByLabel("Art von „Wer entscheidet“", { exact: true }).selectOption({ label: "Gruppe" });
   await approval.getByRole("combobox", { name: "Wer entscheidet", exact: true }).fill("flow-reviewer");
   await apply(page, approval, "antrag-ra1");
 
@@ -118,8 +118,8 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
   await insert(page, "Schritt nach Dokument lesen einfügen", "Benachrichtigen");
 
   const schedule = await settings(page, "Zeitplan");
-  await schedule.getByLabel("Wiederholung").selectOption({ label: "werktags (Montag bis Freitag)" });
-  await schedule.getByLabel("Uhrzeit").fill("08:00");
+  await schedule.getByLabel("Wiederholung", { exact: true }).selectOption({ label: "werktags (Montag bis Freitag)" });
+  await schedule.getByLabel("Uhrzeit", { exact: true }).fill("08:00");
   await schedule.getByRole("combobox", { name: "Zeitzone" }).fill("Europe/Berlin");
   await apply(page, schedule, "bericht-ra3");
 
@@ -128,7 +128,7 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
   await apply(page, read, "bericht-ra3");
 
   const notify = await settings(page, "Benachrichtigen");
-  await notify.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
+  await notify.getByLabel("Art von „Empfänger“", { exact: true }).selectOption({ label: "Gruppe" });
   await notify.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
   await notify.getByRole("textbox", { name: "Nachricht" }).fill("Der Wochenbericht liegt bereit.");
   expect(await apply(page, notify, "bericht-ra3")).toEqual([]);
@@ -136,6 +136,6 @@ test("RA3: weekdays 08:00 Europe/Berlin, a read and a notification", async ({ pa
   // Reopened, the schedule form shows the rule it wrote.
   await page.reload();
   const again = await settings(page, "Zeitplan");
-  await expect(again.getByLabel("Wiederholung")).toHaveValue("weekdays");
-  await expect(again.getByLabel("Uhrzeit")).toHaveValue("08:00");
+  await expect(again.getByLabel("Wiederholung", { exact: true })).toHaveValue("weekdays");
+  await expect(again.getByLabel("Uhrzeit", { exact: true })).toHaveValue("08:00");
 });

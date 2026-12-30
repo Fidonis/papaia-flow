@@ -16,7 +16,7 @@ import { classes, type Language } from "@papaia/kit";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { text } from "../i18n";
-import { Alert, Message } from "../kit";
+import { Alert, HelpLabel, Message } from "../kit";
 import { outcomeName, outcomeWord } from "../outcomes";
 import { consequenceText, validationMessage } from "../i18n/validation";
 import { isEmpty, preview, takesValues, type Field, type Output, type Problem, type Source, type Value } from "./form";
@@ -1083,7 +1083,11 @@ export function StepForm(props: StepFormProps): ReactElement {
     }
     return (
       <div key={field.name} className={classes.field}>
-        <label htmlFor={fieldId}>{field.label}</label>
+        {field.help === "" ? (
+          <label htmlFor={fieldId}>{field.label}</label>
+        ) : (
+          <HelpLabel lang={lang} htmlFor={fieldId} label={field.label} help={<p>{field.help}</p>} />
+        )}
         {(field.required || oneOf) && <span className="flow-editor-required">{text(lang, "editor.required")}</span>}
         {control}
         {withPicker && (
@@ -1108,7 +1112,6 @@ export function StepForm(props: StepFormProps): ReactElement {
           <Picker lang={lang} field={field.label} sources={sources} file={field.accepts === "file"} onPick={(s) => pick(field, s)} onClose={() => setPicking(null)} />
         )}
         {kept(field) && <p id={`${fieldId}-kept`}>{text(lang, "editor.keptValue")}</p>}
-        {field.help !== "" && <p id={`${fieldId}-help`}>{field.help}</p>}
         {hint !== null && <p id={`${fieldId}-hint`}>{text(lang, hint)}</p>}
         {remark !== undefined && (
           <div id={`${fieldId}-remark`}>

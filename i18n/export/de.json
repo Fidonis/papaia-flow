@@ -1,5 +1,10 @@
 [
   {
+    "key": "console.help.about",
+    "text": "Hilfe zu „{name}“",
+    "kind": "text"
+  },
+  {
     "key": "console.loading",
     "text": "Flow wird geladen …",
     "kind": "text"
@@ -5967,6 +5972,11 @@
   {
     "key": "console.branch.help",
     "text": "Der Ablauf nimmt den ersten Fall, der zutrifft. Trifft keiner zu, geht es im Zweig „Sonst“ weiter. Danach laufen die Zweige wieder zusammen; soll ein Zweig den Ablauf beenden, fügen Sie dort „Ende“ ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.about",
+    "text": "Wie ein Fall gewählt wird",
     "kind": "text"
   },
   {

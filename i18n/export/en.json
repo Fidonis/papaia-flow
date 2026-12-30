@@ -1,5 +1,10 @@
 [
   {
+    "key": "console.help.about",
+    "text": "Help on “{name}”",
+    "kind": "text"
+  },
+  {
     "key": "console.loading",
     "text": "Loading Flow …",
     "kind": "text"
@@ -5967,6 +5972,11 @@
   {
     "key": "console.branch.help",
     "text": "The workflow takes the first case that applies. If none applies, it goes on in the lane “Otherwise”. Afterwards the branches come together again; to end the run in a branch, add “End” there.",
+    "kind": "text"
+  },
+  {
+    "key": "console.branch.about",
+    "text": "How a case is chosen",
     "kind": "text"
   },
   {

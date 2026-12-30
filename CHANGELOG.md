@@ -38,6 +38,17 @@ file mirrors the published releases.
 - Review: the outline names a step without a title by its block, not by
   its id, and shows a value in a title as a placeholder (`‹subject›`).
 
+### Changed
+
+- Console: explanations open on demand behind a small "i" button after the
+  label or heading and stay the description of their input for screen
+  readers (ADR 0224). This covers the page "Neuer Ablauf" (no lead, the
+  owners and the next steps on demand, the service account note only when it
+  matters), the folder choice, the note search of the run list, the admin
+  forms and the purpose of the admin sections, the palette, the step
+  settings, the branch fields, the test data and the terms on the overview.
+  Text that says a state or a consequence stays visible.
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

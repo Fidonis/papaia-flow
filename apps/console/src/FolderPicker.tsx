@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "./i18n";
-import { Alert, Message } from "./kit";
+import { Alert, HelpLabel, Message } from "./kit";
 import { folderName, lastFolder, preselect, readFolders, type Folder, type FolderList } from "./folderApi";
 
 export interface FolderPickerProps {
@@ -87,8 +87,7 @@ export function FolderPicker({ lang, id = "folder-picker", value, onChange, quer
   }
   return (
     <div className={classes.field}>
-      <label htmlFor={id}>{text(lang, "start.folderField")}</label>
-      <p id={`${id}-help`}>{text(lang, "folder.help")}</p>
+      <HelpLabel lang={lang} htmlFor={id} label={text(lang, "start.folderField")} help={<p>{text(lang, "folder.help")}</p>} />
       <select id={id} aria-describedby={`${id}-help`} value={chosen ? value : ""} onChange={(e) => onChange(e.target.value)}>
         {!chosen && <option value="">{text(lang, "start.choose")}</option>}
         {offered.map((f) => (

@@ -7,7 +7,7 @@ test("a new model step uses the company memory and names the step that sends its
   await page.goto("/workflows");
   await page.getByRole("button", { name: "Anna Albrecht" }).click();
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill("Antwort mit Firmenwissen");
+  await page.getByLabel("Titel", { exact: true }).fill("Antwort mit Firmenwissen");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 

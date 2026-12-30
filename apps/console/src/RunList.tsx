@@ -3,7 +3,7 @@ import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
 import { downloadCsv, toCsv } from "./csv";
 import { formatDuration, formatWhen } from "./labels";
-import { Alert, ButtonLink, Empty, Grid, Icon, List, ListRow, Loading, Message } from "./kit";
+import { Alert, ButtonLink, Empty, Grid, HelpLabel, Icon, List, ListRow, Loading, Message } from "./kit";
 import { readLibrary } from "./libraryApi";
 import { useMedia } from "./media";
 import { runStateText, StateBadge, who } from "./runState";
@@ -206,7 +206,7 @@ export function RunsPage({
             </select>
           </div>
           <div className={classes.field}>
-            <label htmlFor="runs-note">{text(lang, "runs.note")}</label>
+            <HelpLabel lang={lang} htmlFor="runs-note" label={text(lang, "runs.note")} help={<p>{text(lang, "runs.noteHelp")}</p>} />
             <input
               id="runs-note"
               type="search"
@@ -215,7 +215,6 @@ export function RunsPage({
               value={draft.note}
               onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             />
-            <p id="runs-note-help" className="flow-hint">{text(lang, "runs.noteHelp")}</p>
           </div>
           <div className={classes.field}>
             <label htmlFor="runs-from">{text(lang, "runs.from")}</label>

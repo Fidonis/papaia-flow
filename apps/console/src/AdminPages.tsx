@@ -31,7 +31,7 @@ import { Confirm } from "./Confirm";
 import { CopyButton } from "./Copy";
 import { csvChecksum, downloadCsv, toCsv } from "./csv";
 import { text, type TextKey } from "./i18n";
-import { Alert, Badge, Empty, Grid, Icon, Message, Section, type Tone } from "./kit";
+import { Alert, Badge, Empty, Grid, HelpLabel, Icon, Message, Section, type Tone } from "./kit";
 import { formatWhen } from "./labels";
 import type { Loaded } from "./startApi";
 
@@ -63,12 +63,28 @@ function useReload<T>(load: () => Promise<Loaded<T>>): [Loaded<T> | null, () => 
   return [state, () => setRound((n) => n + 1)];
 }
 
-function Field({ id, label, children, hint }: { readonly id: string; readonly label: string; readonly hint?: string; readonly children: ReactNode }) {
+/** A field of an admin form; its hint opens on demand and stays its description (`${id}-help`). */
+function Field({
+  id,
+  label,
+  children,
+  hint,
+  lang,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly hint?: string;
+  readonly lang?: Language;
+  readonly children: ReactNode;
+}) {
   return (
     <div className={classes.field}>
-      <label htmlFor={id}>{label}</label>
+      {hint !== undefined && lang !== undefined ? (
+        <HelpLabel lang={lang} htmlFor={id} label={label} help={<p>{hint}</p>} />
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
       {children}
-      {hint !== undefined && <p id={`${id}-hint`}>{hint}</p>}
     </div>
   );
 }
@@ -172,14 +188,14 @@ function CreateConnection({ lang, csrf, fetcher, onDone }: AdminPageProps & { re
   return (
     <form onSubmit={submit} aria-labelledby="connection-create" noValidate>
       <h3 id="connection-create">{text(lang, "admin.connections.create")}</h3>
-      <Field id="c-name" label={text(lang, "admin.connections.name")} hint={text(lang, "admin.connections.nameHint")}>
-        <input id="c-name" required maxLength={63} value={form.name} onChange={set("name")} aria-describedby="c-name-hint" />
+      <Field id="c-name" label={text(lang, "admin.connections.name")} lang={lang} hint={text(lang, "admin.connections.nameHint")}>
+        <input id="c-name" required maxLength={63} value={form.name} onChange={set("name")} aria-describedby="c-name-help" />
       </Field>
       <Field id="c-provider" label={text(lang, "admin.connections.provider")}>
         <input id="c-provider" required maxLength={64} value={form.provider} onChange={set("provider")} />
       </Field>
-      <Field id="c-contract" label={text(lang, "admin.connections.contract")} hint={text(lang, "admin.connections.contractHint")}>
-        <input id="c-contract" required maxLength={80} value={form.contract} onChange={set("contract")} aria-describedby="c-contract-hint" />
+      <Field id="c-contract" label={text(lang, "admin.connections.contract")} lang={lang} hint={text(lang, "admin.connections.contractHint")}>
+        <input id="c-contract" required maxLength={80} value={form.contract} onChange={set("contract")} aria-describedby="c-contract-help" />
       </Field>
       <Field id="c-effect" label={text(lang, "admin.connections.effect")}>
         <select id="c-effect" value={form.effect} onChange={set("effect")}>
@@ -193,9 +209,10 @@ function CreateConnection({ lang, csrf, fetcher, onDone }: AdminPageProps & { re
       <Field
         id="c-hosts"
         label={text(lang, "admin.connections.hosts")}
+        lang={lang}
         hint={text(lang, receiving ? "admin.connections.hostsReceiving" : "admin.connections.hostsHint")}
       >
-        <input id="c-hosts" required={!receiving} maxLength={1000} value={form.hosts} onChange={set("hosts")} aria-describedby="c-hosts-hint" />
+        <input id="c-hosts" required={!receiving} maxLength={1000} value={form.hosts} onChange={set("hosts")} aria-describedby="c-hosts-help" />
       </Field>
       <Field id="c-class" label={text(lang, "admin.connections.dataClass")}>
         <select id="c-class" value={form.data_class} onChange={set("data_class")}>
@@ -206,8 +223,8 @@ function CreateConnection({ lang, csrf, fetcher, onDone }: AdminPageProps & { re
           ))}
         </select>
       </Field>
-      <Field id="c-folder" label={text(lang, "admin.connections.folder")} hint={text(lang, "admin.connections.folderHint")}>
-        <input id="c-folder" required maxLength={255} value={form.folder} onChange={set("folder")} aria-describedby="c-folder-hint" />
+      <Field id="c-folder" label={text(lang, "admin.connections.folder")} lang={lang} hint={text(lang, "admin.connections.folderHint")}>
+        <input id="c-folder" required maxLength={255} value={form.folder} onChange={set("folder")} aria-describedby="c-folder-help" />
       </Field>
       <Said lang={lang} outcome={outcome} />
       <div className={classes.formActions}>
@@ -333,7 +350,7 @@ export function ConnectionsPage({ lang, csrf, fetcher }: AdminPageProps) {
   const names = state.value.map((c) => c.name);
   return (
     <>
-      <Section title={text(lang, "admin.connections.title")} id="connections-heading" description={text(lang, "admin.connections.description")}>
+      <Section title={text(lang, "admin.connections.title")} id="connections-heading" lang={lang} about={text(lang, "admin.connections.description")}>
         <ConnectionTable lang={lang} list={state.value} />
       </Section>
       <Section title={text(lang, "admin.connections.change")} id="connections-change">
@@ -358,7 +375,7 @@ export function ServicesPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
     return <Refused lang={lang} state={state} />;
   }
   return (
-    <Section title={text(lang, "admin.services.title")} id="services-heading" description={text(lang, "admin.services.description")}>
+    <Section title={text(lang, "admin.services.title")} id="services-heading" lang={lang} about={text(lang, "admin.services.description")}>
       {state.value.services.length === 0 ? (
         <Empty text={text(lang, "admin.settings.none")} symbol="data" />
       ) : (
@@ -483,7 +500,7 @@ export function EmergencyStopPage({ lang, csrf, fetcher }: AdminPageProps) {
           <Message>{state.value.notice}</Message>
         </Alert>
       )}
-      <Section title={text(lang, "admin.halt.active")} id="halt-active" description={text(lang, "admin.halt.description")}>
+      <Section title={text(lang, "admin.halt.active")} id="halt-active" lang={lang} about={text(lang, "admin.halt.description")}>
         {on.length === 0 ? (
           <Empty text={text(lang, "admin.halt.none")} symbol="circle-check" />
         ) : (
@@ -727,7 +744,7 @@ export function AuditPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
           </div>
         </form>
       </Section>
-      <Section title={text(lang, "admin.audit.title")} id="audit-heading" description={text(lang, "admin.audit.description")}>
+      <Section title={text(lang, "admin.audit.title")} id="audit-heading" lang={lang} about={text(lang, "admin.audit.description")}>
         {retention !== null && (
           <p className="flow-notes">
             {text(lang, "admin.audit.retention", { years: String(retention.years) })}{" "}

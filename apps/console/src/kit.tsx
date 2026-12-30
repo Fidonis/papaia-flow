@@ -4,7 +4,7 @@
 // pages look like the composed reference pages and the server-side pages.
 // Values are rendered as text, never as markup.
 import { classes, KIT_VERSION, type Language } from "@papaia/kit";
-import { Children, useEffect, useId, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { Children, useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { text } from "./i18n";
 
 export type Tone = "neutral" | "info" | "success" | "warning" | "error";
@@ -50,6 +50,47 @@ export function ButtonLink({ href, variant = "secondary", children }: { readonly
   );
 }
 
+/**
+ * Help on demand (feedback 2026-12-29): a small button after a label or a
+ * heading shows the explanation in place and hides it again. The text stays
+ * in the page, so an input that names `id` in `aria-describedby` keeps its
+ * description for a screen reader while the text is hidden.
+ */
+export function Help({ lang, id, about, children }: { readonly lang: Language; readonly id: string; readonly about: string; readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className={`${classes.btn} flow-help-toggle`}
+        data-pk-variant="ghost"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={text(lang, "help.about", { name: about })}
+        title={text(lang, "help.about", { name: about })}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="info" size="sm" />
+      </button>
+      <div id={id} className="flow-help-text" hidden={!open}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** A label with its help on demand in one line; the help is `${htmlFor}-help`. */
+export function HelpLabel({ lang, htmlFor, label, help }: { readonly lang: Language; readonly htmlFor: string; readonly label: string; readonly help: ReactNode }) {
+  return (
+    <span className="flow-help-head">
+      <label htmlFor={htmlFor}>{label}</label>
+      <Help lang={lang} id={`${htmlFor}-help`} about={label}>
+        {help}
+      </Help>
+    </span>
+  );
+}
+
 export function Lead({ children }: { readonly children: ReactNode }) {
   return <p className={classes.lead}>{children}</p>;
 }
@@ -63,14 +104,22 @@ export interface SectionProps {
   /** One secondary action in the head, such as "Alle Aufgaben". */
   readonly action?: ReactNode;
   readonly description?: string;
+  /** What the section is for, shown on demand behind a button after the heading. */
+  readonly about?: string;
+  readonly lang?: Language;
   readonly children?: ReactNode;
 }
 
-export function Section({ title, id, count, countText, action, description, children }: SectionProps) {
+export function Section({ title, id, count, countText, action, description, about, lang, children }: SectionProps) {
   return (
     <section aria-labelledby={id}>
       <div className={classes.sectionHead}>
         <h2 id={id}>{title}</h2>
+        {about !== undefined && lang !== undefined && (
+          <Help lang={lang} id={`${id}-about`} about={title}>
+            <p>{about}</p>
+          </Help>
+        )}
         {count !== undefined && (
           <span className={classes.sectionCount}>
             <data value={String(count)}>{String(count)}</data>

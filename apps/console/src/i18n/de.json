@@ -1,4 +1,5 @@
 {
+  "help.about": "Hilfe zu „{name}“",
   "loading": "Flow wird geladen …",
   "start.signedInAs": "Angemeldet als {name}",
   "notFound.title": "Seite nicht gefunden",
@@ -1193,6 +1194,7 @@
   "editor.lane.batch": "Je Stapel",
   "editor.lane.steps": "Schritte",
   "branch.help": "Der Ablauf nimmt den ersten Fall, der zutrifft. Trifft keiner zu, geht es im Zweig „Sonst“ weiter. Danach laufen die Zweige wieder zusammen; soll ein Zweig den Ablauf beenden, fügen Sie dort „Ende“ ein.",
+  "branch.about": "Wie ein Fall gewählt wird",
   "branch.subject": "Wenn",
   "branch.comparison": "Vergleich",
   "branch.value": "Wert",

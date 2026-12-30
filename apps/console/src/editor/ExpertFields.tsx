@@ -8,6 +8,7 @@
 import { type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../i18n";
+import { HelpLabel } from "../kit";
 import { COMPARISONS, readCondition, subjectOf, UNARY, writeCondition, type Comparison, type Condition } from "./branch";
 import type { Source } from "./form";
 
@@ -148,7 +149,7 @@ export function Duration(props: {
   const described = [`${id}-help`, ...(props.error === null ? [] : [`${id}-error`])].join(" ");
   return (
     <div className={classes.field}>
-      <label htmlFor={id}>{props.label}</label>
+      <HelpLabel lang={lang} htmlFor={id} label={props.label} help={<p>{props.help}</p>} />
       <div className="flow-expert-duration">
         <input
           id={id}
@@ -168,7 +169,6 @@ export function Duration(props: {
           ))}
         </select>
       </div>
-      <p id={`${id}-help`}>{props.help}</p>
       {props.error !== null && (
         <p id={`${id}-error`} className={classes.fieldError}>
           {props.error}

@@ -32,8 +32,8 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
   await expect(page).toHaveURL(/\/workflows\/new$/);
 
-  await page.getByLabel("Titel").fill("Urlaubsantrag RA1");
-  await expect(page.getByLabel("Kurzname")).toHaveValue("urlaubsantrag-ra1");
+  await page.getByLabel("Titel", { exact: true }).fill("Urlaubsantrag RA1");
+  await expect(page.getByLabel("Kurzname", { exact: true })).toHaveValue("urlaubsantrag-ra1");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
@@ -47,7 +47,7 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
   // Configure: the last step gets its name in its form.
   await page.getByRole("button", { name: "Aktionen für Werte setzen" }).click();
   await page.getByRole("menuitem", { name: "Einstellungen …" }).click();
-  await page.getByLabel("Bezeichnung").fill("Ergebnis festhalten");
+  await page.getByLabel("Bezeichnung", { exact: true }).fill("Ergebnis festhalten");
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/workflows/urlaubsantrag-ra1/draft"));
   await page.getByRole("button", { name: "Übernehmen" }).click();
   expect((await saved).status()).toBe(200);
@@ -57,7 +57,7 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
   await page.reload();
   await expect(page.getByRole("button", { name: "Aktionen für Ergebnis festhalten" })).toBeVisible();
   await page.getByRole("button", { name: "Gliederung", exact: true }).click();
-  const outline = page.getByRole("region", { name: "Gliederung des Ablaufs" }).or(page.getByLabel("Gliederung des Ablaufs"));
+  const outline = page.getByRole("region", { name: "Gliederung des Ablaufs" }).or(page.getByLabel("Gliederung des Ablaufs", { exact: true }));
   await expect(outline.first()).toContainText(/Formular[\s\S]*Freigabe[\s\S]*Benachrichtigen[\s\S]*Ergebnis festhalten/);
   await expect(page.getByText("Wird von")).toHaveCount(0);
 });

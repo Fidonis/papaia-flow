@@ -6,7 +6,7 @@
 import { classes, type Language } from "@papaia/kit";
 import { useId, useState, type DragEvent, type ReactElement } from "react";
 import { text, type TextKey } from "../i18n";
-import { Alert, Message } from "../kit";
+import { Alert, Help, Message } from "../kit";
 import { BLOCK_TYPE } from "./Canvas";
 import { Icon } from "./Icon";
 import { groupBlocks, searchBlocks, type Hidden } from "./catalog";
@@ -79,6 +79,9 @@ export function Palette({ lang, blocks, hidden, later = [], onPick, onHide }: Pa
     <aside className="flow-editor-palette" aria-label={text(lang, "editor.palette")}>
       <div className="flow-editor-palette-head">
         <p className="flow-editor-palette-title">{text(lang, "editor.palette")}</p>
+        <Help lang={lang} id={`${id}-palette-help`} about={text(lang, "editor.palette")}>
+          <p>{text(lang, "editor.paletteHint")}</p>
+        </Help>
         {onHide !== undefined && (
           <button
             type="button"
@@ -92,7 +95,6 @@ export function Palette({ lang, blocks, hidden, later = [], onPick, onHide }: Pa
           </button>
         )}
       </div>
-      <p className="flow-editor-palette-hint">{text(lang, "editor.paletteHint")}</p>
       <div className={`${classes.field} flow-editor-palette-search`}>
         <label htmlFor={`${id}-search`}>{text(lang, "editor.search")}</label>
         <input id={`${id}-search`} type="search" maxLength={100} placeholder={text(lang, "editor.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
