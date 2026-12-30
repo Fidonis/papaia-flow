@@ -186,6 +186,31 @@ describe("Bis hier testen in the step menu", () => {
   });
 });
 
+describe("from a shown test run back to the draft", () => {
+  it("offers settings and Bis hier testen in the step menu while the test run is shown", async () => {
+    const user = userEvent.setup();
+    const onCloseTrial = vi.fn();
+    const onTestUntil = vi.fn();
+    render(<Editor lang="de" initial={fiveSteps()} blocks={BLOCKS} onChange={vi.fn()} lockedBy={null} trial={SHOWN} onCloseTrial={onCloseTrial} onTestUntil={onTestUntil} />);
+    await user.click(screen.getByRole("button", { name: "Aktionen für Teamleitung" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Löschen" })).toBeNull();
+    await user.click(within(menu).getByRole("menuitem", { name: "Bis hier testen" }));
+    expect(onTestUntil).toHaveBeenCalledWith("lead");
+    await user.click(screen.getByRole("button", { name: "Aktionen für Teamleitung" }));
+    await user.click(screen.getByRole("menuitem", { name: "Einstellungen …" }));
+    expect(onCloseTrial).toHaveBeenCalledOnce();
+  });
+
+  it("opens the step's settings from its result", async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(<TrialPanel lang="de" shown={SHOWN} label={(id) => id} inspected="request" onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} onEdit={onEdit} />);
+    await user.click(screen.getByRole("button", { name: "Schritt bearbeiten" }));
+    expect(onEdit).toHaveBeenCalledWith("request");
+  });
+});
+
 describe("the undo history across the sign-in of a test run", () => {
   const changed = (d: Definition): Definition => {
     const next = structuredClone(d) as Definition & { spec: { steps: Record<string, unknown>[] } };

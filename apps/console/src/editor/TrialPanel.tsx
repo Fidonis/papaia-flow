@@ -115,6 +115,7 @@ function Detail({
   name,
   endedAt,
   onKeep,
+  onEdit,
 }: {
   readonly lang: Language;
   readonly step: TrialStep | null;
@@ -123,11 +124,20 @@ function Detail({
   readonly onKeep?: ((output: unknown) => void) | undefined;
   /** The name of the last step the test run reached. */
   readonly endedAt: string | null;
+  /** Closes the test run and opens the step's settings. */
+  readonly onEdit?: (() => void) | undefined;
 }): ReactElement {
+  const edit = onEdit === undefined ? null : (
+    <button type="button" className={`${classes.btn} flow-trial-edit`} data-pk-variant="secondary" onClick={onEdit}>
+      <Icon name="pencil" size="sm" />
+      {text(lang, "trial.editStep")}
+    </button>
+  );
   if (step === null) {
     return (
       <div className="flow-trial-detail">
         <h3>{name}</h3>
+        {edit}
         <p>{endedAt === null ? text(lang, "trial.notReachedText") : text(lang, "trial.notReachedAfter", { step: endedAt })}</p>
       </div>
     );
@@ -142,6 +152,7 @@ function Detail({
         {step.approval !== null && <span className="flow-trial-read"> {text(lang, "trial.approvalGiven")}</span>}
         {step.fixed === true && <span className="flow-trial-read"> {text(lang, "trial.fixed")}</span>}
       </h3>
+      {edit}
       {step.state === "failed" && (
         <p className={classes.fieldError} role="alert">
           {failure(lang, step)}
@@ -224,13 +235,15 @@ export interface TrialPanelProps {
   readonly onClose: () => void;
   /** Runs the test run again with the same input, without the form. */
   readonly onRerun?: () => void;
+  /** Closes the test run and opens the settings of a step. */
+  readonly onEdit?: ((id: string) => void) | undefined;
   /** Keep a step's output as its test data in the draft (#63). */
   readonly onKeep?: ((step: string, output: unknown) => void) | undefined;
   /** Whether the step takes test data; without it every step does. */
   readonly keeps?: ((step: string) => boolean) | undefined;
 }
 
-export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onRerun, onKeep, keeps = () => true }: TrialPanelProps): ReactElement {
+export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onRerun, onEdit, onKeep, keeps = () => true }: TrialPanelProps): ReactElement {
   const { trial } = result;
   // Real data never becomes test data: not after a live read anywhere in the
   // walk (later steps derive from it) and not from the input of a real run.
@@ -401,7 +414,7 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
             )}
           </div>
         ) : (
-          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onKeep={!keeping || !keeps(open.id) ? undefined : (output) => onKeep(open.id, output)} />
+          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onEdit={onEdit === undefined ? undefined : () => onEdit(open.id)} onKeep={!keeping || !keeps(open.id) ? undefined : (output) => onKeep(open.id, output)} />
         )}
       </div>
     </section>

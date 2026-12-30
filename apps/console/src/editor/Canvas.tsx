@@ -129,6 +129,9 @@ export interface CanvasActions {
   readonly testUntil?: (id: string) => void;
   /** Whether a test run can stop after the step. */
   readonly stops?: (id: string) => boolean;
+  /** A test run is shown: the canvas is read-only, yet the menu of a step
+   * offers its settings (which close the test run) and "Bis hier testen". */
+  readonly trialMenu?: boolean;
   /** The ends of if/else lanes. */
   readonly lanes?: LaneEndActions;
 }
@@ -218,6 +221,19 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
   const guards = !trigger && look?.end === undefined && (guarded ? actions.unguard : actions.guard) !== undefined;
   return (
     <div className="flow-editor-menu nodrag nopan" role="menu" aria-label={text(actions.lang, "editor.actions", { step: actions.label(id) })} onKeyDown={arrowKeys}>
+      {actions.readOnly ? (
+        <>
+          <button ref={first} type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
+            {t("editor.configure")}
+          </button>
+          {!trigger && actions.testUntil !== undefined && actions.stops?.(id) === true && (
+            <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.testUntil?.(id)}>
+              {text(actions.lang, "editor.testUntil")}
+            </button>
+          )}
+        </>
+      ) : (
+      <>
       {trigger && (
         <>
           <button ref={first} type="button" role="menuitem" className={classes.btn} onClick={() => actions.configure(id)}>
@@ -269,6 +285,8 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
           {text(actions.lang, "editor.openSubflow", { title: calls.title })}
         </a>
       )}
+      </>
+      )}
     </div>
   );
 }
@@ -286,7 +304,7 @@ export function StepBody({ stepId, trigger, handles = false }: StepData & { read
   const look = actions.look?.(stepId);
   const mark = actions.trial?.(stepId) ?? null;
   const editable = !actions.readOnly && !trigger && mark === null;
-  const withMenu = !actions.readOnly;
+  const withMenu = !actions.readOnly || actions.trialMenu === true;
   const start = (event: DragEvent<HTMLDivElement>) => {
     event.dataTransfer.setData(STEP_TYPE, stepId);
     event.dataTransfer.effectAllowed = "move";

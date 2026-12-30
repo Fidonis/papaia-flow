@@ -1771,5 +1771,6 @@
   "trial.rerunKeys": "Test again with the same input (Ctrl+Enter, on a Mac ⌘+Enter)",
   "trial.testKeys": "Test run (Ctrl+Enter, on a Mac ⌘+Enter)",
   "trial.fold": "Fold",
-  "trial.unfold": "Unfold"
+  "trial.unfold": "Unfold",
+  "trial.editStep": "Edit step"
 }

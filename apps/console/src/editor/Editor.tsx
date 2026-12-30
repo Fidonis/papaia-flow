@@ -334,6 +334,11 @@ export function Editor({
   const blocking = problems.some((p) => p.warning !== true);
   useEffect(() => onBlocking?.(blocking), [blocking, onBlocking]);
   const unreachable = useMemo(() => unreachableSteps(definition), [definition]);
+  const closeTrial = () => {
+    setInspected(null);
+    setReplay(null);
+    onCloseTrial?.();
+  };
   // The steps a test run can stop after ("Bis hier testen").
   const stopIds = useMemo(() => new Set(stopsOf(definition).map((s) => s.id)), [definition]);
   const endBlock = blocks.find((b) => b.type === "end@1" && b.kind === "step");
@@ -1035,8 +1040,13 @@ export function Editor({
     selected: configuring?.id ?? null,
     configure: (id) => {
       setMenu(null);
+      // From a shown test run the settings open on the draft again.
+      if (trial !== null) {
+        closeTrial();
+      }
       openStep(id);
     },
+    trialMenu: trial !== null && !readOnly && onCloseTrial !== undefined,
     hasForm: (id) => formOf(definition, id) !== null,
     // The preview of a form is a part of its focus view; a second press closes it again.
     preview: (id) => {
@@ -1725,10 +1735,10 @@ export function Editor({
           onReplay={setReplay}
           onKeep={readOnly ? undefined : (step, output) => commit(withTestData(definition, step, output), text(lang, "trial.kept"), null)}
           keeps={(step) => takesTestData(findStep(definition, step)?.step)}
-          onClose={() => {
-            setInspected(null);
-            setReplay(null);
-            onCloseTrial?.();
+          onClose={closeTrial}
+          onEdit={readOnly ? undefined : (id) => {
+            closeTrial();
+            openStep(id);
           }}
           {...(onRerun === undefined || readOnly ? {} : { onRerun })}
         />

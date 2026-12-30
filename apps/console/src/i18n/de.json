@@ -1771,5 +1771,6 @@
   "trial.rerunKeys": "Mit derselben Eingabe noch einmal testen (Strg+Enter, am Mac ⌘+Enter)",
   "trial.testKeys": "Probelauf (Strg+Enter, am Mac ⌘+Enter)",
   "trial.fold": "Einklappen",
-  "trial.unfold": "Ausklappen"
+  "trial.unfold": "Ausklappen",
+  "trial.editStep": "Schritt bearbeiten"
 }
