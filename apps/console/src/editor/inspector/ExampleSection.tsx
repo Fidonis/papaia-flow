@@ -5,7 +5,7 @@
 import { useId, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "../../i18n";
-import { HelpLabel } from "../../kit";
+import { Help, HelpLabel } from "../../kit";
 import { outcomeState } from "../../outcomes";
 import type { BlockExample } from "../structure";
 
@@ -195,20 +195,21 @@ export function ExampleSection(props: {
   };
   return (
     <section className="flow-focus-section" aria-labelledby={heading}>
-      <h3 id={heading}>{text(lang, "inspector.example")}</h3>
-      {example === undefined ? (
-        <p className="flow-focus-hint">{text(lang, "inspector.noExample")}</p>
-      ) : (
-        <>
-          <p>{example.title}</p>
-          {example.input !== undefined && Object.keys(example.input).length > 0 && (
-            <Rows caption={text(lang, "inspector.exampleIn")} values={example.input} label={props.inputLabel} context={context} />
-          )}
-          {example.output !== undefined && Object.keys(example.output).length > 0 && (
-            <Rows caption={text(lang, "inspector.exampleOut")} values={example.output} label={props.outputLabel} context={{ lang }} />
-          )}
-        </>
-      )}
+      {/* The example of the block opens on demand (feedback 2026-12-30). */}
+      <div className="flow-help-head">
+        <h3 id={heading}>{text(lang, "inspector.example")}</h3>
+        {example !== undefined && (
+          <Help lang={lang} id={`${id}-example`} about={text(lang, "inspector.example")}>
+            <p>{example.title}</p>
+            {example.input !== undefined && Object.keys(example.input).length > 0 && (
+              <Rows caption={text(lang, "inspector.exampleIn")} values={example.input} label={props.inputLabel} context={context} />
+            )}
+            {example.output !== undefined && Object.keys(example.output).length > 0 && (
+              <Rows caption={text(lang, "inspector.exampleOut")} values={example.output} label={props.outputLabel} context={{ lang }} />
+            )}
+          </Help>
+        )}
+      </div>
       {testData !== undefined && (
         <div className={classes.field}>
           <HelpLabel lang={lang} htmlFor={`${id}-test-data`} label={text(lang, "testData.label")} help={<p>{text(lang, "testData.help")}</p>} />

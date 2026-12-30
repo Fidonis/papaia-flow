@@ -5620,6 +5620,106 @@
     "kind": "text"
   },
   {
+    "key": "console.submit.why.fix",
+    "text": "Hier eintragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.title",
+    "text": "KI-Verordnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct",
+    "text": "Einstufung nach der KI-Verordnung",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiActNone",
+    "text": "Bitte wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.minimal",
+    "text": "Minimales Risiko",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.transparency",
+    "text": "Transparenzpflicht (Art. 50)",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.high_risk",
+    "text": "Hochrisiko (Anhang III)",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.not_ai",
+    "text": "Kein KI-System",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex",
+    "text": "Bereich nach Anhang III",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.biometrics",
+    "text": "Biometrie",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.critical_infrastructure",
+    "text": "Kritische Infrastruktur",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.education",
+    "text": "Bildung",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.employment",
+    "text": "Beschäftigung und Personal",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.essential_services",
+    "text": "Grundlegende Dienste und Leistungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.law_enforcement",
+    "text": "Strafverfolgung",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.migration",
+    "text": "Migration, Asyl und Grenzkontrolle",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.justice",
+    "text": "Rechtspflege und demokratische Prozesse",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.disclosure",
+    "text": "Die Betroffenen werden darauf hingewiesen, dass KI beteiligt ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.more",
+    "text": "Weitere Angaben zum Datenschutz stehen in der Code-Ansicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.changed",
+    "text": "Einstufung nach der KI-Verordnung geändert.",
+    "kind": "text"
+  },
+  {
     "key": "console.submit.why.missingOne",
     "text": "1 Punkt fehlt vor dem Einreichen",
     "kind": "text"
@@ -7485,6 +7585,11 @@
     "kind": "text"
   },
   {
+    "key": "console.inspector.outputSample",
+    "text": "Beispiel: {sample}",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.outputsHelp",
     "text": "Das gibt dieser Schritt an spätere Schritte weiter.",
     "kind": "text"
@@ -8232,11 +8337,6 @@
   {
     "key": "console.inspector.example",
     "text": "Beispiel",
-    "kind": "text"
-  },
-  {
-    "key": "console.inspector.noExample",
-    "text": "Für diesen Baustein gibt es noch kein Beispiel.",
     "kind": "text"
   },
   {

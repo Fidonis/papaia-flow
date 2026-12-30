@@ -356,6 +356,17 @@ describe("settings rarely set and the models of the installation", () => {
     const box = form("PDF-Text lesen");
     const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
     expect(within(outputs).getByText(/^Anzahl Seiten/)).toBeTruthy();
+    // What an output means and its example open on demand (feedback 2026-12-30).
+    const pages = within(outputs).getByRole("button", { name: "Hilfe zu „Anzahl Seiten“" });
+    const about = document.getElementById(pages.getAttribute("aria-controls") ?? "")!;
+    expect(about.hidden).toBe(true);
+    expect(about.textContent).toContain("Beispiel: 3");
+    await user.click(pages);
+    expect(about.hidden).toBe(false);
+    expect(within(outputs).queryByText(/\(Beispiel:/)).toBeNull();
+    // The block's example, too, stands behind its "i".
+    const example = within(box).getByRole("button", { name: "Hilfe zu „Beispiel“" });
+    expect(document.getElementById(example.getAttribute("aria-controls") ?? "")!.hidden).toBe(true);
     for (const key of ["pages", "page_count", "truncated"]) {
       expect(within(box).queryByText(new RegExp(`^${key}\\b`))).toBeNull();
     }

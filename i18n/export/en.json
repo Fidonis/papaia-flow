@@ -5620,6 +5620,106 @@
     "kind": "text"
   },
   {
+    "key": "console.submit.why.fix",
+    "text": "Fill in here",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.title",
+    "text": "Regulation (EU) 2024/1689",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct",
+    "text": "Category under Regulation (EU) 2024/1689",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiActNone",
+    "text": "Please choose",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.minimal",
+    "text": "Minimal risk",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.transparency",
+    "text": "Transparency duty (Art. 50)",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.high_risk",
+    "text": "High risk (Annex III)",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.aiAct.not_ai",
+    "text": "No system in the sense of the regulation",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex",
+    "text": "Area of Annex III",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.biometrics",
+    "text": "Biometrics",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.critical_infrastructure",
+    "text": "Critical infrastructure",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.education",
+    "text": "Education",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.employment",
+    "text": "Employment and staff",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.essential_services",
+    "text": "Essential services and benefits",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.law_enforcement",
+    "text": "Law enforcement",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.migration",
+    "text": "Migration, asylum and border control",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.annex.justice",
+    "text": "Justice and democratic processes",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.disclosure",
+    "text": "The people concerned are told that an automated system is involved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.more",
+    "text": "Further statements on data protection are in the code view.",
+    "kind": "text"
+  },
+  {
+    "key": "console.compliance.changed",
+    "text": "Category under Regulation (EU) 2024/1689 changed.",
+    "kind": "text"
+  },
+  {
     "key": "console.submit.why.missingOne",
     "text": "1 point is missing before submitting",
     "kind": "text"
@@ -7485,6 +7585,11 @@
     "kind": "text"
   },
   {
+    "key": "console.inspector.outputSample",
+    "text": "Example: {sample}",
+    "kind": "text"
+  },
+  {
     "key": "console.editor.outputsHelp",
     "text": "This step passes these on to later steps.",
     "kind": "text"
@@ -8232,11 +8337,6 @@
   {
     "key": "console.inspector.example",
     "text": "Example",
-    "kind": "text"
-  },
-  {
-    "key": "console.inspector.noExample",
-    "text": "There is no example for this building block yet.",
     "kind": "text"
   },
   {

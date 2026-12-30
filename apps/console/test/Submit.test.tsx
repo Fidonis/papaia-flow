@@ -374,6 +374,28 @@ describe("submit from the editor", () => {
     expect(screen.queryByText(/stehen unter „Probleme“/)).toBeNull();
   });
 
+  it("takes the person from a reason of the release check to the field that fixes it", async () => {
+    const review = new Review({ ...LEVEL_T, allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-COMPLIANCE-CATEGORY-MISSING", path: "/spec" }] });
+    await editor(review);
+    const why = await screen.findByRole("button", { name: "1 Punkt fehlt vor dem Einreichen" });
+    fireEvent.click(why);
+    const fix = screen.getByRole("button", { name: "Hier eintragen" });
+    fireEvent.click(fix);
+    // The list closes, "Weitere Einstellungen" opens at the category under Regulation (EU) 2024/1689.
+    expect(why.getAttribute("aria-expanded")).toBe("false");
+    const field = await screen.findByRole("combobox", { name: "Einstufung nach der KI-Verordnung" });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.closest("[data-flash]")).not.toBeNull();
+    expect(document.getElementById("flow-editor-more-body")!.hidden).toBe(false);
+  });
+
+  it("offers no way for a reason without a place", async () => {
+    const review = new Review({ ...LEVEL_T, allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-NO-SUCH-CODE", path: "" }] });
+    await editor(review);
+    fireEvent.click(await screen.findByRole("button", { name: "1 Punkt fehlt vor dem Einreichen" }));
+    expect(screen.queryByRole("button", { name: "Hier eintragen" })).toBeNull();
+  });
+
   it.each([
     [403, "FLOW-ACCESS-NO-ROLE", "Ihnen fehlt die Rolle für diese Aktion."],
     [409, "FLOW-API-CONFLICT", "Der Zustand hat sich inzwischen geändert."],
