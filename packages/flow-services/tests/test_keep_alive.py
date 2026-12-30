@@ -35,8 +35,8 @@ def _servers() -> list[tuple[Path, int, bool]]:
 def test_servers_keep_idle_connections_longer_than_httpx_reuses_them() -> None:
     reuse = httpx.Limits().keepalive_expiry
     assert reuse is not None
-    assert KEEP_ALIVE_SECONDS >= 2 * reuse
-    assert KEEP_ALIVE_SECONDS > uvicorn.Config(app=None).timeout_keep_alive
+    assert 2 * reuse <= KEEP_ALIVE_SECONDS
+    assert uvicorn.Config(app=None).timeout_keep_alive < KEEP_ALIVE_SECONDS
 
 
 def test_every_server_of_flow_sets_the_keep_alive() -> None:
