@@ -4,6 +4,7 @@
   "relay": [
     "assist-gate",
     "papaia-me",
+    "papaia-messenger-gate",
     "papaia-studio-gateway"
   ]
 }

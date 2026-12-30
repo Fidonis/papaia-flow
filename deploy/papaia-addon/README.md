@@ -398,6 +398,13 @@ and nothing is created by hand in an administration interface (FLO-44-A1).
      papaia-ctl pairing approve --client=papaia-me --audience=flow --effects=r
      papaia-ctl start
      ```
+   - Another module client of the relay (ADR 0232), only where its add-on is
+     installed:
+
+     ```sh
+     papaia-ctl pairing approve --client=papaia-messenger-gate --audience=flow --effects=w
+     papaia-ctl start
+     ```
    - Reverse proxy: the core creates the proxy host of the host key `flow`
      from `integration.nginx` (generation 12); `papaia-ctl proxy list` names
      the host and its target `flow-api:8080` (see "Way in from the proxy").

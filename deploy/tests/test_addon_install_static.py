@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 
-from papaia_flow_services import edge, names
+from papaia_flow_services import edge, names, relay_routes
 
 ADDON = Path(__file__).resolve().parents[1] / "papaia-addon"
 MANIFEST_TEXT = (ADDON / "papaia-app.yaml").read_text(encoding="utf-8")
@@ -102,6 +102,22 @@ def test_the_pairing_of_the_task_list_is_documented() -> None:
     for text in (README, " ".join(MANIFEST["install_notes"])):
         assert re.search(rf"{re.escape(approve)}(?!\w)", text)
         assert "Meine Aufgaben" in text
+
+
+def test_the_pairing_of_the_messenger_is_documented() -> None:
+    # ADR 0232: the relay names the client, only the pairing the operator
+    # confirms gives it a token for the audience of the entry with start_run.
+    (audience,) = {
+        entry["audience"]
+        for entry in MANIFEST["exposes"]
+        for operation in entry.get("operations", [])
+        if operation["name"] == "start_run"
+    }
+    client = f"--client={relay_routes.MESSENGER}"
+    # Its one route writes: the pairing asks for no reading.
+    approve = f"papaia-ctl pairing approve {client} --audience={audience} --effects=w"
+    for text in (README, " ".join(MANIFEST["install_notes"])):
+        assert re.search(rf"{re.escape(approve)}(?!\w)", text)
 
 
 def test_the_doctor_runs_without_a_token() -> None:

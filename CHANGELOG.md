@@ -27,6 +27,9 @@ file mirrors the published releases.
   keeps one line, and why the submission waits is its tooltip and is shown
   on a press of the button. The canvas starts 137 px higher at 1600 px and
   153 px higher at 1280 px.
+- Another module client of the relay: it may call `POST /api/v1/runs` as the
+  person and no other route. It needs the pairing with the audience `flow` (w)
+  that an operator confirms (ADR 0232).
 - Editor: the test loop is quicker. "Erneut testen" in the panel of a test
   run, and Ctrl+Enter (Cmd+Enter on a Mac) anywhere outside a field, run the
   last test run again with its input, without the form; without a test run
