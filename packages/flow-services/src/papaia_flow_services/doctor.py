@@ -31,12 +31,21 @@ sets. In addition:
 * a provider of another project must carry the trust label ``operator``
   (only Flow's own providers are ``platform``);
 * its network must hold a Flow worker, poller or ingress (warning: Flow
-  cannot reach the provider; run ``flow-provider-networks``).
+  cannot reach the provider; run ``flow-provider-networks``);
+* it may have one second network to the services of its own add-on, such as
+  a database (ADR 0229). The label ``de.fidonis.flow.network`` of that network
+  must name the provider; it must be an ``internal`` bridge with an isolated
+  gateway (IPv4, and IPv6 when it is on) and no named bridge of the host.
+  Every other member must be a running container of the provider's own compose
+  project and no provider; Flow's containers, whatever their role, are errors
+  there, and so is a member that cannot be attributed.
 
 Warnings (no effect on the exit code): a provider container sets
 ``FLOW_CONTEXT_MODE`` to ``log`` or ``off``. An OIDC resource then accepts a
 call without a valid context assertion (ADR 0056); the default is
-``enforce``.
+``enforce``. A neighbour of an add-on's provider on its second network also
+stands on a network that is not internal or that other projects share: it
+could pass calls of the provider on (ADR 0229).
 
 ``--activate <provider>`` is the activation gate: a provider of trust level
 ``external`` is refused (exit 2) while any error concerns it or egress.
@@ -105,10 +114,13 @@ PROJECT_LABEL = "com.docker.compose.project"
 LINK_PROVIDER = "link"
 LINK_CORE_PEERS = frozenset({"qdrant-mcp-tls", "qdrant-ingest-tls"})
 PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
+GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv"
+BRIDGE_NAME = "com.docker.network.bridge.name"
 # The exceptions to "one network per provider" (ADR 0199, ADR 0200): a
 # shipped provider may have one second, labelled network whose only other
 # members carry one role; internal and isolated as any other. Label value:
-# (provider, role of the other members).
+# (provider, role of the other members). A provider an add-on brings has none
+# of these; the label of its second network is its own name (ADR 0229).
 NETWORK_LABEL = "de.fidonis.flow.network"
 SECOND_NETWORKS = {
     # The relay of notifications inside the installation (ADR 0120).
@@ -174,16 +186,96 @@ def _core_peers(run: Docker, project: str, net: dict[str, Any], names: set[str])
     }
 
 
-def _second_networks(provider: str, networks: list[dict[str, Any]]) -> dict[str, str]:
+def _second_networks(provider: str, networks: list[dict[str, Any]], addon: bool) -> dict[str, str]:
     """Networks of ``networks`` labelled as the second one of ``provider``,
-    with the role their other members must carry (SECOND_NETWORKS)."""
+    with the role their other members must carry (SECOND_NETWORKS). For the
+    provider of an add-on the label is its name and the role is empty: its
+    neighbours are checked by their project (:func:`_addon_network`)."""
     out: dict[str, str] = {}
     for net in networks:
         label = (net.get("Labels") or {}).get(NETWORK_LABEL)
-        owner, role = SECOND_NETWORKS.get(str(label), ("", ""))
+        if addon:
+            owner, role = str(label), ""
+        else:
+            owner, role = SECOND_NETWORKS.get(str(label), ("", ""))
         if owner == provider:
             out[net["Name"]] = role
     return out
+
+
+def _addon_network(
+    run: Docker, container: dict[str, Any], net: dict[str, Any], warnings: list[str]
+) -> list[str]:
+    """Errors of ``net`` as the second network of an add-on's provider
+    ``container`` (ADR 0229), beyond the rules of every provider network
+    (:func:`_closed`); a neighbour with a leg outside is added to
+    ``warnings``. The add-on writes this network itself, so what Flow sets on
+    the first one is checked here."""
+    name, options = net["Name"], net.get("Options") or {}
+    errors: list[str] = []
+    if net.get("Driver") != "bridge":
+        errors.append(f"network {name} has the driver {net.get('Driver')!r}; a bridge is required")
+    if BRIDGE_NAME in options:
+        errors.append(
+            f"network {name} uses the bridge {options[BRIDGE_NAME]!r} of the host;"
+            " other interfaces may be attached to it"
+        )
+    mode = options.get(GATEWAY_MODE + "6")
+    if net.get("EnableIPv6") and mode != "isolated":
+        errors.append(
+            f"network {name} gives the Docker host an address "
+            f"(gateway_mode_ipv6={mode or 'nat'}); host services are reachable"
+        )
+    # Members are compared by id with the running containers of the project,
+    # so one that is not found (no container, no project) is refused.
+    project = container["Config"]["Labels"].get(PROJECT_LABEL)
+    mates: dict[str, dict[str, Any]] = {}
+    if project:
+        ids = run("ps", "-q", "--filter", f"label={PROJECT_LABEL}={project}").split()
+        mates = {c["Id"]: c for c in _inspect(run, "container", ids)}
+    members = {i: m["Name"] for i, m in (net.get("Containers") or {}).items()}
+    members.pop(container["Id"], None)
+    neighbours = {
+        i: mates[i]
+        for i in members
+        if i in mates and not mates[i]["Config"]["Labels"].get(PROVIDER_LABEL)
+    }
+    others = sorted(members[i] for i in members.keys() - neighbours.keys())
+    if others:
+        errors.append(
+            f"network {name} has other members {others}; only containers of the provider's"
+            f" own compose project {project or '(none)'} that are no providers are allowed"
+        )
+    outside = []
+    for i, c in neighbours.items():
+        further = [n for n in c["NetworkSettings"]["Networks"] if n != name]
+        outside += [
+            f"{members[i]} ({n['Name']})"
+            for n in _inspect(run, "network", further)
+            if not n["Internal"] or (n.get("Containers") or {}).keys() - mates.keys()
+        ]
+    if outside:
+        warnings.append(
+            f"neighbours on network {name} also stand on a network outside the add-on:"
+            f" {', '.join(sorted(outside))}; they must not pass calls of the provider on"
+            " (ADR 0229)"
+        )
+    return errors
+
+
+def _closed(net: dict[str, Any]) -> list[str]:
+    """The rules every network of a provider follows: ``internal`` and
+    without an address of the Docker host."""
+    errors = []
+    if not net["Internal"]:
+        errors.append(f"network {net['Name']} is not internal")
+    mode = (net.get("Options") or {}).get(GATEWAY_MODE + "4")
+    if mode != "isolated":
+        errors.append(
+            f"network {net['Name']} gives the Docker host an address "
+            f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
+        )
+    return errors
 
 
 def check(project: str, run: Docker = docker) -> Report:
@@ -233,19 +325,18 @@ def check(project: str, run: Docker = docker) -> Report:
             )
         nets = list(c["NetworkSettings"]["Networks"])
         inspected = _inspect(run, "network", nets)
-        second = {} if addon else _second_networks(provider, inspected)
+        second = _second_networks(provider, inspected, addon)
         if len(nets) - len(second) != 1 or len(second) > 1:
-            errors.append(f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed")
+            hint = f", and one more labelled {NETWORK_LABEL}={provider} (ADR 0229)" if addon else ""
+            errors.append(
+                f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed{hint}"
+            )
         for net in inspected:
             name = net["Name"]
-            if not net["Internal"]:
-                errors.append(f"network {name} is not internal")
-            mode = (net.get("Options") or {}).get("com.docker.network.bridge.gateway_mode_ipv4")
-            if mode != "isolated":
-                errors.append(
-                    f"network {name} gives the Docker host an address "
-                    f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
-                )
+            errors.extend(_closed(net))
+            if addon and name in second:
+                errors += _addon_network(run, c, net, report.warnings.setdefault(provider, []))
+                continue
             members = {m["Name"] for m in (net.get("Containers") or {}).values()}
             allowed = by_role.get(second[name], set()) if name in second else egress_names | peers
             others = members - {cname} - allowed

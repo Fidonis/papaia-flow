@@ -335,6 +335,49 @@ eigenen internen Netz. Muss der Anbieter ein System außerhalb erreichen,
 richten Sie eine zielgebundene Weiterleitung über flow-egress ein. Geben Sie
 dem Container nie einen allgemeinen Weg nach außen.
 
+### Ein Netz zu eigenen Diensten
+
+Hält Ihr Add-on seinen Zustand in einem eigenen Dienst, etwa einer Datenbank,
+darf der Anbieter **ein** zweites Netz dorthin haben (ADR 0229). Legen Sie es
+in der Compose-Datei Ihres Add-ons an:
+
+```yaml
+services:
+  provider:
+    networks: [provider, data]
+  database:
+    networks: [data]        # nur hier, nie im Netz von Flow
+
+networks:
+  provider:
+    name: ${PAPAIA_PROJECT:-papaia}-flow-p-meter
+    external: true
+  data:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    labels:
+      de.fidonis.flow.network: meter   # der Name Ihres Anbieters
+```
+
+`flow-doctor` prüft das Netz und meldet als Fehler:
+
+- ein fehlendes Label oder eines, das einen anderen Anbieter nennt;
+- ein Netz, das nicht intern ist, kein isoliertes Gateway hat, einen anderen
+  Treiber als `bridge` nutzt oder eine benannte Bridge des Hosts verwendet;
+- jeden Teilnehmer, der kein laufender Container aus dem Compose-Projekt Ihres
+  Add-ons ist: Container von Flow, des Core und anderer Add-ons;
+- einen weiteren Anbieter darin, auch einen aus Ihrem eigenen Add-on;
+- ein drittes Netz des Anbieters.
+
+Steht ein Dienst in diesem Netz zugleich in einem Netz außerhalb Ihres
+Add-ons, etwa eine Webanwendung hinter dem Proxy der Plattform, nennt
+`flow-doctor` ihn in einer Warnung. Dieser Dienst darf keine Aufrufe des
+Anbieters weiterreichen. Der Weg nach außen bleibt `flow-egress`. Ist beim
+Anbieter `HTTPS_PROXY` gesetzt und ruft er einen Dienst des zweiten Netzes
+über HTTP auf, tragen Sie dessen Namen in `NO_PROXY` ein.
+
 ## 9. Grenzwerte
 
 | Grenze | Wert | ID |

@@ -18,6 +18,9 @@ superseded_by: null
 > Amends decision 5 of ADR 0120 ("no leg of flow-egress") for the add-on.
 > The notification channel inside the installation is unchanged.
 
+> Point 6 amended by ADR 0229 on 2026-12-30: a provider an add-on brings may
+> have one second, labelled network to services of its own add-on.
+
 ## Context
 
 The standalone delivery ships the providers `http`, `soap` and `sql`, each

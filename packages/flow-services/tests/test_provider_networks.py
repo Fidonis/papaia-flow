@@ -6,7 +6,9 @@
   provider has no static target;
 * names and subnets that collide are refused;
 * ``flow-doctor`` checks providers of other compose projects like Flow's
-  own, never trusts their role labels and refuses a ``platform`` label.
+  own, never trusts their role labels and refuses a ``platform`` label;
+* such a provider may have one second, labelled network with containers of its
+  own compose project only (ADR 0229).
 """
 
 from __future__ import annotations
@@ -175,20 +177,31 @@ def _net(*members: str) -> dict[str, Any]:
     }
 
 
-def _fake(own: list[dict[str, Any]], other: list[dict[str, Any]], net: dict[str, Any]) -> Any:
+def _fake(own: list[dict[str, Any]], other: list[dict[str, Any]], *nets: dict[str, Any]) -> Any:
     every = {c["Id"]: c for c in [*own, *other]}
+    by_name = {n["Name"]: n for n in nets}
+    by_project = f"label={doctor.PROJECT_LABEL}="
 
     def run_docker(*args: str) -> str:
         if args[0] == "ps":
-            if "label=com.docker.compose.project=papaia-flow" in args:
-                return "\n".join(c["Id"] for c in own)
-            return "\n".join(
-                c["Id"] for c in every.values() if doctor.PROVIDER_LABEL in c["Config"]["Labels"]
-            )
+            wanted = args[-1].removeprefix(by_project)
+            if wanted == "papaia-flow":
+                found = own
+            elif wanted != args[-1]:
+                found = [
+                    c
+                    for c in every.values()
+                    if c["Config"]["Labels"].get(doctor.PROJECT_LABEL) == wanted
+                ]
+            else:
+                found = [
+                    c for c in every.values() if doctor.PROVIDER_LABEL in c["Config"]["Labels"]
+                ]
+            return "\n".join(c["Id"] for c in found)
         if args[:2] == ("container", "inspect"):
             return json.dumps([every[i] for i in args[2:]])
         if args[:2] == ("network", "inspect"):
-            return json.dumps([net])
+            return json.dumps([by_name[n] for n in args[2:]])
         if args[0] == "exec" and args[-1] == "/proc/net/route":
             return "Iface Destination Gateway\n"
         return ""
@@ -404,3 +417,238 @@ def test_doctor_refuses_the_core_tls_bridge_next_to_an_addon_provider_named_link
     )
     assert doctor.main(["--project", "papaia-flow"], run) == 1
     assert "other members ['papaia-qdrant-mcp-tls-1']" in capsys.readouterr().out
+
+
+# --- the second network of an add-on's provider (ADR 0229) ------------------------------
+
+FIRST, SECOND = "papaia-flow-p-meter", "meter-addon_data"
+ADDON = "meter-addon"
+
+
+def _member(
+    name: str, project: str | None = ADDON, nets: tuple[str, ...] = (SECOND,), **labels: str
+) -> dict[str, Any]:
+    """A container of an add-on, by default of the provider's own project."""
+    out = {f"de.fidonis.flow.{k}": v for k, v in labels.items()}
+    if project is not None:
+        out[doctor.PROJECT_LABEL] = project
+    return _container(name, list(nets), out)
+
+
+def _provider(*nets: str, project: str | None = ADDON) -> dict[str, Any]:
+    return _member("meter", project, nets or (FIRST, SECOND), provider="meter", trust="operator")
+
+
+def _second(
+    *members: str,
+    name: str = SECOND,
+    label: str | None = "meter",
+    options: dict[str, str] | None = None,
+    **changes: Any,
+) -> dict[str, Any]:
+    net = {**_net(*members), "Name": name, "Driver": "bridge", "EnableIPv6": False}
+    net["Options"] = {**net["Options"], **(options or {})}
+    net["Labels"] = {doctor.NETWORK_LABEL: label} if label is not None else {}
+    return {**net, **changes}
+
+
+def _addon_report(
+    others: list[dict[str, Any]], *nets: dict[str, Any], provider: dict[str, Any] | None = None
+) -> doctor.Report:
+    first = _net("meter", "egress", "w1")
+    run = _fake([EGRESS_C, WORKER], [provider or _provider(), *others], first, *nets)
+    return doctor.check("papaia-flow", run)
+
+
+STORE = _member("store")
+
+
+def test_doctor_accepts_one_labelled_network_to_the_addon_s_own_services(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = _fake(
+        [EGRESS_C, WORKER],
+        [_provider(), STORE],
+        _net("meter", "egress", "w1"),
+        _second("meter", "store"),
+    )
+    assert doctor.main(["--project", "papaia-flow"], run) == 0
+    out = capsys.readouterr().out
+    assert "OK    provider meter (operator)" in out
+    # The second network needs no Flow worker, and nothing on it leads outside.
+    assert "WARN" not in out
+
+
+def test_doctor_accepts_the_second_network_while_its_service_is_stopped() -> None:
+    assert _addon_report([], _second("meter")).providers["meter"] == []
+
+
+@pytest.mark.parametrize(
+    "intruder",
+    [
+        _member("intruder", "another-addon"),
+        _member("intruder", "papaia"),
+        # A container that no compose project owns.
+        _member("intruder", None),
+        # Another project's provider, also under the same provider name.
+        _member("intruder", "another-addon", provider="gauge", trust="operator"),
+        _member("intruder", "another-addon", provider="meter", trust="operator"),
+        # Providers never reach each other (SE-96), not even within one add-on.
+        _member("intruder", provider="gauge", trust="operator"),
+        _member("intruder", provider="meter", trust="operator"),
+    ],
+    ids=["addon", "core", "no-project", "provider", "same-name", "own-provider", "own-replica"],
+)
+def test_doctor_refuses_a_foreign_container_on_the_second_network(
+    intruder: dict[str, Any],
+) -> None:
+    report = _addon_report([STORE, intruder], _second("meter", "store", "intruder"))
+    assert any(
+        f"network {SECOND} has other members ['intruder']" in e for e in report.providers["meter"]
+    ), report
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        {doctor.SERVICE_LABEL: "flow-egress"},
+        {doctor.ROLE_LABEL: "worker"},
+        {doctor.ROLE_LABEL: "ingress"},
+        {doctor.ROLE_LABEL: "poller"},
+        {doctor.ROLE_LABEL: "metrics"},
+        {doctor.ROLE_LABEL: "notice-relay"},
+        {doctor.ROLE_LABEL: "hook-edge"},
+        {doctor.ROLE_LABEL: "control"},
+        {doctor.SERVICE_LABEL: "flow-api"},
+        {doctor.SERVICE_LABEL: "flow-db"},
+    ],
+    ids=lambda labels: next(iter(labels.values())),
+)
+def test_doctor_refuses_every_container_of_flow_on_the_second_network(
+    labels: dict[str, str],
+) -> None:
+    """The peers of the first network are none on the second one."""
+    flow = _container("flow-x", [SECOND], {**labels, doctor.PROJECT_LABEL: "papaia-flow"})
+    run = _fake(
+        [EGRESS_C, WORKER, flow],
+        [_provider(), STORE],
+        _net("meter", "egress", "w1"),
+        _second("meter", "store", "flow-x"),
+    )
+    errors = doctor.check("papaia-flow", run).providers["meter"]
+    assert f"network {SECOND} has other members ['flow-x']" in " ".join(errors)
+
+
+def test_doctor_refuses_a_member_it_cannot_attribute() -> None:
+    """An endpoint without a running container (another host, a stale entry)."""
+    report = _addon_report([STORE], _second("meter", "store", "ep-4711"))
+    assert any("other members ['ep-4711']" in e for e in report.providers["meter"]), report
+
+
+def test_doctor_refuses_the_second_network_without_a_compose_project() -> None:
+    """Without a project nothing is "the same project", least of all another
+    container without one."""
+    report = _addon_report(
+        [_member("stray", None)], _second("meter", "stray"), provider=_provider(project=None)
+    )
+    assert any("other members ['stray']" in e for e in report.providers["meter"]), report
+
+
+@pytest.mark.parametrize("label", [None, "", "gauge", "notice", "hooks", "Meter", "*"])
+def test_doctor_refuses_a_second_network_not_labelled_for_the_provider(label: str | None) -> None:
+    report = _addon_report([STORE], _second("meter", "store", label=label))
+    assert any("exactly one allowed" in e for e in report.providers["meter"]), report
+
+
+def test_doctor_refuses_a_third_network_of_an_addon_s_provider() -> None:
+    three = _provider(FIRST, SECOND, "third")
+    for label in ("meter", None):
+        third = _second("meter", name="third", label=label)
+        report = _addon_report([STORE], _second("meter", "store"), third, provider=three)
+        assert any("attached to 3 networks" in e for e in report.providers["meter"]), report
+
+
+def test_doctor_refuses_the_labelled_network_in_place_of_the_first_one() -> None:
+    """The label opens a second network, it never replaces the one Flow owns."""
+    report = _addon_report([STORE], _second("meter", "store"), provider=_provider(SECOND))
+    assert any("attached to 1 networks" in e for e in report.providers["meter"]), report
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"Internal": False}, "is not internal"),
+        ({"Options": {}}, "gateway_mode_ipv4=nat"),
+        ({"EnableIPv6": True}, "gateway_mode_ipv6=nat"),
+        ({"Driver": "macvlan"}, "driver 'macvlan'"),
+        ({"options": {"com.docker.network.bridge.name": "br0"}}, "bridge 'br0' of the host"),
+    ],
+)
+def test_doctor_refuses_a_second_network_with_a_way_to_the_host_or_outside(
+    changes: dict[str, Any], expected: str
+) -> None:
+    report = _addon_report([STORE], _second("meter", "store", **changes))
+    assert any(SECOND in e and expected in e for e in report.providers["meter"]), report
+
+
+def test_doctor_accepts_ipv6_with_an_isolated_gateway() -> None:
+    options = {"com.docker.network.bridge.gateway_mode_ipv6": "isolated"}
+    net = _second("meter", "store", EnableIPv6=True, options=options)
+    assert _addon_report([STORE], net).providers["meter"] == []
+
+
+def test_doctor_still_holds_the_first_network_to_its_rules() -> None:
+    """The add-on's own service next to Flow's listeners stays an error."""
+    run = _fake(
+        [EGRESS_C, WORKER],
+        [_provider(), _member("store", nets=(FIRST, SECOND))],
+        _net("meter", "egress", "w1", "store"),
+        _second("meter", "store"),
+    )
+    errors = doctor.check("papaia-flow", run).providers["meter"]
+    assert errors == [f"network {FIRST} has other members ['store']"]
+
+
+def test_doctor_names_a_neighbour_that_also_stands_outside() -> None:
+    """Docker routes nothing between the networks of a neighbour, but the
+    neighbour itself could pass calls on: the operator is told, nothing fails."""
+    app = _member("app", nets=(SECOND, "meter-addon_web"))
+    outside = {**_second("app", name="meter-addon_web", label=None), "Internal": False}
+    report = _addon_report([STORE, app], _second("meter", "store", "app"), outside)
+    assert report.providers["meter"] == []
+    (warning,) = report.warnings["meter"]
+    assert "app (meter-addon_web)" in warning
+    # An internal network shared with containers of another project counts too,
+    # one the add-on has for itself does not.
+    shared = _second("app", "elsewhere", name="meter-addon_web", label=None)
+    assert _addon_report([app], _second("meter", "app"), shared).warnings["meter"]
+    private = _second("app", "store", name="meter-addon_web", label=None)
+    assert not _addon_report([STORE, app], _second("meter", "app"), private).warnings["meter"]
+
+
+def test_doctor_gives_a_shipped_provider_no_second_network_by_its_name() -> None:
+    """The label of an add-on's network means nothing for Flow's own
+    providers: their exceptions stay the two named ones (ADR 0199, ADR 0200)."""
+    labels = {
+        doctor.PROVIDER_LABEL: "files",
+        doctor.TRUST_LABEL: "platform",
+        doctor.PROJECT_LABEL: "papaia-flow",
+    }
+    files = _container("files", [FIRST, SECOND], labels)
+    mate = _container("mate", [SECOND], {doctor.PROJECT_LABEL: "papaia-flow"})
+    run = _fake(
+        [EGRESS_C, WORKER, files, mate],
+        [],
+        _net("files", "egress", "w1"),
+        _second("files", "mate", label="files"),
+    )
+    errors = doctor.check("papaia-flow", run).providers["files"]
+    assert any("exactly one allowed" in e for e in errors), errors
+
+
+@pytest.mark.parametrize("name", ["http", "webhook"])
+def test_doctor_gives_an_addon_s_provider_no_exception_of_a_shipped_one(name: str) -> None:
+    label = {"http": "notice", "webhook": "hooks"}[name]
+    provider = _member("meter", ADDON, (FIRST, SECOND), provider=name, trust="operator")
+    report = _addon_report([STORE], _second("meter", "store", label=label), provider=provider)
+    assert any("exactly one allowed" in e for e in report.providers[name]), report

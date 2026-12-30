@@ -16,6 +16,9 @@ superseded_by: null
 
 # ADR 0101: Flow owns the network of a provider that an add-on brings
 
+> Amended by ADR 0229 on 2026-12-30: beside this network the provider may
+> have one second, labelled network to services of its own add-on.
+
 ## Context
 
 OP-108 lets add-ons bring provider containers and registration files. Part 2

@@ -899,6 +899,11 @@ and of the Flow image.
 - `flow-doctor --project papaia-flow` then checks the provider like Flow's
   own. Only Flow's containers count as peers, and a provider of another
   project must be labelled `operator`.
+- The provider may have one second, internal network to services of its own
+  add-on, such as a database. The add-on defines it with the label
+  `de.fidonis.flow.network: <provider name>`; any container of Flow, of the
+  core or of another add-on on it is an error (ADR 0229,
+  `docs/providers/handbook.md`).
 - Run the command again with every `--provider` to add or remove one;
   without any, it removes the override.
 
