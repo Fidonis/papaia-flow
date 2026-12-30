@@ -27,7 +27,7 @@ test("the compact editor draws slim lines and puts the labels beside the fields"
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill("Kompakt im Browser");
+  await page.getByLabel("Titel", { exact: true }).fill("Kompakt im Browser");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
   const accounts = page.getByLabel("Dienstkonto", { exact: true });
