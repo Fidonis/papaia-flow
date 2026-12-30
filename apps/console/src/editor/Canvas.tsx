@@ -125,6 +125,10 @@ export interface CanvasActions {
   readonly guard?: (id: string) => void;
   /** Takes the steps of an error path out again ("Absicherung aufheben"). */
   readonly unguard?: (id: string) => void;
+  /** Starts a test run that stops after the step ("Bis hier testen"). */
+  readonly testUntil?: (id: string) => void;
+  /** Whether a test run can stop after the step. */
+  readonly stops?: (id: string) => boolean;
   /** The ends of if/else lanes. */
   readonly lanes?: LaneEndActions;
 }
@@ -253,6 +257,11 @@ function StepMenu({ id, trigger }: { readonly id: string; readonly trigger: bool
       {guards && (
         <button type="button" role="menuitem" className={classes.btn} onClick={() => (guarded ? actions.unguard?.(id) : actions.guard?.(id))}>
           {t(guarded ? "editor.unguard" : "editor.guard")}
+        </button>
+      )}
+      {!trigger && actions.testUntil !== undefined && actions.stops?.(id) === true && (
+        <button type="button" role="menuitem" className={classes.btn} onClick={() => actions.testUntil?.(id)}>
+          {text(actions.lang, "editor.testUntil")}
         </button>
       )}
       {calls !== undefined && (

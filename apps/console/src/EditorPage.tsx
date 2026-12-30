@@ -30,7 +30,7 @@ import { EditorSubmit } from "./EditorSubmit";
 import { submitApi, type SubmitApi } from "./submitApi";
 import { evaluateWith } from "./editor/livePreview";
 import { isReal } from "./trialHandoff";
-import { TestLauncher } from "./editor/TestLauncher";
+import { TestLauncher, type LaunchRequest } from "./editor/TestLauncher";
 import type { TrialShown } from "./editor/TrialPanel";
 import { testRunResult, type TrialOutcome } from "./releaseApi";
 
@@ -518,6 +518,9 @@ interface DraftEditorProps {
 
 function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial, revision, holder, storedActive = false, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
   const [shown, setShown] = useState<TrialShown | null>(null);
+  // "Erneut testen" and "Bis hier testen": handed to the test launcher.
+  const [launch, setLaunch] = useState<LaunchRequest | null>(null);
+  const ask = (until: string | null, direct: boolean) => setLaunch((before) => ({ seq: (before?.seq ?? 0) + 1, until, direct }));
   const [trialRefused, setTrialRefused] = useState(false);
   useEffect(() => {
     if (trial === null) {
@@ -792,10 +795,13 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
           />}
         trial={shown}
         onCloseTrial={() => setShown(null)}
+        onRerun={() => ask(null, true)}
+        onTestUntil={(id) => ask(id, true)}
+        carry={{ workflow, restore: trial !== null }}
         evaluate={evaluate}
         draftActions={
           <div className="flow-editor-actions">
-          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} definition={() => current.current} blocks={palette.blocks} />
+          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} definition={() => current.current} blocks={palette.blocks} request={launch} />
           <EditorSubmit
             lang={lang}
             csrf={csrf}

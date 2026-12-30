@@ -8,7 +8,8 @@ import type { UsableConnection } from "../adminApi";
 import "./compact.css";
 import { branchDraft } from "./BranchFields";
 import { EXPERT_NAMES, expertDraft } from "./ExpertFields";
-import { takesTestData, testDataOf, withTestData } from "./testData";
+import { stopsOf, takesTestData, testDataOf, withTestData } from "./testData";
+import { carryArmed, carryIn, carryOut } from "./carry";
 import { contextOf, type Evaluate } from "./livePreview";
 import { WorkflowSettings } from "./WorkflowSettings";
 import { ComplianceFields } from "./ComplianceFields";
@@ -127,6 +128,13 @@ export interface EditorProps {
   /** Workflows of the library a subflow step may run (ADR 0064), offered by name. */
   readonly workflows?: readonly Workflow[];
   readonly onCloseTrial?: () => void;
+  /** Runs the shown test run again with its input, without the form. */
+  readonly onRerun?: () => void;
+  /** Starts a test run that stops after the step ("Bis hier testen"). */
+  readonly onTestUntil?: (id: string) => void;
+  /** Keeps the undo history across the sign-in of a test run; `restore` when
+   * the page comes back from one. */
+  readonly carry?: { readonly workflow: string; readonly restore: boolean };
   /** Evaluates a text over a sample context for the live preview (#63); without it the preview is local. */
   readonly evaluate?: Evaluate;
 }
@@ -214,10 +222,16 @@ export function Editor({
   unsaved = false,
   trial = null,
   onCloseTrial,
+  onRerun,
+  onTestUntil,
+  carry,
   workflows = NO_WORKFLOWS,
   evaluate,
 }: EditorProps): ReactElement {
-  const [history, setHistory] = useState<History<Definition>>(() => begin(withElse(initial)));
+  const [history, setHistory] = useState<History<Definition>>(() => {
+    const opened = withElse(initial);
+    return (carry?.restore === true ? carryIn(carry.workflow, opened) : null) ?? begin(opened);
+  });
   const [status, setStatus] = useState("");
   const [chooser, setChooser] = useState<InsertPoint | null>(null);
   // The trigger the block choice replaces ("Auslöser ersetzen …").
@@ -276,6 +290,20 @@ export function Editor({
   const root = useRef<HTMLDivElement>(null);
   const current = useRef(history);
   current.current = history;
+  // The page leaves for the sign-in of a test run: the history goes along.
+  const carried = carry?.workflow;
+  useEffect(() => {
+    if (carried === undefined) {
+      return undefined;
+    }
+    const keep = () => {
+      if (carryArmed(carried)) {
+        carryOut(carried, current.current);
+      }
+    };
+    window.addEventListener("pagehide", keep);
+    return () => window.removeEventListener("pagehide", keep);
+  }, [carried]);
   const definition = history.present;
   // The blocks that fit the workflow as it stands; the others are listed last with what is missing.
   const fit = useMemo(() => fitting(blocks, definition), [blocks, definition]);
@@ -306,6 +334,8 @@ export function Editor({
   const blocking = problems.some((p) => p.warning !== true);
   useEffect(() => onBlocking?.(blocking), [blocking, onBlocking]);
   const unreachable = useMemo(() => unreachableSteps(definition), [definition]);
+  // The steps a test run can stop after ("Bis hier testen").
+  const stopIds = useMemo(() => new Set(stopsOf(definition).map((s) => s.id)), [definition]);
   const endBlock = blocks.find((b) => b.type === "end@1" && b.kind === "step");
   const tryBlock = blocks.find((b) => b.type === "try@1" && b.kind === "step");
 
@@ -1050,6 +1080,15 @@ export function Editor({
     },
     trial: (id) => marks?.get(id) ?? null,
     unreachable: (id) => unreachable.has(id),
+    ...(onTestUntil === undefined || readOnly
+      ? {}
+      : {
+          testUntil: (id: string) => {
+            setMenu(null);
+            onTestUntil(id);
+          },
+          stops: (id: string) => stopIds.has(id),
+        }),
     ...(tryBlock === undefined
       ? {}
       : {
@@ -1691,6 +1730,7 @@ export function Editor({
             setReplay(null);
             onCloseTrial?.();
           }}
+          {...(onRerun === undefined || readOnly ? {} : { onRerun })}
         />
       )}
     </div>

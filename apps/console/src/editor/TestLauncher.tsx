@@ -16,8 +16,41 @@ import { asksApproval, samplesOf, stopsOf } from "./testData";
 import { readStartFields } from "./startFields";
 import { markReal, takeOver } from "../trialHandoff";
 import { awaitNextCall, startedByWebhook, type NextCall } from "./nextCall";
+import { armCarry } from "./carry";
+import { asksRerun, RERUN_KEYS } from "./trialKeys";
 
 const SIGN_IN_AGAIN = "FLOW-TRIAL-SIGN-IN-REQUIRED";
+
+export interface LaunchRequest {
+  readonly seq: number;
+  /** The step to stop after; null keeps the stop of the last test run. */
+  readonly until: string | null;
+  /** Start at once with the input of the shown test run, when there is one. */
+  readonly direct: boolean;
+}
+
+const UNTIL = "flow-trial-until:";
+
+/** The stop of the workflow's last test run in this tab, or "". */
+function lastUntil(workflow: string): string {
+  try {
+    return window.sessionStorage.getItem(UNTIL + workflow) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function keepUntil(workflow: string, until: string): void {
+  try {
+    if (until === "") {
+      window.sessionStorage.removeItem(UNTIL + workflow);
+    } else {
+      window.sessionStorage.setItem(UNTIL + workflow, until);
+    }
+  } catch {
+    // Without storage the next test run goes to the end.
+  }
+}
 
 export interface TestLauncherProps {
   readonly lang: Language;
@@ -26,7 +59,7 @@ export interface TestLauncherProps {
   /** Saves what is pending; true when the stored draft is the current one. */
   readonly prepare: () => Promise<boolean>;
   /** The input and approval of the last test run, to start from again. */
-  readonly last?: { readonly input: Readonly<Record<string, unknown>> | null; readonly approval: "approved" | "rejected" | null } | null;
+  readonly last?: { readonly input: Readonly<Record<string, unknown>> | null; readonly approval: "approved" | "rejected" | null; readonly real?: boolean } | null;
   readonly run?: (request: TrialRequest, csrf: string) => Promise<Result<string>>;
   readonly sample?: (workflow: string) => Promise<Result<TrialSample>>;
   readonly go?: (address: string) => void;
@@ -36,6 +69,9 @@ export interface TestLauncherProps {
   readonly listen?: (workflow: string, signal: AbortSignal) => Promise<NextCall>;
   /** The blocks of the catalogue: what a provider's trigger hands on, and its example. */
   readonly blocks?: readonly BlockChoice[];
+  /** A test run asked for from elsewhere: "Erneut testen" (`direct`, the last
+   * input) or "Bis hier testen" (`until`); a new `seq` asks again. */
+  readonly request?: LaunchRequest | null;
 }
 
 type Value = string | boolean;
@@ -80,7 +116,7 @@ export function fieldLabel(name: string): string {
   return words === "" ? name : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition, listen = awaitNextCall, blocks = [] }: TestLauncherProps): ReactElement {
+export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run = testRun, sample = testRunSample, go = (a) => window.location.assign(a), definition, listen = awaitNextCall, blocks = [], request = null }: TestLauncherProps): ReactElement {
   const id = useId();
   // The input of a past run handed over from its run page opens the trial form with it.
   const [handed] = useState(() => takeOver(workflow));
@@ -93,7 +129,7 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
   const [problem, setProblem] = useState<"invalid" | "refused" | "signIn" | "missing" | null>(null);
   const [missing, setMissing] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [until, setUntil] = useState("");
+  const [until, setUntil] = useState(() => lastUntil(workflow));
   // The input comes from a real run: handed over from its run page or recorded.
   const [real, setReal] = useState(handed !== null);
   const [waiting, setWaiting] = useState<AbortController | null>(null);
@@ -156,6 +192,36 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
     return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typed(example?.[k], v)]));
   };
 
+  /** Saves the draft and starts the test run; the page then leaves for the sign-in. */
+  const launch = async (data: Record<string, unknown>, chosen: "approved" | "rejected", stop: string, fromReal: boolean): Promise<void> => {
+    setProblem(null);
+    setBusy(true);
+    const saved = await prepare();
+    if (!saved) {
+      setBusy(false);
+      setOpen(true);
+      setProblem("refused");
+      return;
+    }
+    // A trial run of a real run's input yields real data, even when edited.
+    markReal(workflow, fromReal);
+    keepUntil(workflow, stop);
+    const kept_draft = definition === undefined ? null : definition();
+    const answer = await run(
+      { workflow, definition: null, input: data, approval: chosen, page: "editor", ...(kept_draft === null ? {} : { samples: samplesOf(kept_draft) }), ...(stop === "" ? {} : { until: stop }) },
+      csrf,
+    );
+    if (answer.kind === "ok") {
+      // The undo history goes along across the sign-in.
+      armCarry(workflow);
+      go(answer.value);
+      return;
+    }
+    setBusy(false);
+    setOpen(true);
+    setProblem(answer.code === SIGN_IN_AGAIN ? "signIn" : "refused");
+  };
+
   const start = async (event: FormEvent) => {
     event.preventDefault();
     const data = input();
@@ -170,28 +236,64 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
       setProblem("missing");
       return;
     }
-    setProblem(null);
-    setBusy(true);
-    const saved = await prepare();
-    if (!saved) {
-      setBusy(false);
-      setProblem("refused");
-      return;
-    }
-    // A trial run of a real run's input yields real data, even when edited.
-    markReal(workflow, real);
-    const kept_draft = definition === undefined ? null : definition();
-    const answer = await run(
-      { workflow, definition: null, input: data, approval, page: "editor", ...(kept_draft === null ? {} : { samples: samplesOf(kept_draft) }), ...(until === "" ? {} : { until }) },
-      csrf,
-    );
-    if (answer.kind === "ok") {
-      go(answer.value);
-      return;
-    }
-    setBusy(false);
-    setProblem(answer.code === SIGN_IN_AGAIN ? "signIn" : "refused");
+    await launch(data, approval, until, real);
   };
+
+  /** Again with the input of the shown test run, or the form when there is none. */
+  const again = (stop: string | null) => {
+    if (busy) {
+      return;
+    }
+    const next = stop ?? until;
+    if (stop !== null) {
+      setUntil(stop);
+    }
+    if (last?.input !== null && last?.input !== undefined) {
+      void launch({ ...last.input }, last.approval ?? approval, next, last.real === true);
+      return;
+    }
+    if (handed === null && !real) {
+      setExample(null);
+    }
+    setOpen(true);
+  };
+  const latest = useRef(again);
+  latest.current = again;
+
+  // "Erneut testen" and "Bis hier testen" from the panel or the step menu.
+  const asked = useRef(request?.seq ?? 0);
+  useEffect(() => {
+    if (request === null || request.seq === asked.current) {
+      return;
+    }
+    asked.current = request.seq;
+    if (request.direct) {
+      latest.current(request.until);
+    } else {
+      if (request.until !== null) {
+        setUntil(request.until);
+      }
+      setExample(null);
+      setOpen(true);
+    }
+  }, [request]);
+
+  // Ctrl/Cmd+Enter: the form starts when it is open, else the last test run runs again.
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      if (!asksRerun(event)) {
+        return;
+      }
+      event.preventDefault();
+      if (box.current !== null) {
+        box.current.requestSubmit();
+      } else {
+        latest.current(null);
+      }
+    };
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
 
   const record = async () => {
     const control = new AbortController();
@@ -222,6 +324,9 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
         data-pk-variant="secondary"
         aria-expanded={open}
         aria-controls={`${id}-form`}
+        aria-keyshortcuts={RERUN_KEYS}
+        aria-busy={busy}
+        title={text(lang, "trial.testKeys")}
         onClick={() => {
           if (open && handed === null && !real) {
             // Opened again, the fields follow the draft as it is then.
@@ -234,7 +339,14 @@ export function TestLauncher({ lang, csrf, workflow, prepare, last = null, run =
         {text(lang, "trial.test")}
       </button>
       {open && (
-        <form ref={box} id={`${id}-form`} className="flow-test-form" aria-label={text(lang, "trial.testTitle")} onSubmit={(e) => void start(e)}>
+        <form ref={box} id={`${id}-form`} className="flow-test-form" aria-label={text(lang, "trial.testTitle")} onSubmit={(e) => void start(e)}
+          onKeyDown={(e) => {
+            // Ctrl/Cmd+Enter starts from any field of the form, the text area too.
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.altKey && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.requestSubmit();
+            }
+          }}>
           <h2>{text(lang, "trial.testTitle")}</h2>
           <p className="flow-test-lead">{text(lang, "trial.testLead")}</p>
           {example === null ? (
