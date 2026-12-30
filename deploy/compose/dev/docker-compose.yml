@@ -995,6 +995,7 @@ services:
       FLOW_SERVICE_CA: /run/flow/service-ca.pem
       FLOW_SIGNING_SECRET: /run/flow/signing.secret
       HTTPS_PROXY: http://10.231.60.10:3128
+      NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-dev-pki, target: /run/flow, read_only: true, volume: {subpath: provider-link}}
       - type: bind

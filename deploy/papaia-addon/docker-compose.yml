@@ -1325,8 +1325,9 @@ services:
       # The core's TLS bridges of the search server and of the ingester join
       # flow-p-link and are called directly, with the platform CA, never
       # through flow-egress (ADR 0198, amendments); every other address leaves
-      # through the proxy.
-      NO_PROXY: qdrant-mcp-tls,qdrant-ingest-tls
+      # through the proxy. flow-ingress is Flow's own: secrets of a connection
+      # and files of the run come from there (ADR 0228).
+      NO_PROXY: flow-ingress,qdrant-mcp-tls,qdrant-ingest-tls
       # The only trust anchor of https addresses inside the installation, such
       # as the TLS bridge of the search server (ADR 0198): the CA bundle of the
       # suite PKI. Without PAPAIA_PKI_DIR it is empty, and such an address
@@ -1344,7 +1345,9 @@ services:
     networks:
       flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.61.21"}
     deploy:
-      resources: {limits: {memory: 256m}}
+      # A file handed to an action is held until the target answered: at most
+      # 25 MiB and one call at a time, about 220 MiB in all (ADR 0228).
+      resources: {limits: {memory: 512m}}
     labels:
       de.fidonis.module: papaia-flow
       de.fidonis.flow.provider: link

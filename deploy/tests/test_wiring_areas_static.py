@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import yaml
 
@@ -294,11 +295,28 @@ def test_the_core_finds_the_network_of_the_link_bridge_by_its_name() -> None:
     assert net["name"] == "${PAPAIA_PROJECT:-papaia}-papaia-flow-p-link"
     assert net["ipam"]["config"][0]["subnet"] == "10.231.61.0/24"
     env = _services("addon")["provider-link"]["environment"]
-    assert env["NO_PROXY"] == "qdrant-mcp-tls,qdrant-ingest-tls"
-    assert set(env["NO_PROXY"].split(",")) == doctor.LINK_CORE_PEERS
+    assert env["NO_PROXY"] == "flow-ingress,qdrant-mcp-tls,qdrant-ingest-tls"
+    assert set(env["NO_PROXY"].split(",")) - {"flow-ingress"} == doctor.LINK_CORE_PEERS
     assert "no_proxy" not in env
     # Only the add-on: the development stack has no core.
-    assert "NO_PROXY" not in _services("dev")["provider-link"]["environment"]
+    assert _services("dev")["provider-link"]["environment"]["NO_PROXY"] == "flow-ingress"
+
+
+@pytest.mark.parametrize("stack", STACK_NAMES)
+def test_the_link_bridge_reaches_flow_ingress_past_the_exit(
+    stack: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """flow-egress opens no way to flow-ingress: a redemption of a secret and
+    a file of the run (ADR 0228) must not be sent through the proxy."""
+    env = _services(stack)["provider-link"]["environment"]
+    for name in ("HTTPS_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(name.lower(), raising=False)
+        monkeypatch.setenv(name, str(env[name]))
+    client = httpx.AsyncClient()
+    direct = client._transport  # noqa: SLF001 - the route httpx takes
+    route = client._transport_for_url  # noqa: SLF001
+    assert route(httpx.URL(env["FLOW_INGRESS_URL"])) in (None, direct)
+    assert route(httpx.URL("https://crm.example.org/")) is not direct
 
 
 @pytest.mark.parametrize("stack", STACK_NAMES)
