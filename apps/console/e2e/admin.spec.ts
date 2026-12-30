@@ -49,7 +49,7 @@ test("FLO-12-A1: Dana creates a connection with a secret and shares it; Anna cho
   await expect(dana.page.getByRole("heading", { level: 1, name: "Verbindungen" })).toBeVisible();
   await dana.page.locator("#c-name").fill("crm-read");
   await dana.page.getByLabel("Anbieter").fill("http");
-  await dana.page.getByLabel("Vertrag").fill("http@1");
+  await dana.page.getByLabel("Vertrag", { exact: true }).fill("http@1");
   await dana.page.getByLabel("Ziele").fill("crm.example.org:443");
   await dana.page.locator("#c-folder").fill("/personal");
   await dana.page.getByRole("button", { name: "Anlegen" }).click();

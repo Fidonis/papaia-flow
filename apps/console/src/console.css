@@ -262,6 +262,8 @@
   flex-wrap: wrap;
   gap: 0 var(--pk-space-1);
   align-items: center;
+  /* The button keeps 8 px from the field below it (target gap). */
+  margin-block-end: var(--pk-space-1);
 }
 
 /* Opened, the text takes a line of its own below the label or heading. */

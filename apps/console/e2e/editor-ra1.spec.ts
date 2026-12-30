@@ -33,7 +33,7 @@ test("RA1: Anna creates, configures, saves and reopens a workflow in the editor"
   await expect(page).toHaveURL(/\/workflows\/new$/);
 
   await page.getByLabel("Titel").fill("Urlaubsantrag RA1");
-  await expect(page.getByLabel("Kurzname")).toHaveValue("urlaubsantrag-ra1");
+  await expect(page.getByLabel("Kurzname", { exact: true })).toHaveValue("urlaubsantrag-ra1");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
 
