@@ -258,7 +258,7 @@ export function EmergencyStopPage({ lang, csrf, fetcher }: EmergencyStopProps): 
           </List>
         )}
       </Section>
-      <Section title={text(lang, "admin.halt.set")} id="halt-set" description={text(lang, "admin.halt.description")}>
+      <Section title={text(lang, "admin.halt.set")} id="halt-set" lang={lang} about={text(lang, "admin.halt.description")}>
         <form onSubmit={ask} noValidate className="flow-halt-form">
           <fieldset className="flow-halt-kind">
             <legend>{text(lang, "halt.what")}</legend>
