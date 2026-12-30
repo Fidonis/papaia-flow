@@ -67,9 +67,10 @@
   position: relative;
 }
 
-/* The tools of the head: on a head narrower than its words, symbols with
-   their names as tooltip and accessible name. */
-@container flow-head (max-width: 84rem) {
+/* The tools of the head: with room they keep their words (feedback
+   2026-12-30); on a narrower head, symbols with their names as tooltip and
+   accessible name. */
+@container flow-head (max-width: 76rem) {
   .flow-editor-tool-label {
     position: absolute;
     width: 1px;

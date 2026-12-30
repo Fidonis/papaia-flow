@@ -187,6 +187,13 @@ describe("Bis hier testen in the step menu", () => {
   });
 });
 
+describe("the summary of a test run", () => {
+  it("says 1 Schritt for a single step", () => {
+    render(<TrialPanel lang="de" shown={SHOWN} label={(id) => id} inspected={null} onInspect={vi.fn()} replay={null} onReplay={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText(/Durchlaufen: 1 Schritt\./)).toBeTruthy();
+  });
+});
+
 describe("from a shown test run back to the draft", () => {
   it("offers settings and Bis hier testen in the step menu while the test run is shown", async () => {
     const user = userEvent.setup();
