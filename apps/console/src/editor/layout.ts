@@ -4,6 +4,7 @@
 // structure always gives the same layout, so inserting and deleting a step
 // brings back the layout from before.
 
+import { foldKey, NO_FOLDS, stepsInside } from "./folds";
 import { conditional, endIndex, onlyGoesOn, insertPoints, isIfElse, MAIN, nestedLists, TRIGGERS, triggersOf, type Definition, type InsertPoint } from "./structure";
 
 export const STEP_W = 280;
@@ -28,6 +29,8 @@ interface Spacing {
 const PLAIN: Spacing = { stepW: STEP_W, stepH: STEP_H, gapY: GAP_Y, gapX: GAP_X, pointW: POINT_W, pointH: POINT_H };
 export const DENSE: Spacing = { stepW: 216, stepH: 30, gapY: 4, gapX: 28, pointW: 24, pointH: 24 };
 let spacing: Spacing = PLAIN;
+// The lanes folded to one line while a layout is computed (folds.ts).
+let folds: ReadonlySet<string> = NO_FOLDS;
 /** Room above the lanes of a step for their names, and below them before the join. */
 const LANE_TOP = 22;
 const LANE_BOTTOM = 14;
@@ -50,7 +53,7 @@ export interface LayoutNode {
    * `bypass:<id>` (the way past a branch when no case applies).
    */
   readonly key: string;
-  readonly kind: "trigger" | "step" | "insert" | "end" | "laneEnd" | "bypass";
+  readonly kind: "trigger" | "step" | "insert" | "end" | "laneEnd" | "bypass" | "folded";
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -61,8 +64,12 @@ export interface LayoutNode {
   readonly join?: true;
   /** A step no run reaches, as a step before it ends the run. */
   readonly unreachable?: true;
-  /** The list of the lane whose end this is. */
+  /** The list of the lane whose end this is, or that is folded here. */
   readonly lane?: string;
+  /** A folded lane: its name in the folds, its name on the canvas and its steps. */
+  readonly fold?: string;
+  readonly name?: LaneName;
+  readonly inner?: readonly string[];
 }
 
 /** The name of a lane: what the steps of a nested list are to the step that holds them. */
@@ -85,6 +92,8 @@ export interface LayoutFrame {
   readonly width: number;
   readonly height: number;
   readonly name: LaneName;
+  /** A lane with steps can be folded to one line: its name in the folds and whether it is. */
+  readonly fold?: { readonly key: string; readonly folded: boolean };
 }
 
 /** The name of the nested list at `at` inside the step `step` at `pointer`. */
@@ -172,16 +181,22 @@ function cardHeight(step: Item): number {
   return end && long ? END_CARD_H : spacing.stepH;
 }
 
-function columns(step: Item, pointer: string): { items: readonly unknown[]; at: string; width: number }[] {
+function columns(step: Item, pointer: string): { items: readonly unknown[]; at: string; width: number; key: string; folded: boolean }[] {
   // An error path that only goes on ("Weitermachen") is no lane of its own:
   // the lane of the guarded step says it.
   const lists = nestedLists(step, pointer).filter(([, at]) => !(at === `${pointer}/catch` && onlyGoesOn(step)));
-  return lists.map(([items, at]) => ({
-    items,
-    at,
-    // Each lane is wide enough for its name in the left half of its frame.
-    width: Math.max(listWidth(items, at), hasLaneEnd(step, at) ? LANE_END_W : 0, LANE_MIN_W),
-  }));
+  return lists.map(([items, at]) => {
+    const key = foldKey(String(step.id ?? ""), pointer, at);
+    const folded = items.length > 0 && folds.has(key);
+    return {
+      items,
+      at,
+      key,
+      folded,
+      // Each lane is wide enough for its name in the left half of its frame.
+      width: folded ? Math.max(spacing.stepW, LANE_MIN_W) : Math.max(listWidth(items, at), hasLaneEnd(step, at) ? LANE_END_W : 0, LANE_MIN_W),
+    };
+  });
 }
 
 function listWidth(items: readonly unknown[], pointer: string): number {
@@ -201,12 +216,14 @@ function stepWidth(step: Item, pointer: string): number {
   return Math.max(spacing.stepW, width);
 }
 
-export function layout(definition: Definition, dense = false): Layout {
+export function layout(definition: Definition, dense = false, folded: ReadonlySet<string> = NO_FOLDS): Layout {
   spacing = dense ? DENSE : PLAIN;
+  folds = folded;
   try {
     return placed(definition);
   } finally {
     spacing = PLAIN;
+    folds = NO_FOLDS;
   }
 }
 
@@ -287,12 +304,34 @@ function placed(definition: Definition): Layout {
         y += LANE_TOP;
         let bottom = y;
         const joined: string[] = [];
-        const placedColumns: { at: string; items: readonly unknown[]; left: number; width: number }[] = [];
+        const placedColumns: { at: string; items: readonly unknown[]; left: number; width: number; key: string; folded: boolean }[] = [];
         nested.forEach((column) => {
-          const placed = place(column.items, column.at, left + column.width / 2, y, unreachable ? [] : [key], hasLaneEnd(item, column.at));
-          bottom = Math.max(bottom, placed.bottom);
-          joined.push(...placed.exits);
-          placedColumns.push({ at: column.at, items: column.items, left, width: column.width });
+          const name = lanePlaced(item, `${list}/${index}`, column.at, column.items);
+          if (column.folded) {
+            // A folded lane is one line: its name, its steps and their problems.
+            const fold = `folded:${column.at}`;
+            nodes.push({
+              key: fold,
+              kind: "folded",
+              x: Math.round(left + column.width / 2 - spacing.stepW / 2),
+              y,
+              width: spacing.stepW,
+              height: spacing.stepH,
+              lane: column.at,
+              fold: column.key,
+              name,
+              inner: stepsInside(column.items, column.at),
+            });
+            connect(unreachable ? [] : [key], fold);
+            bottom = Math.max(bottom, y + spacing.stepH + spacing.gapY);
+            // A lane that ends the run has no way out, folded or not.
+            joined.push(...(endIndex(column.items) >= 0 ? [] : [fold]));
+          } else {
+            const placed = place(column.items, column.at, left + column.width / 2, y, unreachable ? [] : [key], hasLaneEnd(item, column.at));
+            bottom = Math.max(bottom, placed.bottom);
+            joined.push(...placed.exits);
+          }
+          placedColumns.push({ at: column.at, items: column.items, left, width: column.width, key: column.key, folded: column.folded });
           left += column.width + spacing.gapX;
         });
         // Every lane gets a frame of the same height, so the lanes read as one row.
@@ -304,6 +343,7 @@ function placed(definition: Definition): Layout {
             width: Math.round(column.width + 2 * LANE_PAD),
             height: bottom - spacing.gapY - y + 2 * LANE_PAD,
             name: lanePlaced(item, `${list}/${index}`, column.at, column.items),
+            ...(column.items.length > 0 ? { fold: { key: column.key, folded: column.folded } } : {}),
           });
         }
         // Without "Sonst" the run goes on past the branch when no case applies.
