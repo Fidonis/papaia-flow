@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -609,21 +610,138 @@ def test_doctor_still_holds_the_first_network_to_its_rules() -> None:
     assert errors == [f"network {FIRST} has other members ['store']"]
 
 
+def _warning(container: str, net: str) -> str:
+    return (
+        f"{container} stands next to provider meter and also on network {net}, which leads outside"
+        " the add-on. If it forwards requests, the provider can reach targets that flow-egress does"
+        " not allow. Check that this service is no proxy, or take it off one of the two networks"
+        " (ADR 0229)."
+    )
+
+
+def _outside(*members: str, name: str = "meter-addon_open", **changes: Any) -> dict[str, Any]:
+    return _second(*members, name=name, label=None, **{"Internal": False, **changes})
+
+
 def test_doctor_names_a_neighbour_that_also_stands_outside() -> None:
     """Docker routes nothing between the networks of a neighbour, but the
     neighbour itself could pass calls on: the operator is told, nothing fails."""
-    app = _member("app", nets=(SECOND, "meter-addon_web"))
-    outside = {**_second("app", name="meter-addon_web", label=None), "Internal": False}
-    report = _addon_report([STORE, app], _second("meter", "store", "app"), outside)
+    app = _member("app", nets=(SECOND, "meter-addon_open"))
+    report = _addon_report([STORE, app], _second("meter", "store", "app"), _outside("app"))
     assert report.providers["meter"] == []
-    (warning,) = report.warnings["meter"]
-    assert "app (meter-addon_web)" in warning
-    # An internal network shared with containers of another project counts too,
-    # one the add-on has for itself does not.
-    shared = _second("app", "elsewhere", name="meter-addon_web", label=None)
-    assert _addon_report([app], _second("meter", "app"), shared).warnings["meter"]
-    private = _second("app", "store", name="meter-addon_web", label=None)
-    assert not _addon_report([STORE, app], _second("meter", "app"), private).warnings["meter"]
+    assert report.warnings["meter"] == [_warning("app", "meter-addon_open")]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"Internal": False},
+        {"Options": {}},  # the Docker host has an address there
+        {"EnableIPv6": True},
+        {"Driver": "macvlan"},
+        {"options": {"com.docker.network.bridge.name": "br0"}},
+    ],
+    ids=["not-internal", "gateway", "ipv6", "driver", "host-bridge"],
+)
+def test_doctor_holds_the_further_networks_of_a_neighbour_to_the_same_rules(
+    changes: dict[str, Any],
+) -> None:
+    app = _member("app", nets=(SECOND, "further"))
+    net = _second("app", "store", name="further", label=None, **changes)
+    report = _addon_report([STORE, app], _second("meter", "app"), net)
+    assert report.warnings["meter"] == [_warning("app", "further")]
+
+
+def test_doctor_counts_a_network_shared_with_another_project_as_outside() -> None:
+    app = _member("app", nets=(SECOND, "shared"))
+    shared = _second("app", "elsewhere", name="shared", label=None)
+    report = _addon_report([app], _second("meter", "app"), shared)
+    assert report.warnings["meter"] == [_warning("app", "shared")]
+
+
+def test_doctor_is_silent_on_a_closed_network_of_the_addon_alone() -> None:
+    app = _member("app", nets=(SECOND, "back"))
+    back = _second("app", "store", name="back", label=None)
+    report = _addon_report([STORE, app], _second("meter", "app"), back)
+    assert not report.warnings.get("meter")
+
+
+def test_doctor_follows_the_networks_of_the_addon_to_the_one_that_leads_outside() -> None:
+    """provider - data - app - back - web - open: two closed networks, then the
+    way out. The container with the leg outside is named, not the first one."""
+    app = _member("app", nets=(SECOND, "back"))
+    web = _member("web", nets=("back", "meter-addon_open", "loop"))
+    # A loop back to the start ends the search.
+    late = _member("late", nets=("loop", SECOND))
+    nets = (
+        _second("meter", "app", "late"),
+        _second("app", "web", name="back", label=None),
+        _second("web", "late", name="loop", label=None),
+        _outside("web"),
+    )
+    report = _addon_report([app, web, late], *nets)
+    assert report.providers["meter"] == []
+    assert report.warnings["meter"] == [_warning("web", "meter-addon_open")]
+
+
+def test_doctor_does_not_claim_an_enforced_egress_next_to_that_warning(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    app = _member("app", nets=(SECOND, "meter-addon_open"))
+    run = _fake(
+        [EGRESS_C, WORKER],
+        [_provider(), app],
+        _net("meter", "egress", "w1"),
+        _second("meter", "app"),
+        _outside("app"),
+    )
+    assert doctor.main(["--project", "papaia-flow", "--activate", "meter"], run) == 0
+    out = capsys.readouterr().out
+    assert "egress enforced" not in out
+    assert (
+        "OK    provider meter (operator): network rules met;"
+        " egress depends on the neighbours named below\n" in out
+    )
+    assert "ACTIVATED: provider meter (operator); egress depends on the neighbours" in out
+
+
+@pytest.mark.parametrize("project", ["papaia", "papaia-flow"])
+def test_doctor_refuses_the_second_network_in_a_project_of_the_platform(project: str) -> None:
+    """There "the same project" would be the core or Flow itself."""
+    run = _fake([EGRESS_C], [_provider(project=project)], _net("meter", "egress"), _second("meter"))
+    errors = doctor.check("papaia-flow", run).providers["meter"]
+    assert any(f"compose project {project} of the platform" in e for e in errors), errors
+
+
+def test_doctor_tells_the_project_of_the_core_from_flows_own_network() -> None:
+    """The provider's first network may carry any name; Flow's own does not."""
+    relay = _container("relay", ["core-papaia-flow-net"], {})
+    first = {**_net("meter", "egress"), "Name": "other"}
+    provider = _provider("other", SECOND, project="core")
+    run = _fake([EGRESS_C, relay], [provider], first, _second("meter"))
+    errors = doctor.check("papaia-flow", run).providers["meter"]
+    assert any("compose project core of the platform" in e for e in errors), errors
+
+
+@pytest.mark.parametrize("failures", [1, 2])
+def test_doctor_looks_again_once_when_something_vanished(
+    failures: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    good = _fake([EGRESS_C, WORKER], [_meter()], _net("meter", "egress", "w1"))
+    left = [failures]
+
+    def run(*args: str) -> str:
+        if args[:2] == ("network", "inspect") and left[0]:
+            left[0] -= 1
+            raise subprocess.CalledProcessError(1, "docker", stderr="no such network: x\n")
+        return str(good(*args))
+
+    code = doctor.main(["--project", "papaia-flow", "--activate", "meter"], run)
+    out = capsys.readouterr().out
+    if failures == 1:
+        assert code == 0 and "OK    provider meter" in out
+    else:  # fail closed, and no traceback
+        assert code != 0 and "no such network: x" in out and "ACTIVATED" not in out
 
 
 def test_doctor_gives_a_shipped_provider_no_second_network_by_its_name() -> None:

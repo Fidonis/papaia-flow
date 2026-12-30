@@ -65,10 +65,15 @@ driver, not its gateway.
 4. **A neighbour with a leg outside is named.** A service of the add-on may
    well stand on this network and on another one, such as the web
    application behind the platform's proxy. Docker routes nothing between
-   the two, but the service could pass calls on. When a neighbour also
-   stands on a network that is not internal, or that holds containers of
-   other projects, `flow-doctor` warns with its name and the network. It is
-   no error: the operator decides whether to trust that service.
+   the two, but the service could pass calls on. `flow-doctor` follows the
+   networks of the add-on from the second one over its running containers. A
+   network leads outside when it misses a rule of point 2 (not internal, an
+   address of the Docker host, another driver, a named bridge) or holds
+   containers of other projects. The container that stands on it is named in
+   a warning, also when it is several networks away. It is no error: the
+   operator decides whether to trust that service. The report then says
+   "network rules met; egress depends on the neighbours named below" and not
+   "egress enforced", which nobody could promise there.
 5. **The way out does not change.** The provider still leaves only through
    `flow-egress` and the exit of the platform. The default-route check covers
    all its networks.
@@ -86,8 +91,15 @@ driver, not its gateway.
   because Docker does not list it as a member. Whoever can start such a
   container, or give one the project label with `docker run`, already
   controls Docker on the host.
-- The rule relies on add-ons having compose projects of their own. The core
-  refuses an add-on whose project is the core's or another add-on's.
+- That core containers and other add-ons stay off the network relies on
+  add-ons having compose projects of their own. The core sees to it: its
+  installer refuses an add-on whose project is the core's or another
+  add-on's. Whoever starts an add-on past the installer loses that. As a
+  second line `flow-doctor` refuses the second network to a provider in Flow's
+  project, and in the core's where the names of Flow's app network or of the
+  provider's first network tell it.
+- A container or network that vanishes during the check is looked at once
+  more; then the check fails.
 
 ## Alternatives considered
 

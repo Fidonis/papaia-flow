@@ -371,10 +371,19 @@ networks:
 - einen weiteren Anbieter darin, auch einen aus Ihrem eigenen Add-on;
 - ein drittes Netz des Anbieters.
 
-Steht ein Dienst in diesem Netz zugleich in einem Netz außerhalb Ihres
-Add-ons, etwa eine Webanwendung hinter dem Proxy der Plattform, nennt
-`flow-doctor` ihn in einer Warnung. Dieser Dienst darf keine Aufrufe des
-Anbieters weiterreichen. Der Weg nach außen bleibt `flow-egress`. Ist beim
+Ihr Add-on braucht ein eigenes Compose-Projekt. Der Installer des Core lehnt
+eines ab, das sein Projekt mit dem Core oder einem anderen Add-on teilt; nur
+das hält deren Container aus dem Netz heraus. Geben Sie keinem Dienst in
+diesem Netz den Namen oder einen Alias eines Dienstes von Flow, etwa
+`flow-ingress` oder `flow-egress`: Der Anbieter würde sonst Ihren Dienst statt
+des Dienstes von Flow erreichen.
+
+Steht ein Dienst in diesem Netz, oder einer dahinter in weiteren Netzen Ihres
+Add-ons, zugleich in einem Netz außerhalb Ihres Add-ons, etwa eine
+Webanwendung hinter dem Proxy der Plattform, nennt `flow-doctor` ihn in einer
+Warnung. Ein weiteres Netz gilt als außerhalb, wenn es nicht dieselben Regeln
+erfüllt wie dieses. Der genannte Dienst darf keine Aufrufe des Anbieters
+weiterreichen. Der Weg nach außen bleibt `flow-egress`. Ist beim
 Anbieter `HTTPS_PROXY` gesetzt und ruft er einen Dienst des zweiten Netzes
 über HTTP auf, tragen Sie dessen Namen in `NO_PROXY` ein.
 

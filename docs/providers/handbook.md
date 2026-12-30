@@ -375,10 +375,18 @@ networks:
 - another provider on it, also one of your own add-on;
 - a third network of the provider.
 
-If a service on this network also stands on a network outside your add-on,
-such as a web application behind the platform's proxy, `flow-doctor` names it
-in a warning. That service must not pass calls of the provider on. The way
-out stays `flow-egress`. If the provider has `HTTPS_PROXY` set and calls a
+Your add-on must have a compose project of its own. The installer of the
+core refuses one that shares the project of the core or of another add-on;
+only this keeps their containers off the network. Give no service of this
+network the name or an alias of a service of Flow, such as `flow-ingress` or
+`flow-egress`: the provider would reach your service in its place.
+
+If a service on this network, or one behind it on further networks of your
+add-on, also stands on a network outside your add-on, such as a web
+application behind the platform's proxy, `flow-doctor` names it in a warning.
+A further network counts as outside unless it meets the same rules as this
+one. That service must not pass calls of the provider on. The way out stays
+`flow-egress`. If the provider has `HTTPS_PROXY` set and calls a
 service of the second network over HTTP, list its name in `NO_PROXY`.
 
 ## 9. Limits
