@@ -1,0 +1,53 @@
+# Example (ADR 0228): the invoices of a mailbox are filed in the document
+# archive, a PDF as well as a photo (JPEG). `mail/attachment` keeps the file as
+# an artifact of the run; the step `file` hands it to the field `file_base64`
+# of the action `upload_document` (link `paperless-documents`), which its add-on
+# declares with `contentEncoding: base64`. The link bridge fetches the file and
+# fills the field right before the call: neither the run record nor a log holds
+# the content. The archive decides over the identity of the run whether it may
+# file.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: file-invoices
+  folder: accounting
+  title: "File invoices from the mailbox"
+  description: "File the PDF and JPEG attachments of an invoice mail in the archive."
+spec:
+  data_class: personal
+  compliance:
+    purpose: File incoming invoices
+    legal_basis: legal_obligation
+    data_subjects: [suppliers]
+    retention: {class: default}
+    ai_act: minimal
+  run_as: {mode: service, identity: svc-flow-accounting}
+  triggers:
+    - id: mail-in
+      type: mail/received@1
+      connection: invoice-mailbox
+      config: {folder: INBOX}
+      when: "${size(trigger.data.attachments) > 0}"
+  steps:
+    - id: each
+      type: for@1
+      items: "${trigger.data.attachments}"
+      steps:
+        - id: invoice
+          type: try@1
+          when: "${item.content_type in ['application/pdf', 'image/jpeg']}"
+          steps:
+            - id: fetch
+              type: mail/attachment@1
+              connection: invoice-mailbox
+              input: {message: "${trigger.data.ref}", index: "${item.index}"}
+            - id: file
+              type: paperless_documents/upload_document@1
+              input:
+                file_base64: "${steps.fetch.output.artifact}"
+                filename: "${steps.fetch.output.name}"
+          catch:
+            - id: tell
+              type: notify@1
+              to: {roles: [accounting]}
+              text: "An invoice could not be filed. Please look at the mail."

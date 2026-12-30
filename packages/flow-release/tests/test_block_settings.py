@@ -8,6 +8,8 @@ editor's ``FLOW-REQUIRED-MISSING`` for a missing value.
 
 from __future__ import annotations
 
+import copy
+from pathlib import Path
 from typing import Any
 
 from papaia_flow_definition.validator import validate_text
@@ -56,6 +58,7 @@ MANIFEST: dict[str, Any] = {
         ],
     },
 }
+EXAMPLE = Path(__file__).resolve().parents[3] / "docs" / "examples" / "file-invoice.workflow.yaml"
 REGISTRY = Registry.from_iterable(descriptors_from_manifest(MANIFEST))
 
 
@@ -148,3 +151,46 @@ def test_an_invalid_definition_is_not_checked_further() -> None:
     report = validate_text(text)
     assert not report.ok
     assert block_settings.check(text, report, REGISTRY) == []
+
+
+def _archive() -> Registry:
+    """The archive of ``docs/examples/file-invoice.workflow.yaml``: its field
+    for the file is declared as Base64 text (ADR 0228)."""
+    manifest = copy.deepcopy(MANIFEST)
+    manifest["metadata"]["name"] = "paperless_documents"
+    manifest["spec"] = {"actions": manifest["spec"]["actions"]}
+    manifest["spec"]["actions"][0] |= {
+        "name": "upload_document",
+        "effect": "write",
+        "input_schema": {
+            "type": "object",
+            "required": ["file_base64", "filename"],
+            "additionalProperties": False,
+            "properties": {
+                "file_base64": {"type": "string", "contentEncoding": "base64", "minLength": 4},
+                "filename": {"type": "string", "maxLength": 255},
+            },
+        },
+    }
+    return Registry.from_iterable(descriptors_from_manifest(manifest))
+
+
+def test_a_file_of_an_earlier_step_is_taken_in_a_base64_field() -> None:
+    text = EXAMPLE.read_text("utf-8")
+    report = validate_text(text)
+    assert report.ok, report.issues
+    assert block_settings.check(text, report, _archive()) == []
+
+
+def test_a_base64_field_takes_text_and_no_fixed_reference() -> None:
+    """A reference names a file of one run, so a definition cannot hold one:
+    only an expression can give it."""
+    given = 'file_base64: "${steps.fetch.output.artifact}"'
+    for value, codes in (
+        ("JVBERi0xLjc=", []),
+        (f"{{ref: art_{'a' * 32}, sha256: 'sha256:x'}}", ["FLOW-SCHEMA-TYPE"]),
+    ):
+        text = EXAMPLE.read_text("utf-8").replace(given, f"file_base64: {value}")
+        report = validate_text(text)
+        assert report.ok, report.issues
+        assert [i.code for i in block_settings.check(text, report, _archive())] == codes
