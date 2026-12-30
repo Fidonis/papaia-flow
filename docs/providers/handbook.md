@@ -230,6 +230,9 @@ The manifest then has `spec.run_context: true`, and every action call has:
   becomes `_`, so the entries `a.b` and `a-b` share the provider `a_b`. A
   catalog link that gets an event without its entry id (the older signature
   profile) states `link:<link name>`; such an event matches no entry.
+  **Limit:** entries whose ids differ only in `.`, `_` and `-` share one link
+  and its signing secret, so each of them can state the id of the other.
+  Choose an entry id that stays unique without these characters.
 - `event.type` of a link carries **no version**: version 1 and version 2 of
   `item.added` look the same. Tell them apart by the data you kept.
 - If your events reach Flow over a link and your actions are a provider of

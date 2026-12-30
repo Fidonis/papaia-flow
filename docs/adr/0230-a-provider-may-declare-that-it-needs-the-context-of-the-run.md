@@ -75,6 +75,11 @@ only with an exchanged token to a provider with an audience. A run under
    `a.b` when they carry its signature, a section and a catalog entry of one
    name follow each other in the same link, and a provider may be registered
    and approved under the name of a link. Hence the origin.
+   **Limit:** entries whose ids give one link name (`a.b`, `a_b`, `a-b`) share
+   that link and its signing secret. The entry id of an event is what the
+   signed envelope states, so of such twins either can state the id of the
+   other. The origin separates honest twins, not a dishonest one. Every
+   other entry has a secret of its own and is refused.
    `event.type` is the declared event name without entry and version
    (`item.added`), whatever the sender writes on the wire.
    Both are written with the event when it is accepted
@@ -191,6 +196,12 @@ only with an exchanged token to a provider with an audience. A run under
 
 ## Open
 
+- Binding a catalog link to the one entry id it was approved for, and
+  refusing every other `source`. The link does not record that id today: it
+  needs a field of the link next to the declaration, carried from the
+  catalog through the scan to the approval, and a rule for links approved
+  before. Until then an installation avoids entry ids that differ only in
+  `.`, `_` and `-`.
 - Naming the parent of a subflow child or a chunk, once a provider needs it.
 - The console shows the manifest at the approval of a provider but does not
   yet point out this flag.

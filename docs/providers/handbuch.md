@@ -221,6 +221,10 @@ Aktion enthält:
   Anbieter `a_b`. Erhält eine Verknüpfung aus dem Katalog ein Ereignis ohne
   Kennung des Eintrags (das ältere Signaturprofil), steht dort
   `link:<Name der Verknüpfung>`; ein solches Ereignis passt zu keinem Eintrag.
+  **Grenze:** Einträge, deren Kennungen sich nur in `.`, `_` und `-`
+  unterscheiden, teilen sich eine Verknüpfung und ihr Signaturgeheimnis.
+  Jeder von ihnen kann also die Kennung des anderen angeben. Wählen Sie eine
+  Kennung, die auch ohne Unterscheidung dieser Zeichen eindeutig bleibt.
 - `event.type` einer Verknüpfung enthält **keine Version**: Version 1 und
   Version 2 von `item.added` sehen gleich aus. Unterscheiden Sie sie anhand
   der Daten, die Sie aufbewahrt haben.
