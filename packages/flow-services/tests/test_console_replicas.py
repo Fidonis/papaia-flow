@@ -232,6 +232,47 @@ def test_a_renewal_that_never_came_back_is_not_sent_again(tmp_path: Path) -> Non
     run(tmp_path, scenario, replicas=2, clock=lambda: now[0], lifetime=60, idle=7200)
 
 
+def test_a_renewal_ends_even_when_its_request_does_not(tmp_path: Path) -> None:
+    """The refresh token is used once it is sent: a request that is cancelled
+    meanwhile must not leave the others without the new one."""
+    now = [time.time()]
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in()
+        cookie = r.browser.cookies[SESSION_COOKIE]
+        now[0] += 50
+        session = await r.console.sessions.get(cookie)
+        assert session is not None
+        renewing = asyncio.create_task(r.console._renew(cookie, session))
+        await asyncio.sleep(0.05)
+        renewing.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await renewing
+        assert (await r.browser.get("/api/v1/me")).status_code == 200  # noqa: PLR2004
+        assert len(_renewals(r)) == 1
+
+    run(tmp_path, scenario, replicas=2, clock=lambda: now[0], lifetime=60, idle=7200, renewal_s=0.2)
+
+
+def test_an_unexpected_error_ends_the_session_at_once(tmp_path: Path) -> None:
+    """Without it the waiting requests would hold the page for the whole lease."""
+    now = [time.time()]
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in()
+
+        async def broken(_principal: object) -> tuple[str, ...]:
+            raise OSError("database gone")
+
+        r.console._roles = broken  # type: ignore[method-assign, assignment]
+        now[0] += 50
+        answers = await asyncio.gather(*(r.browser.get("/api/v1/me") for _ in range(3)))
+        assert [a.status_code for a in answers] == [401] * 3
+        assert len(_renewals(r)) == 1
+
+    run(tmp_path, scenario, replicas=1, clock=lambda: now[0], lifetime=60, idle=7200, renewal_s=0.1)
+
+
 @pytest.mark.parametrize("kind", ["unknown", ""])
 def test_the_store_knows_only_its_kinds(kind: str) -> None:
     state = ConsoleState()

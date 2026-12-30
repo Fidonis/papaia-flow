@@ -719,6 +719,8 @@ class Console:
         # A test run waiting for its silent sign-in and its answer (ADR 0179).
         self._trials: dict[str, _Trial] = {}
         self._trial_results: dict[str, _TrialResult] = {}
+        # Renewals under way, kept while no request waits for them any more.
+        self._renewals: set[asyncio.Task[None]] = set()
         self._signer = ContextAssertions(config.key, config.kid, config.client_id, "")
         self._entry: console_shell.ConsoleBundle | None = None
         self._catalog: tuple[Path, ServicesReader] | None = None
@@ -1968,7 +1970,12 @@ class Console:
             if not session.renewing:
                 until = self.clock() + RENEW_LEASE_S
                 if await self.sessions.claim_renewal(cookie, session, until):
-                    await self._renew_claimed(cookie, session)
+                    # The refresh token is used once it is sent: a request that
+                    # is cancelled meanwhile does not take the renewal with it.
+                    task = asyncio.create_task(self._renew_claimed(cookie, session))
+                    self._renewals.add(task)
+                    task.add_done_callback(self._renewals.discard)
+                    await asyncio.shield(task)
                     return
             elif session.renewing <= self.clock():
                 # The renewal never came back (its process ended). Whether its
@@ -1993,16 +2000,20 @@ class Console:
                     {"grant_type": "refresh_token", "refresh_token": session.refresh_token}
                 )
                 principal = await self._person(tokens["access_token"])
-            if principal.subject != session.subject:
-                raise TokenError("renewed token of another person")
+                if principal.subject != session.subject:
+                    raise TokenError("renewed token of another person")
+                roles = await self._roles(principal)
         except (RefusalError, TokenError, TimeoutError):
             await self._ended(cookie, "renewal refused")
+        except Exception:  # the waiting requests must not wait for the lease
+            log.exception("console session not renewed")
+            await self._ended(cookie, "renewal failed")
         session.access_token = tokens["access_token"]
         session.refresh_token = str(tokens.get("refresh_token") or session.refresh_token)
         session.expires = principal.expires
         # An active session lives on as long as the issuer session does.
         session.ends = _ends(self.clock(), session.started, tokens, principal)
-        session.roles = await self._roles(principal)
+        session.roles = roles
         session.renewing = 0.0
         await self.sessions.save(cookie, session, TOKEN_FIELDS)
 

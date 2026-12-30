@@ -105,6 +105,8 @@ console session ends minutes later in the middle of the work (#266).
    past its end means that the process that renewed is gone. Whether its
    refresh token was used is unknown; it is not sent again, and the person
    signs in again.
+   A request that is cancelled does not take its renewal with it: the renewal
+   runs to its end on its own. An unexpected error ends the session at once.
 4. The mark is stored only while a renewal runs, so release 0.3.0 reads every
    session at rest, during an upgrade and after a way back.
 
