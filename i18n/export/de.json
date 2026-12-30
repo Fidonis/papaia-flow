@@ -8960,6 +8960,96 @@
     "kind": "text"
   },
   {
+    "key": "console.finder.open",
+    "text": "Schritt suchen",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.keys",
+    "text": "Schritt suchen (Strg+K, am Mac ⌘+K)",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.label",
+    "text": "Schritt nach Titel, Baustein oder Kennung",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.placeholder",
+    "text": "Titel, Baustein oder Kennung",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.list",
+    "text": "Gefundene Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.none",
+    "text": "Kein Schritt passt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.countOne",
+    "text": "1 Schritt gefunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.countMany",
+    "text": "{n} Schritte gefunden",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.problemOne",
+    "text": "1 Problem",
+    "kind": "text"
+  },
+  {
+    "key": "console.finder.problemMany",
+    "text": "{n} Probleme",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.foldLane",
+    "text": "„{lane}“ einklappen",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.unfoldLane",
+    "text": "„{lane}“ ausklappen, {steps}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.foldedOne",
+    "text": "1 Schritt",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.foldedMany",
+    "text": "{n} Schritte",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemNext",
+    "text": "Nächstes",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemPrevious",
+    "text": "Voriges",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemNextKeys",
+    "text": "Zum nächsten Problem (F8)",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.problemPreviousKeys",
+    "text": "Zum vorigen Problem (Umschalt+F8)",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
