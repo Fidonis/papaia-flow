@@ -91,6 +91,28 @@ export interface OutlineItem {
   readonly block: Readonly<Record<string, string>>;
 }
 
+/** The test-set run a version with a model step needs before its approval (ADR 0083, issue 262). */
+export interface Evaluation {
+  readonly state: "impossible" | "missing" | "queued" | "running" | "passed" | "failed";
+  /** Why the version cannot be approved now; null when nothing is missing. */
+  readonly code: string | null;
+  /** Nothing of the test-set run keeps the version from approval (display only). */
+  readonly open: boolean;
+  readonly finishedAt: string | null;
+  readonly cases: number;
+  readonly failed: readonly FailedCase[];
+  readonly mayStart: boolean;
+}
+
+export interface FailedCase {
+  readonly step: string;
+  /** The position of the case in its test set, from 1. */
+  readonly case: number;
+  readonly name: string;
+  /** The check that failed, or `call:<reason>` when the model gave no answer. */
+  readonly check: string;
+}
+
 export interface Release {
   readonly id: number;
   readonly workflow: string;
@@ -118,6 +140,8 @@ export interface Release {
   readonly title: string;
   /** Whether the caller may activate it (display only; flow-api decides). */
   readonly mayActivate: boolean;
+  /** Null for a version without a model step. */
+  readonly evaluation: Evaluation | null;
 }
 
 export interface Version {
@@ -336,6 +360,29 @@ function readModelDependent(raw: unknown): ModelDependent | null {
   return { step, models: list(r.models).filter((m): m is string => typeof m === "string") };
 }
 
+const EVALUATION_STATES = ["impossible", "missing", "queued", "running", "passed", "failed"] as const;
+
+function readEvaluation(value: unknown): Evaluation | null {
+  const e = record(value);
+  const state = EVALUATION_STATES.find((s) => s === e?.state);
+  if (e === null || state === undefined) {
+    return null;
+  }
+  return {
+    state,
+    code: str(e.code),
+    open: e.open === true,
+    finishedAt: str(e.finished_at),
+    cases: typeof e.cases === "number" ? e.cases : 0,
+    failed: list(e.failed).flatMap((raw): FailedCase[] => {
+      const f = record(raw);
+      const check = str(f?.check);
+      return f === null || check === null || typeof f.case !== "number" ? [] : [{ step: str(f.step) ?? "", case: f.case, name: str(f.name) ?? "", check }];
+    }),
+    mayStart: e.may_start === true,
+  };
+}
+
 export function readRelease(body: Record<string, unknown>): Release | null {
   const id = body.id;
   const workflow = str(body.workflow);
@@ -374,6 +421,7 @@ export function readRelease(body: Record<string, unknown>): Release | null {
     changeNote: str(body.change_note) ?? "",
     title: str(body.title) ?? workflow,
     mayActivate: body.may_activate !== false,
+    evaluation: readEvaluation(body.evaluation),
     decisions: list(body.decisions)
       .map(readDecision)
       .filter((d): d is Decision => d !== null),
@@ -429,6 +477,12 @@ export async function decide(
   const answer = await postJson(`${API}/releases/${id}/decision`, body, csrf, undefined, fetcher);
   const release = answer.status === 200 ? readRelease(answer.body) : null;
   return release === null ? refused(answer) : { kind: "ok", value: release };
+}
+
+/** Queues the test-set run; flow-control answers the open one instead of a second. */
+export async function evaluate(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Result<null>> {
+  const answer = await postJson(`${API}/releases/${id}/evaluation`, {}, csrf, undefined, fetcher);
+  return answer.status === 201 ? { kind: "ok", value: null } : refused(answer);
 }
 
 export async function activate(id: number, csrf: string, fetcher: Fetch = fetch): Promise<Result<string | null>> {

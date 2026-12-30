@@ -211,6 +211,12 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
         {/* Right after submitting the confirmation above says it; one live region, not two. */}
         {waiting && !justDone ? waitingLine(lang, latest) : busy ? text(lang, "submit.preparing") : ""}
       </p>
+      {/* The author follows the review there and starts the test-set run of a model step (issue 262). */}
+      {waiting && (
+        <p>
+          <a href={`/tasks/releases/${String(latest.id)}`}>{text(lang, "submit.toReview")}</a>
+        </p>
+      )}
       {asking !== null && (
         <SubmitDialog
           lang={lang}

@@ -19,6 +19,11 @@ that the four-eyes setting keeps them from reviewing it (E-18, ADR 0151):
 the console then shows no decision buttons, only the fixed text of
 ``FLOW-REVIEW-SELF``. It is display only; flow-control refuses the decision
 itself (403 ``review_self``).
+
+``evaluation`` is the state of the test-set run a version with a model step
+needs before its approval (ADR 0083, #262): what is missing and which cases
+failed, by the names the definition gives them. An answer of the model is
+never part of it; flow-control decides the gate itself.
 """
 
 from __future__ import annotations
@@ -31,6 +36,8 @@ from typing import Any
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import validate_text
+from papaia_flow_definition.walk import iter_steps
+from papaia_flow_release.evaluation import EVALUATION_STANDIN, llm_steps, refusal
 from papaia_flow_services.block_catalogue import TITLES, TRIGGER_TITLES
 
 # Bounds of what one review shows; a longer compare is cut and says so.
@@ -257,3 +264,52 @@ def self_review(release: Mapping[str, Any], person: str, needs: list[str]) -> bo
     ``needs`` (the reasons for a second person) is not empty."""
     authors = {*release.get("authors", []), release.get("submitter", "")} - {""}
     return bool(person) and person in authors and bool(needs)
+
+
+def evaluation(
+    text: str,
+    lock: Mapping[str, Any] | None,
+    newest: Mapping[str, Any] | None,
+    finished: Mapping[str, Any] | None,
+) -> dict[str, Any] | None:
+    """The test-set run of a version with a model step, None without one.
+
+    ``newest`` is the latest run of the pins of ``lock`` in any state,
+    ``finished`` the latest one with a verdict: a run that is still open does
+    not withdraw an earlier pass, so the gate reads ``finished``. ``state`` is
+    ``impossible`` when no run can help (``code`` says why), ``missing``
+    without a run, else the state of the newest one. ``open`` says that
+    nothing of the gate keeps the version from approval; the result of a
+    stand-in counts in a development stack only, which flow-control knows."""
+    if not llm_steps(lock):
+        return None
+    never = refusal(lock, {"state": "passed"}, accept_standin=True)
+    code = refusal(lock, finished)
+    out: dict[str, Any] = {
+        "state": "impossible" if never else "missing" if newest is None else newest["state"],
+        "code": code or None,
+        "open": code in {"", EVALUATION_STANDIN},
+        "finished_at": None if newest is None else newest.get("finished_at"),
+        "cases": 0,
+        "failed": [],
+    }
+    steps = {ref.pointer: ref.step for ref in iter_steps(load(text).data)}
+    pinned = [steps[pointer] for pointer in llm_steps(lock) if pointer in steps]
+    out["cases"] = sum(len((step.get("tests") or {}).get("cases") or []) for step in pinned)
+    for result in (newest or {}).get("results") or []:
+        if not result.get("failed") or len(out["failed"]) >= MAX_CHANGES:
+            continue
+        step = steps.get(str(result["step"])) or {}
+        cases = (step.get("tests") or {}).get("cases") or []
+        index = int(result["case"])
+        name = cases[index].get("name") if index < len(cases) else None
+        out["failed"].append(
+            {
+                "step": _name(step),
+                "case": index + 1,
+                "name": " ".join(str(name or "").split())[:NAME_MAX],
+                # ``contains``, ``schema`` …, or ``call:<reason>`` when the model gave no answer.
+                "check": str(result["failed"])[:NAME_MAX],
+            }
+        )
+    return out

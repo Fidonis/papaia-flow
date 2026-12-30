@@ -101,6 +101,14 @@ async def evaluate(
     return await control(r).llm.report("w1", job["id"], job["token"], results, standin=standin)
 
 
+async def review_page(r: ApiRig, release_id: int, *roles: str, sub: str) -> dict[str, Any]:
+    """The test-set run as ``GET /releases/{id}`` shows it to the page."""
+    seen = await r.http.get(PREFIX + f"/releases/{release_id}", headers=auth(*roles, sub=sub))
+    assert seen.status_code == 200, seen.text
+    shown: dict[str, Any] = seen.json()["evaluation"]
+    return shown
+
+
 def test_no_approval_without_a_passed_test_set_run(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn, environment()) as r:
@@ -109,15 +117,28 @@ def test_no_approval_without_a_passed_test_set_run(dsn: str) -> None:  # noqa: F
             assert "llm_step" in release["risk_reasons"]
             refused = await approve(r, release["id"], "reviewer", "rita")
             assert refused.json()["code"] == "FLOW-RELEASE-LLM-EVALUATION-REQUIRED"
+            # The review page says so before the click, and who may start it (#262).
+            before = await review_page(r, release["id"], "flow-author", sub="anna")
+            assert (before["state"], before["open"], before["cases"]) == ("missing", False, 2)
+            assert before["may_start"] is True
+            reader = await review_page(r, release["id"], "flow-user", sub="ulf")
+            assert reader["may_start"] is False
             # Both cases fail: min_pass 0.5 is not reached.
             failed = await evaluate(r, release["id"], ("contains", "contains"))
             assert (failed["state"], failed["cases"], failed["tokens"]) == ("failed", 2, 14)
             assert [x["failed"] for x in failed["results"]] == ["contains", "contains"]
+            after = await review_page(r, release["id"], "flow-author", sub="anna")
+            assert (after["state"], after["open"]) == ("failed", False)
+            assert after["failed"][0] == {
+                "step": "classify", "case": 1, "name": "", "check": "contains"
+            }  # fmt: skip
             refused = await approve(r, release["id"], "reviewer", "rita")
             assert refused.json()["code"] == "FLOW-RELEASE-LLM-EVALUATION-REQUIRED"
             # One of two passes: enough for min_pass 0.5.
             ok = await evaluate(r, release["id"], ("", "contains"))
             assert ok["state"] == "passed"
+            done = await review_page(r, release["id"], "flow-author", sub="anna")
+            assert (done["state"], done["open"], done["code"]) == ("passed", True, None)
             shown = await r.http.get(
                 PREFIX + f"/releases/{release['id']}/evaluation", headers=auth("flow-user")
             )

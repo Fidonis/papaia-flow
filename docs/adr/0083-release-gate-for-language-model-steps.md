@@ -175,3 +175,32 @@ workflow with a language model is never self-approved as G.
   SE-58, SE-61, SE-70, DS-06, T-54, T-63, T-65, AR-45, F2, B-04
 - ADR 0073, ADR 0074, ADR 0084
 - Upstream proposal SUITE-P04
+
+## Addendum 1 (2026-12-30): the console starts and shows the test-set run
+
+The gate of this ADR could be met on the command line only: the console said
+that a passed run was missing and named no place to start one, so a workflow
+with a model step could not be released in the browser (#262).
+
+1. **The review page carries the run.** `GET /releases/{id}` adds
+   `evaluation`: the state of the newest run (`missing`, `queued`, `running`,
+   `passed`, `failed`), the code the gate would answer now, the failed cases by
+   the names the definition gives them, and `may_start`, the right of
+   `POST /releases/{id}/evaluation`. It is null without a model step. No answer
+   of the model is in it. It is display only; flow-control decides the gate as
+   before.
+2. **An open run does not withdraw a pass.** The gate reads the newest finished
+   run, so the page shows both: a second run that is still running, and an
+   approval that is possible.
+3. **`impossible` offers no run.** Where a pin of the lock keeps every run from
+   helping (route unknown, prompt with run data, no test set), the page says
+   what to change in the workflow.
+4. **The right is unchanged.** Whoever may edit the workflow starts the run. A
+   reviewer without that right reads who can; giving the reviewer the button
+   would widen a right, which a fix must not do.
+5. **A stand-in result is a warning.** Whether it counts is a setting only
+   flow-control knows (`FLOW_LLM_ACCEPT_STANDIN`), so the page names it and
+   leaves "Freigeben" open; flow-control refuses it where it does not count.
+
+Not started by the submission itself: a run costs model calls, and a version
+may be rejected before anyone needs one.

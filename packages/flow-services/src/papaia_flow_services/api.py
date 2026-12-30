@@ -79,6 +79,7 @@ from papaia_flow_engine.run_identity import RunIdentityError, is_service_account
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.approval import CONFIRM, REVIEWER, Decision, refusal, self_review
 from papaia_flow_release.environment import Environment
+from papaia_flow_release.evaluation import evaluation_key
 from papaia_flow_release.rules import ENTRY_SLOT, RulesError, entry_of
 from papaia_flow_release.rules import parse as approval_rule_parse
 from papaia_flow_release.rules import rows as approval_rule_rows
@@ -3133,6 +3134,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             release, call.principal.person_id or "", review_needs(release, four_eyes=on)
         )
         release["review"]["unfillable"] = await self._unfillable(release)
+        release["evaluation"] = await self._evaluation(call, release, after)
         # Display only: the page offers "Aktivieren" to whom the guard of
         # POST /releases/{id}/activate lets through, and names the workflow
         # by its title.
@@ -3143,6 +3145,31 @@ class FlowApi(NotificationApi, DeadLettersApi):
         title = meta.get("title") if isinstance(meta, dict) else None
         release["title"] = title if isinstance(title, str) and title else release["workflow"]
         return 200, await self._release_names(release)
+
+    async def _evaluation(
+        self, call: Call, release: dict[str, Any], definition: str
+    ) -> dict[str, Any] | None:
+        """The test-set run the release gate asks for (ADR 0083, #262), for the
+        review page; None without a model step. Display only: flow-control
+        decides the gate, and ``may_start`` is the right of
+        ``POST /releases/{id}/evaluation``."""
+        llm = LlmControl(self.deployments.pool)
+        lock = await self._lock_of(release["id"])
+        key = evaluation_key(lock)
+        if key is None:
+            return None
+        shown = review_view.evaluation(
+            definition, lock, await llm.of_release(lock), await llm.latest(key)
+        )
+        if shown is not None:
+            shown["may_start"] = call.guard.allows(Action.EDIT_DRAFT, self._release_target(release))
+        return shown
+
+    async def _lock_of(self, release_id: int) -> dict[str, Any] | None:
+        lock: dict[str, Any] | None = await self.deployments.pool.fetchval(
+            "SELECT lock FROM flow_api.releases WHERE id = $1", release_id
+        )
+        return lock
 
     async def _unfillable(self, release: dict[str, Any]) -> dict[str, str] | None:
         """The open slot ``service_account`` of a submitted release that no
@@ -3292,11 +3319,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def release_evaluation(self, call: Call) -> tuple[int, Any]:
         release = await self._visible_release(call, Action.VIEW_WORKFLOW)
-        pool = self.deployments.pool
-        lock = await pool.fetchval(
-            "SELECT lock FROM flow_api.releases WHERE id = $1", release["id"]
-        )
-        evaluation = await LlmControl(pool).of_release(lock)
+        lock = await self._lock_of(release["id"])
+        evaluation = await LlmControl(self.deployments.pool).of_release(lock)
         if evaluation is None:
             raise ApiError("FLOW-API-NOT-FOUND")
         return 200, evaluation

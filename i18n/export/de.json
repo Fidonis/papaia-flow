@@ -2640,6 +2640,131 @@
     "kind": "text"
   },
   {
+    "key": "console.evaluation.title",
+    "text": "Prüfsatz-Lauf des Modells",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.missing",
+    "text": "Der Prüfsatz-Lauf fehlt noch. Er befragt das Modell mit allen {n} Prüffällen dieser Version; erst wenn er bestanden ist, kann die Version freigegeben werden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.queued",
+    "text": "Der Prüfsatz-Lauf wartet darauf, dass er an die Reihe kommt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.running",
+    "text": "Der Prüfsatz-Lauf läuft. Diese Seite zeigt das Ergebnis, sobald es da ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.passed",
+    "text": "Bestanden am {date}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.failed",
+    "text": "Nicht bestanden am {date}. Hat das Modell nicht geantwortet, starten Sie den Lauf noch einmal; sonst passen Sie im Ablauf Prompt oder Prüffälle an und reichen ihn neu ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.standin",
+    "text": "Bestanden am {date}, aber gegen einen Platzhalter statt des Modells. Das zählt nur in einer Entwicklungsumgebung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.noRoute",
+    "text": "Der Lauf ist nicht möglich: Für das Modell ist keine Modellroute hinterlegt. Lassen Sie die Route eintragen oder wählen Sie im Ablauf ein eingetragenes Modell und reichen Sie ihn neu ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.dynamicPrompt",
+    "text": "Der Lauf ist nicht möglich: Der Prompt eines Modellschritts liest Lauf-Daten. Geben Sie diese im Ablauf über die Eingabe weiter und reichen Sie ihn neu ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.noTestSet",
+    "text": "Der Lauf ist nicht möglich: Ein Modellschritt hat keinen Prüfsatz. Ergänzen Sie im Ablauf mindestens einen Prüffall und reichen Sie ihn neu ein.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.impossible",
+    "text": "Der Lauf ist für diese Version nicht möglich.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.failedCases",
+    "text": "Durchgefallene Prüffälle",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.case",
+    "text": "{step}, Fall {n}",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.check.schema",
+    "text": "Die Antwort hat nicht die verlangte Form.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.check.contains",
+    "text": "Ein verlangter Text fehlt in der Antwort.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.check.excludes",
+    "text": "Die Antwort enthält einen ausgeschlossenen Text.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.check.equals",
+    "text": "Die Antwort ist nicht die erwartete.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.check.fields",
+    "text": "Ein Feld der Antwort hat nicht den erwarteten Wert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.check.call",
+    "text": "Das Modell hat nicht geantwortet ({reason}).",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.start",
+    "text": "Prüfsatz-Lauf starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.startAgain",
+    "text": "Prüfsatz-Lauf noch einmal starten",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.startBy",
+    "text": "Starten kann ihn, wer den Ablauf bearbeiten darf, zum Beispiel {person}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.shutApprove",
+    "text": "Freigeben geht erst, wenn der Prüfsatz-Lauf des Modells bestanden ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.shutActivate",
+    "text": "Aktivieren geht erst, wenn der Prüfsatz-Lauf des Modells bestanden ist.",
+    "kind": "text"
+  },
+  {
+    "key": "console.evaluation.toRun",
+    "text": "Zum Prüfsatz-Lauf",
+    "kind": "text"
+  },
+  {
     "key": "console.change.firstVersion",
     "text": "Erste Version des Ablaufs.",
     "kind": "text"
@@ -5742,6 +5867,11 @@
   {
     "key": "console.submit.toActivate",
     "text": "Zum Aktivieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.submit.toReview",
+    "text": "Zur Prüfseite",
     "kind": "text"
   },
   {
