@@ -968,3 +968,26 @@ def test_the_trial_field_is_checked_at_the_boundary() -> None:
     assert trial.request({"trial": "a" * 43}, extra=frozenset({"trial"}))["trial"] == "a" * 43
     # The browser never names a trial: the console's own fields exclude it.
     assert "trial" not in trial.FIELDS
+
+
+@sync
+async def test_a_reading_rest_action_of_a_catalog_link_gets_its_address() -> None:
+    """ADR 0227: the job of a test run carries the address of the entry and
+    the class of the draft as a run step's call does; nothing else changes."""
+    reads, custody, _ = _reads()
+    asked: list[tuple[str, str]] = []
+
+    async def handover(provider: str, capability: str) -> dict[str, Any]:
+        asked.append((provider, capability))
+        return {"server": "paperless", "run_fields": ["data_class"]}
+
+    reads.link_handover = handover
+    reads.link_address = {"paperless": "https://paperless-api:8443"}.get
+    trial_id = await _open(custody)
+    await reads.handlers()["trial_read"](_args(trial_id))
+    job = await reads.claim("worker/default/w1")
+    assert job is not None
+    assert asked == [("paperless", "search")]
+    assert job["address"] == "https://paperless-api:8443"
+    assert job["call"]["config"]["input"]["data_class"] == "internal"
+    assert (job["kind"], job["effect"]) == (KIND, "read")

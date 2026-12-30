@@ -936,8 +936,10 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     # body and the address of the entry from the platform catalog.
     protocol.link_handover = link_registry.handover
     addresses_from = platform_catalog.from_env(env)
+    trial_reads.link_handover = link_registry.handover
     if addresses_from is not None:
         protocol.link_address = platform_catalog.LinkAddresses(addresses_from)
+        trial_reads.link_address = protocol.link_address
     # A read of a test run is refused like a run step of the link (ADR 0115).
     trial_reads.link_refusal = link_registry.refusal
     log.info("loaded %s active deployments", await load_active(deployments, interpreter))
