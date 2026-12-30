@@ -31,12 +31,31 @@ sets. In addition:
 * a provider of another project must carry the trust label ``operator``
   (only Flow's own providers are ``platform``);
 * its network must hold a Flow worker, poller or ingress (warning: Flow
-  cannot reach the provider; run ``flow-provider-networks``).
+  cannot reach the provider; run ``flow-provider-networks``);
+* it may have one second network to the services of its own add-on, such as
+  a database (ADR 0229). The label ``de.fidonis.flow.network`` of that network
+  must name the provider; it must be an ``internal`` bridge with an isolated
+  gateway (IPv4, and IPv6 when it is on) and no named bridge of the host.
+  Every other member must be a running container of the provider's own compose
+  project and no provider; Flow's containers, whatever their role, are errors
+  there, and so is a member that cannot be attributed. "The provider's own
+  project" keeps the core and other add-ons off only because the core refuses
+  an add-on whose compose project is the core's or another add-on's
+  (``papaia-ctl``, ``tools/lib/cli_addon.py``). A provider in Flow's project,
+  or in the core's where the names of the networks tell it, gets no second
+  network.
+
+A container or network that vanishes while it is read is looked at once more;
+then the check fails instead of reporting on half of what runs.
 
 Warnings (no effect on the exit code): a provider container sets
 ``FLOW_CONTEXT_MODE`` to ``log`` or ``off``. An OIDC resource then accepts a
 call without a valid context assertion (ADR 0056); the default is
-``enforce``.
+``enforce``. From the second network of an add-on's provider a container of the add-on
+is reached, directly or over further networks of the add-on, that also stands
+on a network outside: one that misses a rule of the second network or that
+other projects share. It could pass calls of the provider on, so the report
+then says "network rules met" instead of "egress enforced" (ADR 0229).
 
 ``--activate <provider>`` is the activation gate: a provider of trust level
 ``external`` is refused (exit 2) while any error concerns it or egress.
@@ -105,10 +124,15 @@ PROJECT_LABEL = "com.docker.compose.project"
 LINK_PROVIDER = "link"
 LINK_CORE_PEERS = frozenset({"qdrant-mcp-tls", "qdrant-ingest-tls"})
 PEER_ROLES = {"worker", "ingress", "poller", "metrics"}
+GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv"
+# Flow's network with the core's proxy: ${PAPAIA_PROJECT}-papaia-flow-net.
+APP_NETWORK = "-papaia-flow-net"
+BRIDGE_NAME = "com.docker.network.bridge.name"
 # The exceptions to "one network per provider" (ADR 0199, ADR 0200): a
 # shipped provider may have one second, labelled network whose only other
 # members carry one role; internal and isolated as any other. Label value:
-# (provider, role of the other members).
+# (provider, role of the other members). A provider an add-on brings has none
+# of these; the label of its second network is its own name (ADR 0229).
 NETWORK_LABEL = "de.fidonis.flow.network"
 SECOND_NETWORKS = {
     # The relay of notifications inside the installation (ADR 0120).
@@ -134,6 +158,9 @@ class Report:
     providers: dict[str, list[str]] = field(default_factory=dict)
     trust: dict[str, str] = field(default_factory=dict)
     warnings: dict[str, list[str]] = field(default_factory=dict)
+    # Neighbours of an add-on's provider with a leg outside: (container,
+    # network). The way out of the provider then depends on them (ADR 0229).
+    outside: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
 
     @property
     def failed(self) -> bool:
@@ -174,19 +201,146 @@ def _core_peers(run: Docker, project: str, net: dict[str, Any], names: set[str])
     }
 
 
-def _second_networks(provider: str, networks: list[dict[str, Any]]) -> dict[str, str]:
+def _second_networks(provider: str, networks: list[dict[str, Any]], addon: bool) -> dict[str, str]:
     """Networks of ``networks`` labelled as the second one of ``provider``,
-    with the role their other members must carry (SECOND_NETWORKS)."""
+    with the role their other members must carry (SECOND_NETWORKS). For the
+    provider of an add-on the label is its name and the role is empty: its
+    neighbours are checked by their project (:func:`_addon_network`)."""
     out: dict[str, str] = {}
     for net in networks:
         label = (net.get("Labels") or {}).get(NETWORK_LABEL)
-        owner, role = SECOND_NETWORKS.get(str(label), ("", ""))
+        if addon:
+            owner, role = str(label), ""
+        else:
+            owner, role = SECOND_NETWORKS.get(str(label), ("", ""))
         if owner == provider:
             out[net["Name"]] = role
     return out
 
 
+def _bridge(net: dict[str, Any]) -> list[str]:
+    """What a network an add-on writes itself must meet beyond :func:`_closed`;
+    on a provider's first network Flow sets it."""
+    name, options = net["Name"], net.get("Options") or {}
+    errors: list[str] = []
+    if net.get("Driver") != "bridge":
+        errors.append(f"network {name} has the driver {net.get('Driver')!r}; a bridge is required")
+    if BRIDGE_NAME in options:
+        errors.append(
+            f"network {name} uses the bridge {options[BRIDGE_NAME]!r} of the host;"
+            " other interfaces may be attached to it"
+        )
+    mode = options.get(GATEWAY_MODE + "6")
+    if net.get("EnableIPv6") and mode != "isolated":
+        errors.append(
+            f"network {name} gives the Docker host an address "
+            f"(gateway_mode_ipv6={mode or 'nat'}); host services are reachable"
+        )
+    return errors
+
+
+def _outside(
+    run: Docker, start: list[str], mates: dict[str, dict[str, Any]], seen: set[str]
+) -> list[tuple[str, str]]:
+    """(container, network) of every leg outside the add-on that is reached
+    from the containers ``start`` over closed networks of the add-on alone.
+    ``mates`` are the running containers of its project, ``seen`` the names of
+    the networks that are not followed."""
+    legs: set[tuple[str, str]] = set()
+    seen = set(seen)
+    queue, reached = list(start), set(start)
+    while queue:
+        container = mates[queue.pop()]
+        name = container["Name"].lstrip("/")
+        for net in _inspect(run, "network", list(container["NetworkSettings"]["Networks"])):
+            members = set(net.get("Containers") or {})
+            if net["Name"] in seen:
+                continue
+            if _closed(net) or _bridge(net) or members - mates.keys():
+                legs.add((name, net["Name"]))
+                continue
+            queue += sorted(members - reached)
+            reached |= members
+    return sorted(legs)
+
+
+def _addon_network(
+    run: Docker, container: dict[str, Any], net: dict[str, Any], platform: set[str]
+) -> tuple[list[str], list[tuple[str, str]]]:
+    """Errors of ``net`` as the second network of an add-on's provider
+    ``container`` (ADR 0229), beyond the rules of every provider network
+    (:func:`_closed`), and the legs outside its neighbours have
+    (:func:`_outside`). ``platform`` are the compose projects of Flow and of
+    the core, as far as they can be told."""
+    name = net["Name"]
+    errors = _bridge(net)
+    # Members are compared by id with the running containers of the project,
+    # so one that is not found (no container, no project) is refused.
+    project = container["Config"]["Labels"].get(PROJECT_LABEL)
+    if project in platform:
+        errors.append(
+            f"the provider runs in the compose project {project} of the platform;"
+            f" network {name} needs a provider in a project of its add-on alone"
+        )
+    mates: dict[str, dict[str, Any]] = {}
+    if project:
+        ids = run("ps", "-q", "--filter", f"label={PROJECT_LABEL}={project}").split()
+        mates = {c["Id"]: c for c in _inspect(run, "container", ids)}
+    members = {i: m["Name"] for i, m in (net.get("Containers") or {}).items()}
+    members.pop(container["Id"], None)
+    neighbours = {
+        i for i in members if i in mates and not mates[i]["Config"]["Labels"].get(PROVIDER_LABEL)
+    }
+    others = sorted(members[i] for i in members.keys() - neighbours)
+    if others:
+        errors.append(
+            f"network {name} has other members {others}; only containers of the provider's"
+            f" own compose project {project or '(none)'} that are no providers are allowed"
+        )
+    return errors, _outside(run, sorted(neighbours), mates, {name})
+
+
+def _closed(net: dict[str, Any]) -> list[str]:
+    """The rules every network of a provider follows: ``internal`` and
+    without an address of the Docker host."""
+    errors = []
+    if not net["Internal"]:
+        errors.append(f"network {net['Name']} is not internal")
+    mode = (net.get("Options") or {}).get(GATEWAY_MODE + "4")
+    if mode != "isolated":
+        errors.append(
+            f"network {net['Name']} gives the Docker host an address "
+            f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
+        )
+    return errors
+
+
+def _platform_projects(
+    project: str, containers: list[dict[str, Any]], provider: str, nets: list[str]
+) -> set[str]:
+    """Flow's compose project, and the core's as far as names tell it: the
+    core's project is the prefix of Flow's app network and, by default, of the
+    network Flow owns for ``provider`` (ADR 0101)."""
+    own = {n for c in containers for n in c["NetworkSettings"]["Networks"]}
+    found = {n.removesuffix(APP_NETWORK) for n in own if n.endswith(APP_NETWORK)}
+    first = f"-flow-p-{provider}"
+    return {project} | found | {n.removesuffix(first) for n in nets if n.endswith(first)}
+
+
 def check(project: str, run: Docker = docker) -> Report:
+    """The report; when a container or network vanishes while it is read, one
+    second look, then an error instead of a report on half of what runs."""
+    failure = ""
+    for _ in range(2):
+        try:
+            return _look(project, run)
+        except (subprocess.CalledProcessError, KeyError, ValueError) as exc:
+            detail = str(getattr(exc, "stderr", None) or "").strip().splitlines()
+            failure = detail[0] if detail else f"{type(exc).__name__}: {exc}"
+    return Report(egress=[f"Docker could not be read, nothing is checked: {failure}"])
+
+
+def _look(project: str, run: Docker) -> Report:
     ids = run("ps", "-q", "--filter", f"label=com.docker.compose.project={project}").split()
     containers = _inspect(run, "container", ids)
     own = {c["Id"] for c in containers}
@@ -233,19 +387,22 @@ def check(project: str, run: Docker = docker) -> Report:
             )
         nets = list(c["NetworkSettings"]["Networks"])
         inspected = _inspect(run, "network", nets)
-        second = {} if addon else _second_networks(provider, inspected)
+        second = _second_networks(provider, inspected, addon)
         if len(nets) - len(second) != 1 or len(second) > 1:
-            errors.append(f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed")
+            hint = f", and one more labelled {NETWORK_LABEL}={provider} (ADR 0229)" if addon else ""
+            errors.append(
+                f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed{hint}"
+            )
         for net in inspected:
             name = net["Name"]
-            if not net["Internal"]:
-                errors.append(f"network {name} is not internal")
-            mode = (net.get("Options") or {}).get("com.docker.network.bridge.gateway_mode_ipv4")
-            if mode != "isolated":
-                errors.append(
-                    f"network {name} gives the Docker host an address "
-                    f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
+            errors.extend(_closed(net))
+            if addon and name in second:
+                found, legs = _addon_network(
+                    run, c, net, _platform_projects(project, containers, provider, nets)
                 )
+                errors += found
+                report.outside.setdefault(provider, []).extend(legs)
+                continue
             members = {m["Name"] for m in (net.get("Containers") or {}).values()}
             allowed = by_role.get(second[name], set()) if name in second else egress_names | peers
             others = members - {cname} - allowed
@@ -258,6 +415,13 @@ def check(project: str, run: Docker = docker) -> Report:
                     f"no Flow worker, poller or ingress on network {name}: Flow cannot reach"
                     " the provider (flow-provider-networks, ADR 0101)"
                 )
+        report.warnings.setdefault(provider, []).extend(
+            f"provider {provider} can reach {neighbour} over the networks of its add-on, and"
+            f" {neighbour} also stands on network {leg}, which leads outside the add-on. If it"
+            " forwards requests, the provider can reach targets that flow-egress does not allow."
+            f" Check that this service is no proxy, or take it off {leg} (ADR 0229)."
+            for neighbour, leg in report.outside.get(provider, [])
+        )
         errors.extend(_default_routes(run, cname))
         env = dict(e.split("=", 1) for e in c["Config"].get("Env") or [] if "=" in e)
         mode = env.get("FLOW_CONTEXT_MODE", "enforce")
@@ -344,7 +508,10 @@ def main(argv: list[str] | None = None, run: Docker = docker) -> int:  # noqa: P
         for err in errors:
             print(f"ERROR provider {provider} ({trust}): {err}")  # noqa: T201
         if not errors:
-            print(f"OK    provider {provider} ({trust}): egress enforced")  # noqa: T201
+            met = "egress enforced"
+            if report.outside.get(provider):
+                met = "network rules met; egress depends on the neighbours named below"
+            print(f"OK    provider {provider} ({trust}): {met}")  # noqa: T201
         for warning in report.warnings.get(provider, []):
             print(f"WARN  provider {provider} ({trust}): {warning}")  # noqa: T201
     if args.activate:
@@ -356,7 +523,8 @@ def main(argv: list[str] | None = None, run: Docker = docker) -> int:  # noqa: P
         if report.trust[p] == "external" and blocked:
             print(f"REFUSED: provider {p} (external) is not activated: egress not enforced")  # noqa: T201
             return 2
-        print(f"ACTIVATED: provider {p} ({report.trust[p]})")  # noqa: T201
+        depends = "; egress depends on the neighbours named above" if report.outside.get(p) else ""
+        print(f"ACTIVATED: provider {p} ({report.trust[p]}){depends}")  # noqa: T201
     return 1 if report.failed else 0
 
 

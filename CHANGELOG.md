@@ -33,6 +33,12 @@ file mirrors the published releases.
   opens the editor at the failed step, and where the person sees only the
   outline of the values the page says why it offers no test. The head of the
   run is one band of facts.
+- `flow-doctor`: a provider that an add-on brings may have one second network
+  to services of its own add-on, such as a database. The network carries the
+  label `de.fidonis.flow.network` with the name of the provider, is internal
+  with an isolated gateway and holds only containers of the add-on's own
+  compose project. Anything else on it, a third network and a label for
+  another provider stay errors (ADR 0229).
 
 - Links: an operation the platform catalog declares `via: rest` is called as
   REST, with its method and its path, at the address of its entry from the

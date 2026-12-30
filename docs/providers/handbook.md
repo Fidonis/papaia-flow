@@ -339,6 +339,56 @@ network of its own. If the provider must reach a system outside, add a
 target-bound forward through flow-egress; never give the container a general
 way out.
 
+### A network to your own services
+
+If your add-on keeps its state in a service of its own, such as a database,
+the provider may have **one** second network to it (ADR 0229). Define it in
+your add-on's compose file:
+
+```yaml
+services:
+  provider:
+    networks: [provider, data]
+  database:
+    networks: [data]        # only here, never on the network of Flow
+
+networks:
+  provider:
+    name: ${PAPAIA_PROJECT:-papaia}-flow-p-meter
+    external: true
+  data:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
+    labels:
+      de.fidonis.flow.network: meter   # the name of your provider
+```
+
+`flow-doctor` checks the network and reports an error for:
+
+- a missing label, or one that names another provider;
+- a network that is not internal, has no isolated gateway, has another driver
+  than `bridge` or uses a named bridge of the host;
+- any member that is not a running container of your add-on's own compose
+  project: containers of Flow, of the core and of other add-ons;
+- another provider on it, also one of your own add-on;
+- a third network of the provider.
+
+Your add-on must have a compose project of its own. The installer of the
+core refuses one that shares the project of the core or of another add-on;
+only this keeps their containers off the network. Give no service of this
+network the name or an alias of a service of Flow, such as `flow-ingress` or
+`flow-egress`: the provider would reach your service in its place.
+
+If a service on this network, or one behind it on further networks of your
+add-on, also stands on a network outside your add-on, such as a web
+application behind the platform's proxy, `flow-doctor` names it in a warning.
+A further network counts as outside unless it meets the same rules as this
+one. That service must not pass calls of the provider on. The way out stays
+`flow-egress`. If the provider has `HTTPS_PROXY` set and calls a
+service of the second network over HTTP, list its name in `NO_PROXY`.
+
 ## 9. Limits
 
 | Limit | Value | ID |
