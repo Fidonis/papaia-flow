@@ -29,8 +29,9 @@
   flex: 1 1 12rem;
 }
 
-/* The state of the draft keeps one line; its full words are its tooltip. */
-.flow-editor-toolbar .flow-draft-status {
+/* The state of the draft keeps one line in the wide layout; its full words
+   are its tooltip. The narrow layout lets it wrap (reflow, PLT-75-A8). */
+.flow-editor:not(.flow-editor-narrow) .flow-editor-toolbar .flow-draft-status {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -38,7 +39,7 @@
 
 /* Why the submission waits is said on demand: the button's tooltip, a
    press of the button, and for assistive technology its description. */
-.flow-editor-toolbar .flow-editor-submit-reason:not([data-told]) {
+.flow-editor:not(.flow-editor-narrow) .flow-editor-toolbar .flow-editor-submit-reason:not([data-told]) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -47,7 +48,7 @@
   white-space: nowrap;
 }
 
-.flow-editor-toolbar .flow-editor-submit-reason[data-told] {
+.flow-editor:not(.flow-editor-narrow) .flow-editor-toolbar .flow-editor-submit-reason[data-told] {
   position: absolute;
   z-index: 40;
   top: calc(100% + var(--pk-space-1));
