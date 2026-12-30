@@ -960,6 +960,11 @@
     "kind": "text"
   },
   {
+    "key": "console.failure.expressionTime",
+    "text": "Die Berechnung hat das Zeitlimit überschritten.",
+    "kind": "text"
+  },
+  {
     "key": "console.failure.timeout",
     "text": "Das Zielsystem hat nicht rechtzeitig geantwortet.",
     "kind": "text"

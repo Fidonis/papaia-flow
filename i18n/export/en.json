@@ -960,6 +960,11 @@
     "kind": "text"
   },
   {
+    "key": "console.failure.expressionTime",
+    "text": "The calculation exceeded the time limit.",
+    "kind": "text"
+  },
+  {
     "key": "console.failure.timeout",
     "text": "The target did not answer in time.",
     "kind": "text"

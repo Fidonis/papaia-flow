@@ -191,6 +191,7 @@
   "failure.auth": "Die Anmeldung beim Zielsystem ist gescheitert.",
   "failure.forbidden": "Das Zielsystem hat den Zugriff verweigert.",
   "failure.notFound": "Das Zielsystem kennt das Gesuchte nicht.",
+  "failure.expressionTime": "Die Berechnung hat das Zeitlimit überschritten.",
   "failure.timeout": "Das Zielsystem hat nicht rechtzeitig geantwortet.",
   "failure.rateLimited": "Das Zielsystem hat zu viele Anfragen gemeldet.",
   "failure.providerUnavailable": "Die Anbindung ist gerade nicht erreichbar.",

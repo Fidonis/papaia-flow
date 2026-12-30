@@ -759,6 +759,19 @@ describe("debugging a failed run", () => {
     expect(column("Zustand")).toEqual(["Fehlgeschlagen", ""]);
   });
 
+  it("blames the time limit and never the values of the step when an expression ran out of time (issue 242)", async () => {
+    const problem = { code: "FLOW-STEP-FAILED", attempts: 0, next: "resume", step: "pruefen", reason: "FLOW-EXPR-TIMEOUT" } as const;
+    shown({ kind: "found", run: before({ problem, actions: ["resume"] }) }, named);
+    const table = await screen.findByRole("table", { name: "Schritte" });
+    const row = await within(table).findByRole("button", { name: "SOAP-Abfrage", expanded: true });
+    const panel = document.getElementById(row.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(within(panel).getByText("Die Berechnung hat das Zeitlimit überschritten.")).toBeTruthy();
+    const alert = screen.getByRole("alert");
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toBe("Meist war nur der Rechner ausgelastet. Wählen Sie „Noch einmal starten“.");
+    expect(document.body.textContent).not.toContain("lässt sich mit dieser Eingabe nicht berechnen");
+    expect(document.body.textContent).not.toContain("prüfen Sie seine Werte");
+  });
+
   it("links every step to its place in the editor, a step in a branch by its own id", async () => {
     const steps = [step("write/check", { status: "failed", problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "check_input" } })];
     shown({ kind: "found", run: run({ workflow: "angebot", state: "failed", steps, problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "check_input", step: "write/check" } }) });

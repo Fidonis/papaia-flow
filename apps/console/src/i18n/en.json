@@ -191,6 +191,7 @@
   "failure.auth": "Signing in to the target failed.",
   "failure.forbidden": "The target refused access.",
   "failure.notFound": "The target does not know what was asked for.",
+  "failure.expressionTime": "The calculation exceeded the time limit.",
   "failure.timeout": "The target did not answer in time.",
   "failure.rateLimited": "The target reported too many requests.",
   "failure.providerUnavailable": "The integration cannot be reached at the moment.",

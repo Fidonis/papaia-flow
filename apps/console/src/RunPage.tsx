@@ -143,6 +143,10 @@ function failedAt(run: Run): string {
 
 /** The class of the run's error in plain words, with a space before; empty for a class without words. */
 function classWords(lang: Language, run: Run): string {
+  if (run.problem?.reason === EXPRESSION_TIMEOUT) {
+    // Nothing is wrong with the values of the step: the time ran out (issue 242).
+    return ` ${text(lang, "failure.expressionTime")}`;
+  }
   const key = run.errorClass === null || run.errorClass === undefined ? undefined : RUN_CLASS_WORDS[run.errorClass];
   return key === undefined ? "" : ` ${text(lang, key)}`;
 }
