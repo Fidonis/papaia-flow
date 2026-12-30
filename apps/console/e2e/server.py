@@ -869,6 +869,9 @@ def task_routes(person: Person, submissions: Submissions) -> list[Route]:
     (FLO-09-A4); the items are flow-api's own (``papaia_flow_services.tasks``)."""
 
     def own_tasks(subject: str) -> list[dict[str, Any]]:
+        if subject == "u-dana":
+            # The data owner of the submitted drafts (issue 262).
+            return flow_tasks.ordered(submissions.tasks(subject))
         if subject != "u-ben":
             return []
         # The reviewer slots of the submitted drafts (FLOW-092).

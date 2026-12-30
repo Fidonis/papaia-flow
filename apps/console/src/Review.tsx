@@ -8,10 +8,14 @@ import { RefusedLoad } from "./RefusedLoad";
 import {
   activate,
   decide,
+  evaluate,
   getRelease,
   type Change,
   type Decision,
+  type Evaluation,
+  type FailedCase,
   type Line,
+  type Refusal,
   type ModelDependent,
   type OutlineItem,
   type Release,
@@ -28,7 +32,10 @@ import {
 // answer are marked "modellabhängig" under the kit's notice before the
 // decision (FLO-45-A9, ADR 0159); flow-api derives them from the check.
 // Persons are named by the display name flow-api reads from the directory,
-// the id only where it knows none (FLOW-108).
+// the id only where it knows none (FLOW-108). A version with a model step
+// shows its test-set run (ADR 0083, issue 262): the state, the failed cases and
+// the button that starts it, for whoever may edit the workflow; "Freigeben"
+// stays shut and says why until the run passed.
 
 export interface ReviewProps {
   readonly lang: Language;
@@ -38,7 +45,12 @@ export interface ReviewProps {
   readonly read?: (id: string) => Promise<Result<Release>>;
   readonly send?: (id: number, slot: string, decision: "approve" | "reject", reason: string, csrf: string) => Promise<Result<Release>>;
   readonly turnOn?: (id: number, csrf: string) => Promise<Result<string | null>>;
+  readonly test?: (id: number, csrf: string) => Promise<Result<null>>;
 }
+
+/** How often the page reads the release again while its test-set run is open. */
+const POLL_MS = 3000;
+const MISSING_ID = "review-missing";
 
 const SLOTS = new Set(["reviewer", "data_owner", "dpo", "works_council", "service_account", "entry:1", "entry:2"]);
 const CHANGE_KEYS: Readonly<Record<string, TextKey>> = {
@@ -146,6 +158,89 @@ export function ModelNotice({ lang, steps }: { readonly lang: Language; readonly
   );
 }
 
+const FAILED_CHECKS: Readonly<Record<string, TextKey>> = {
+  schema: "evaluation.check.schema",
+  contains: "evaluation.check.contains",
+  excludes: "evaluation.check.excludes",
+  equals: "evaluation.check.equals",
+  fields: "evaluation.check.fields",
+};
+
+function failedCheck(lang: Language, check: string): string {
+  if (check.startsWith("call:")) {
+    return text(lang, "evaluation.check.call", { reason: check.slice("call:".length) });
+  }
+  const key = FAILED_CHECKS[check];
+  return key === undefined ? check : text(lang, key);
+}
+
+function caseName(lang: Language, c: FailedCase): string {
+  const number = text(lang, "evaluation.case", { step: c.step, n: String(c.case) });
+  return c.name === "" ? number : `${number}: ${c.name}`;
+}
+
+const IMPOSSIBLE: Readonly<Record<string, TextKey>> = {
+  "FLOW-RELEASE-LLM-ROUTE-UNKNOWN": "evaluation.noRoute",
+  "FLOW-RELEASE-LLM-PROMPT-DYNAMIC": "evaluation.dynamicPrompt",
+  "FLOW-RELEASE-LLM-TESTSET-MISSING": "evaluation.noTestSet",
+};
+
+function evaluationText(lang: Language, e: Evaluation): string {
+  switch (e.state) {
+    case "impossible":
+      return text(lang, IMPOSSIBLE[e.code ?? ""] ?? "evaluation.impossible");
+    case "missing":
+      return text(lang, "evaluation.missing", { n: String(e.cases) });
+    case "queued":
+      return text(lang, "evaluation.queued");
+    case "running":
+      return text(lang, "evaluation.running");
+    case "passed":
+      return text(lang, e.code === "FLOW-RELEASE-LLM-EVALUATION-STANDIN" ? "evaluation.standin" : "evaluation.passed", { date: when(lang, e.finishedAt) });
+    case "failed":
+      return text(lang, "evaluation.failed", { date: when(lang, e.finishedAt) });
+  }
+}
+
+interface EvaluationCardProps {
+  readonly lang: Language;
+  readonly evaluation: Evaluation;
+  /** Who can start the run when the reader may not edit the workflow. */
+  readonly author: string;
+  /** The version still waits for its approval or activation. */
+  readonly pending: boolean;
+  readonly busy: boolean;
+  readonly onStart: () => void;
+}
+
+/** The test-set run of a version with a model step: its state, the failed cases, and its start. */
+export function EvaluationCard({ lang, evaluation: e, author, pending, busy, onStart }: EvaluationCardProps) {
+  const startable = pending && e.state !== "impossible" && e.state !== "queued" && e.state !== "running";
+  const tone = e.state === "passed" && e.code === null ? "success" : e.state === "queued" || e.state === "running" ? "info" : "warning";
+  return (
+    <Card title={text(lang, "evaluation.title")} id="review-evaluation">
+      <Alert tone={tone}>
+        <Message>{evaluationText(lang, e)}</Message>
+      </Alert>
+      {e.failed.length > 0 && (
+        <List label={text(lang, "evaluation.failedCases")}>
+          {e.failed.map((c, i) => (
+            <ListRow key={i} symbol="circle-x" primary={caseName(lang, c)} meta={failedCheck(lang, c.check)} />
+          ))}
+        </List>
+      )}
+      {startable && e.mayStart && (
+        <div className={classes.formActions}>
+          <button type="button" className={classes.btn} data-pk-variant={e.open ? "secondary" : "primary"} disabled={busy} onClick={onStart}>
+            {text(lang, e.state === "missing" ? "evaluation.start" : "evaluation.startAgain")}
+          </button>
+        </div>
+      )}
+      {startable && !e.mayStart && !e.open && <p>{text(lang, "evaluation.startBy", { person: author })}</p>}
+    </Card>
+  );
+}
+
 export function Compare({ lang, lines, cut }: { readonly lang: Language; readonly lines: readonly Line[]; readonly cut: boolean }) {
   return (
     <figure>
@@ -181,17 +276,34 @@ export function SelfReview({ lang, code }: { readonly lang: Language; readonly c
 
 type Asking = { readonly kind: "approve" } | { readonly kind: "reject" } | { readonly kind: "activate" } | null;
 
-export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, send = decide, turnOn = activate }: ReviewProps) {
+export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, send = decide, turnOn = activate, test = evaluate }: ReviewProps) {
   const [release, setRelease] = useState<Result<Release> | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<{ status: number; code: string } | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   const load = useCallback(() => {
     void read(releaseId).then(setRelease);
   }, [read, releaseId]);
   useEffect(load, [load]);
+  const state = release?.kind === "ok" ? release.value.evaluation?.state : undefined;
+  const open = state === "queued" || state === "running";
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      // A read that does not get through leaves the page, and a typed reason,
+      // as they are; a refusal (the session ended) replaces it.
+      void read(releaseId).then((answer) => {
+        if (answer.kind === "ok" || (answer.status >= 400 && answer.status < 500 && answer.status !== 429)) {
+          setRelease(answer);
+        }
+      });
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [open, read, releaseId]);
 
   if (release === null) {
     return <Loading lang={lang} />;
@@ -205,6 +317,13 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
   const rejection = r.decisions.find((d) => d.decision === "reject" && d.reason !== null);
   // The slot of this page is decided: the decision stands, the buttons go.
   const decided = r.decisions.some((d) => d.slot === reviewSlot);
+  // Without a passed test-set run flow-control refuses approval and activation (ADR 0083).
+  const shut = r.evaluation !== null && !r.evaluation.open;
+  const missing = shut ? (
+    <p id={MISSING_ID}>
+      {text(lang, r.state === "approved" ? "evaluation.shutActivate" : "evaluation.shutApprove")} <a href="#review-evaluation">{text(lang, "evaluation.toRun")}</a>
+    </p>
+  ) : null;
 
   const finish = (answer: Result<Release>) => {
     setBusy(false);
@@ -214,8 +333,18 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
       // Read the release again: the answer of a decision carries no compare.
       load();
     } else {
-      setRefusal({ status: answer.status, code: answer.code });
+      setRefusal(answer);
     }
+  };
+  const onEvaluate = () => {
+    setBusy(true);
+    void test(r.id, csrf).then((answer) => {
+      setBusy(false);
+      setRefusal(answer.kind === "ok" ? null : answer);
+      if (answer.kind === "ok") {
+        load();
+      }
+    });
   };
   const onDecide = (decision: "approve" | "reject") => {
     setBusy(true);
@@ -230,7 +359,7 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
         setVersion(answer.value);
         load();
       } else {
-        setRefusal({ status: answer.status, code: answer.code });
+        setRefusal(answer);
       }
     });
   };
@@ -281,6 +410,16 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
         </details>
       </Card>
       {r.modelDependent.length > 0 && <ModelNotice lang={lang} steps={r.modelDependent} />}
+      {r.evaluation !== null && (
+        <EvaluationCard
+          lang={lang}
+          evaluation={r.evaluation}
+          author={r.submitterName}
+          pending={r.state === "submitted" || r.state === "approved"}
+          busy={busy}
+          onStart={onEvaluate}
+        />
+      )}
       {r.decisions.length > 0 && (
         <Card title={text(lang, "review.decisions")} id="review-decisions">
           <Decisions lang={lang} decisions={r.decisions} />
@@ -291,9 +430,9 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
         <ErrorBlock
           lang={lang}
           parts={{
-            what: text(lang, "action.refused"),
+            what: refusal.title ?? text(lang, "action.refused"),
             consequence: text(lang, "consequence.notChanged"),
-            todo: text(lang, "action.reloadPage"),
+            todo: refusal.next ?? text(lang, "action.reloadPage"),
             reference: refusal.code,
           }}
         />
@@ -306,8 +445,16 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
             </label>
             <textarea id="review-reason" rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
+          {missing}
           <div className={classes.formActions}>
-            <button type="button" className={classes.btn} data-pk-variant="primary" disabled={busy} onClick={() => setAsking({ kind: "approve" })}>
+            <button
+              type="button"
+              className={classes.btn}
+              data-pk-variant="primary"
+              disabled={busy || shut}
+              aria-describedby={shut ? MISSING_ID : undefined}
+              onClick={() => setAsking({ kind: "approve" })}
+            >
               {text(lang, "review.approve")}
             </button>
             <button
@@ -324,10 +471,20 @@ export function ReviewPage({ lang, csrf, releaseId, slot, read = getRelease, sen
       )}
       {r.state === "approved" && !r.mayActivate && <p>{text(lang, "review.activateBy")}</p>}
       {r.state === "approved" && r.mayActivate && (
-        <div className={classes.formActions}>
-          <button type="button" className={classes.btn} data-pk-variant="primary" disabled={busy} onClick={() => setAsking({ kind: "activate" })}>
-            {text(lang, "review.activate")}
-          </button>
+        <div>
+          {missing}
+          <div className={classes.formActions}>
+            <button
+              type="button"
+              className={classes.btn}
+              data-pk-variant="primary"
+              disabled={busy || shut}
+              aria-describedby={shut ? MISSING_ID : undefined}
+              onClick={() => setAsking({ kind: "activate" })}
+            >
+              {text(lang, "review.activate")}
+            </button>
+          </div>
         </div>
       )}
       {asking?.kind === "approve" && (

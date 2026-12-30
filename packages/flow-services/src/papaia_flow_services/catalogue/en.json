@@ -802,7 +802,7 @@
  "FLOW-RELEASE-LLM-EVALUATION-REQUIRED": {
   "text": "No passed test-set run exists for this release.",
   "cause": "Prompt, model route and test set are pinned in the lock file; only a passed run against exactly these pins allows the approval.",
-  "next": "Start the test-set run and wait for its result."
+  "next": "Open the review page of the version, from the editor with “To the review page” or under “My tasks”, and choose “Start test-set run” there; on the command line use “flow release evaluate”. The approval is possible once the run passed."
  },
  "FLOW-RELEASE-LLM-EVALUATION-STANDIN": {
   "text": "The test-set run used a stand-in, not the model.",

@@ -243,7 +243,16 @@ it show "–".
   "Sie können Ihre eigene Version nicht prüfen. Es wurde nichts geändert." /
   "Bitten Sie eine zweite Person mit der Rolle Flow-Prüfer um die Prüfung.".
   A reviewed version is activated with "Jetzt aktivieren"; running runs end
-  on their start version.
+  on their start version. A version with a model step has the card
+  "Prüfsatz-Lauf des Modells" (ADR 0083, #262): whether the run is
+  missing, waits, runs, passed or did not pass, and the test cases that failed
+  with the check each missed; an answer of the model is never shown. Whoever
+  may edit the workflow starts the run with "Prüfsatz-Lauf starten"; everybody
+  else reads who can. The page follows the run by itself. Until it passed,
+  "Freigeben" and "Jetzt aktivieren" are disabled and say why; "Ablehnen"
+  stays possible. Where no run can help (no model route, a prompt that reads
+  run data, no test set) the card says what to change instead of offering one.
+  The editor links the page of a submitted version with "Zur Prüfseite".
 - `/workflows/{name}/versions`: every version without a time limit, compare
   of two versions, "Wiederherstellen" submits the content of a version as a
   new draft under a new number that needs a review; the active version stays

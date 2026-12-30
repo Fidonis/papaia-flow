@@ -32,6 +32,12 @@ file mirrors the published releases.
   error in the expression (`FLOW-EXPR-FAILED`). After a time limit the page
   offers "Noch einmal starten", and it no longer says that no step ran when an
   expression of a later step failed (#242).
+- The review page of a version with a model step shows its test-set run:
+  missing, waiting, running, passed or not passed, with the test cases that
+  failed. Whoever may edit the workflow starts the run there; until now only the
+  command line could. "Freigeben" and "Jetzt aktivieren" stay shut and say why
+  until the run passed, the editor links the page of a submitted version, and
+  the refusal names the place (#262).
 
 ## [0.3.0] - 2026-12-29
 
