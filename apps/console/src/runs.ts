@@ -86,6 +86,10 @@ export interface Run {
   readonly decisions?: readonly Decision[];
   /** Waiting approvals no active person can decide any more (FLO-30). */
   readonly unreachable?: readonly Unreachable[];
+  /** The step the run failed at, also when it failed before the step began (no row). */
+  readonly failedStep?: string | null;
+  /** The class of the run's error (`expression`, `invalid_input`, …); a code, never a message. */
+  readonly errorClass?: string | null;
 }
 
 /** A waiting approval whose groups, roles and persons reach nobody now (FLO-30). */
@@ -287,9 +291,21 @@ const NOTE_NAME = /^[a-z][a-z0-9_-]{0,62}$/;
 const NOTES_MAX = 10;
 const NOTE_LENGTH = 200;
 
+/**
+ * Whether a value is the outline flow-api gives in the redacted view instead
+ * of a value: its type and size, a hash of longer texts (`guard.redact`).
+ */
+export function isOutline(value: unknown): boolean {
+  if (!isFields(value) || typeof value.type !== "string" || typeof value.size !== "number") {
+    return false;
+  }
+  return Object.keys(value).every((key) => key === "type" || key === "size" || key === "sha256");
+}
+
 /** The notes of a run that are text; a redacted note shows no text and is left out. */
 function notesOf(value: unknown): Readonly<Record<string, string>> {
-  if (!isFields(value)) {
+  // Redacted, even a run without notes has an outline (`{"type": "null", …}`), not a note "type".
+  if (!isFields(value) || isOutline(value)) {
     return {};
   }
   const out: Record<string, string> = {};
@@ -300,6 +316,10 @@ function notesOf(value: unknown): Readonly<Record<string, string>> {
   }
   return out;
 }
+
+// A step's path in the run (`check[0]/too-high`) and the class of an error, as flow-api names them.
+const STEP_PATH = /^[A-Za-z0-9_\-[\]/.]{1,300}$/;
+const ERROR_CLASS = /^[a-z][a-z0-9_]{0,39}$/;
 
 export function parseRun(body: unknown): Run | null {
   if (!isFields(body)) {
@@ -349,8 +369,11 @@ export function parseRun(body: unknown): Run | null {
     technical: body.technical === true,
     decisions: parseDecisions(body.decisions),
     unreachable: parseUnreachable(body.unreachable_approvals),
+    failedStep: typeof body.failed_step === "string" && STEP_PATH.test(body.failed_step) ? body.failed_step : null,
+    errorClass: typeof body.error_class === "string" && ERROR_CLASS.test(body.error_class) ? body.error_class : null,
   };
 }
+
 
 // -- the run tree (FLOW-066) --------------------------------------------------------
 
@@ -427,12 +450,17 @@ export function parseTree(value: unknown): RunTree | null {
   }
 }
 
-/** The title of each trigger and step of the run tree by its id; the id where it names none. */
-export function stepTitles(tree: RunTree): Map<string, string> {
+/**
+ * The name of each trigger and step of the run tree by its id: its title,
+ * else the name of its block in the catalogue (as the editor names it),
+ * else its id.
+ */
+export function stepTitles(tree: RunTree, blockName: (type: string) => string | undefined = () => undefined): Map<string, string> {
   const out = new Map<string, string>();
   const visit = (nodes: readonly TreeNode[]): void => {
     for (const node of nodes) {
-      out.set(node.id, node.title ?? node.id);
+      const title = typeof node.title === "string" ? node.title.trim() : "";
+      out.set(node.id, title !== "" ? title : (blockName(node.type) ?? node.id));
       for (const value of Object.values(node)) {
         if (!Array.isArray(value)) {
           continue;

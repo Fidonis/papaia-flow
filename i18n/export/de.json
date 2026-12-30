@@ -570,6 +570,26 @@
     "kind": "text"
   },
   {
+    "key": "console.run.noSteps",
+    "text": "Es hat kein Schritt begonnen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.notStarted",
+    "text": "Der Schritt hat nicht begonnen: Der Lauf hielt an, bevor er ihn ausführte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.openInEditor",
+    "text": "Im Editor an diesem Schritt öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.openAtStep",
+    "text": "„{step}“ im Editor öffnen",
+    "kind": "text"
+  },
+  {
     "key": "console.run.none",
     "text": "–",
     "kind": "text"
@@ -840,6 +860,16 @@
     "kind": "text"
   },
   {
+    "key": "console.consequence.stoppedAt",
+    "text": "Der Lauf hat dort angehalten; dieser Schritt und die folgenden liefen nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.beforeStep",
+    "text": "Der Schritt „{step}“ konnte nicht beginnen.",
+    "kind": "text"
+  },
+  {
     "key": "console.consequence.ended",
     "text": "Das ist im Ablauf so gebaut; kein Schritt ist kaputt, und Wiederholen würde wieder dort enden.",
     "kind": "text"
@@ -868,6 +898,56 @@
     "key": "console.next.askOperator",
     "text": "Fragen Sie den Betrieb von Flow.",
     "kind": "message"
+  },
+  {
+    "key": "console.next.fixInEditor",
+    "text": "Öffnen Sie den Schritt im Editor, prüfen Sie seine Werte und testen Sie mit den Daten dieses Laufs.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.fixInEditorNoData",
+    "text": "Öffnen Sie den Schritt im Editor und prüfen Sie seine Werte.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.invalidInput",
+    "text": "Das Zielsystem hat die Werte des Schritts nicht angenommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.auth",
+    "text": "Die Anmeldung beim Zielsystem ist gescheitert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.forbidden",
+    "text": "Das Zielsystem hat den Zugriff verweigert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.notFound",
+    "text": "Das Zielsystem kennt das Gesuchte nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.timeout",
+    "text": "Das Zielsystem hat nicht rechtzeitig geantwortet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.rateLimited",
+    "text": "Das Zielsystem hat zu viele Anfragen gemeldet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.providerUnavailable",
+    "text": "Die Anbindung ist gerade nicht erreichbar.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.llmBudget",
+    "text": "Das Budget für Modellaufrufe ist aufgebraucht.",
+    "kind": "text"
   },
   {
     "key": "console.next.ended",
@@ -6786,7 +6866,12 @@
   },
   {
     "key": "console.payload.tryInEditor",
-    "text": "Im Editor mit diesen Daten testen",
+    "text": "Mit den Daten dieses Laufs testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.tryNeedsValues",
+    "text": "Mit den Daten dieses Laufs testen geht nur mit Einsicht in seine Werte; Ihre Rolle sieht sie nicht.",
     "kind": "text"
   },
   {
@@ -8032,6 +8117,11 @@
   {
     "key": "console.editor.guardedName",
     "text": "Abgesichert: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.stepGone",
+    "text": "Den Schritt „{step}“ gibt es im Entwurf nicht mehr; der Lauf nutzte eine frühere Version.",
     "kind": "text"
   },
   {

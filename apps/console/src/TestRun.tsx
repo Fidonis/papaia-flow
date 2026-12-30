@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text, type TextKey } from "./i18n";
+import { CLASS_FAILURES } from "./failureWords";
 import { TRIAL_POLL_MS } from "./trialPoll";
 import { Alert, Badge, Card, Loading, Message, Reference, type Tone } from "./kit";
 import {
@@ -98,16 +99,6 @@ const READ_FAILURES: Readonly<Record<string, TextKey>> = {
   "FLOW-MODEL-CLASS-INVALID": "trial.modelRoute",
   "FLOW-MODEL-ROUTE-CLASS-UNKNOWN": "trial.modelRoute",
   "FLOW-OUTPUT-INVALID": "trial.modelOutputInvalid",
-};
-
-// A class names the reason more exactly than the code of a model step.
-const CLASS_FAILURES: Readonly<Record<string, TextKey>> = {
-  model_route_unknown: "trial.modelUnknown",
-  model_route_forbidden: "trial.modelRoute",
-  model_class: "trial.modelRoute",
-  model_routes_unknown: "trial.modelNoRoutes",
-  model_tools: "trial.modelTools",
-  gateway_refused: "trial.modelRefused",
 };
 
 export function failure(lang: Language, step: TrialStep): string {

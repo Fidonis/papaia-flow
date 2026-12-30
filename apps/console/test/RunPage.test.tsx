@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RunPage, stopMessage } from "../src/RunPage";
+import { NO_NAMES } from "../src/blockNames";
+import { RunPage, stepRows, stopMessage } from "../src/RunPage";
 import type { DetailsAnswer, RunAnswer, Run, RunDetails, RunStep } from "../src/runs";
 
 afterEach(cleanup);
@@ -51,7 +52,7 @@ function run(extra: Partial<Run> = {}): Run {
 
 function shown(answer: RunAnswer, extra: Partial<Parameters<typeof RunPage>[0]> = {}) {
   const read = vi.fn(async () => answer);
-  render(<RunPage lang="de" runId="42" csrf="c" read={read} {...extra} />);
+  render(<RunPage lang="de" runId="42" csrf="c" read={read} names={async () => NO_NAMES} {...extra} />);
   return { read };
 }
 
@@ -673,5 +674,111 @@ describe("the step inspector of the run view", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// Debugging from a failed run (feedback 2026-12-30): the run of the field
+// failed at its first step before that step began, since a value of its
+// settings could not be computed; flow-api named the step only beside the run.
+describe("debugging a failed run", () => {
+  const TREE_UNTITLED = {
+    triggers: [{ id: "von-hand", type: "manual@1" }],
+    steps: [
+      { id: "pruefen", type: "soap/lookup@1" },
+      { id: "ablegen", type: "files/write_file@1" },
+    ],
+  };
+  const NAMES: Record<string, string> = { "manual@1": "Von Hand starten", "soap/lookup@1": "SOAP-Abfrage", "files/write_file@1": "Datei schreiben" };
+  const before = (extra: Partial<Run> = {}): Run =>
+    run({
+      workflow: "ust-id",
+      state: "failed",
+      steps: [],
+      tree: TREE_UNTITLED,
+      failedStep: "pruefen",
+      errorClass: "expression",
+      problem: { code: "FLOW-STEP-FAILED", attempts: 0, next: "ask_operator", step: "", reason: null },
+      ...extra,
+    });
+  const named = { names: async () => (type: string) => NAMES[type] };
+
+  it("names steps without a title by their block, as the editor does", async () => {
+    shown({ kind: "found", run: before() }, named);
+    const table = await screen.findByRole("table", { name: "Schritte" });
+    expect(await within(table).findByRole("button", { name: "SOAP-Abfrage" })).toBeTruthy();
+    expect(within(table).queryByRole("button", { name: "pruefen" })).toBeNull();
+  });
+
+  it("names the step a run failed at before it began, in plain words, with the editor as next step", async () => {
+    shown({ kind: "found", run: before() }, named);
+    const alert = await screen.findByRole("alert");
+    await within(alert).findByRole("link", { name: "„SOAP-Abfrage“ im Editor öffnen" });
+    expect(alert.querySelector('[data-pk-part="what"]')?.textContent).toBe(
+      "Der Schritt „SOAP-Abfrage“ konnte nicht beginnen. Ein Wert im Schritt lässt sich mit dieser Eingabe nicht berechnen. Der Lauf hat dort angehalten; dieser Schritt und die folgenden liefen nicht.",
+    );
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toBe(
+      "Öffnen Sie den Schritt im Editor, prüfen Sie seine Werte und testen Sie mit den Daten dieses Laufs.",
+    );
+    expect(within(alert).getByRole("link", { name: "„SOAP-Abfrage“ im Editor öffnen" }).getAttribute("href")).toBe("/workflows/ust-id/edit?step=pruefen");
+  });
+
+  it("shows the step the run stopped at as an open row instead of an empty table", async () => {
+    shown({ kind: "found", run: before() }, named);
+    const table = await screen.findByRole("table", { name: "Schritte" });
+    const row = await within(table).findByRole("button", { name: "SOAP-Abfrage", expanded: true });
+    const panel = document.getElementById(row.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(within(panel).getByText("Ein Wert im Schritt lässt sich mit dieser Eingabe nicht berechnen.")).toBeTruthy();
+    expect(within(panel).getByText(/hat nicht begonnen/)).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "Im Editor an diesem Schritt öffnen" }).getAttribute("href")).toBe("/workflows/ust-id/edit?step=pruefen");
+    // One row, and the details of the open step below it.
+    expect(column("Zustand")).toEqual(["Fehlgeschlagen", ""]);
+  });
+
+  it("links every step to its place in the editor, a step in a branch by its own id", async () => {
+    const steps = [step("write/check", { status: "failed", problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "check_input" } })];
+    shown({ kind: "found", run: run({ workflow: "angebot", state: "failed", steps, problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "check_input", step: "write/check" } }) });
+    const table = await screen.findByRole("table", { name: "Schritte" });
+    expect(within(table).getByRole("link", { name: "Im Editor an diesem Schritt öffnen" }).getAttribute("href")).toBe("/workflows/angebot/edit?step=check");
+  });
+
+  it("offers the test with the run's data at once, at the failed step, where the person sees the values", async () => {
+    window.sessionStorage.clear();
+    shown({ kind: "found", run: before({ input: { id: "DE123" } }) }, named);
+    const alert = await screen.findByRole("alert");
+    const test = within(alert).getByRole("link", { name: "Mit den Daten dieses Laufs testen" });
+    expect(test.getAttribute("href")).toBe("/workflows/ust-id/edit?step=pruefen");
+    fireEvent.click(test);
+    expect(window.sessionStorage.getItem("flow-trial-input:ust-id")).toBe('{"id":"DE123"}');
+    window.sessionStorage.clear();
+  });
+
+  it("says why there is no test with the run's data in the redacted view, and hands no outline over", async () => {
+    window.sessionStorage.clear();
+    const outline = { id: { type: "string", size: 36, sha256: "0".repeat(64) } };
+    shown({ kind: "found", run: before({ payloadView: "redacted", input: outline }) }, named);
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link", { name: "Mit den Daten dieses Laufs testen" })).toBeNull();
+    expect(within(alert).getByText(/Ihre Rolle sieht sie nicht/)).toBeTruthy();
+    expect(alert.querySelector('[data-pk-part="todo"]')?.textContent).toBe("Öffnen Sie den Schritt im Editor und prüfen Sie seine Werte.");
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("says that no step began instead of an empty table", async () => {
+    shown({ kind: "found", run: run({ state: "running", steps: [] }) });
+    expect(await screen.findByText("Es hat kein Schritt begonnen.")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Schritte" })).toBeNull();
+  });
+
+  it("adds no row for a run that has a row for its failed step or did not fail", () => {
+    const failing = run({ state: "failed", failedStep: "ablegen", problem: { code: "FLOW-STEP-FAILED", attempts: 1, next: "ask_operator", step: "ablegen" } });
+    expect(stepRows(failing).rows).toHaveLength(2);
+    expect(stepRows(run({ state: "paused", steps: [], failedStep: "x" })).rows).toHaveLength(0);
+  });
+
+  it("shows the head as one band of facts with the refresh at its end", async () => {
+    shown({ kind: "found", run: run() });
+    const head = (await screen.findByText("Version 3")).closest(".flow-run-head") as HTMLElement;
+    expect(within(head).getByRole("button", { name: "Aktualisieren" })).toBeTruthy();
+    expect([...head.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Ablauf", "Version", "Zustand", "Herkunft", "Läuft als", "Gestartet"]);
   });
 });

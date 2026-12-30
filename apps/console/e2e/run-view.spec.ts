@@ -136,3 +136,33 @@ test("Fortsetzen asks in the kit's dialog and ends the held run without a second
   await expect(page.getByRole("button", { name: "Fortsetzen" })).toHaveCount(0);
   expect(continued).toHaveLength(1);
 });
+
+// Debugging (feedback 2026-12-30): run 9 failed at its step "done" before
+// that step began. The page names the step by its block, says why in plain
+// words and takes the person to the step in the editor with the run's data.
+test("a run that failed before its step began leads to that step in the editor, with its data", async ({ page }) => {
+  await signIn(page, "Anna Albrecht", "/runs/9");
+  const error = page.locator(".pk-error");
+  await expect(error).toContainText("konnte nicht beginnen. Ein Wert im Schritt lässt sich mit dieser Eingabe nicht berechnen.");
+  // Steps without a title carry the name of their block, not their id.
+  const steps = page.getByRole("table", { name: "Schritte" });
+  await expect(steps.getByRole("button", { name: "pruefen", exact: true })).toHaveCount(0);
+  // The step the run stopped at has a row, open, with its reason and the way to the editor.
+  const failed = steps.locator("tr.flow-run-step-problem button");
+  await expect(failed).toHaveAttribute("aria-expanded", "true");
+  const panel = steps.locator(`#${await failed.getAttribute("aria-controls")}`);
+  await expect(panel).toContainText("Der Schritt hat nicht begonnen");
+  await expect(panel.getByRole("link", { name: "Im Editor an diesem Schritt öffnen" })).toHaveAttribute("href", "/workflows/antrag/edit?step=done");
+  // One click from the error: the editor at the step, the run's input handed over.
+  await error.getByRole("link", { name: "Mit den Daten dieses Laufs testen" }).click();
+  await expect(page.getByRole("form", { name: "Einstellungen für Ablegen" })).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("the redacted view says why it offers no test with the run's data and shows no stray outline", async ({ page }) => {
+  await signIn(page, "Dana Dietrich", "/runs/9");
+  const error = page.locator(".pk-error");
+  await expect(error).toContainText("Ihre Rolle sieht sie nicht");
+  await expect(error.getByRole("link", { name: "Mit den Daten dieses Laufs testen" })).toHaveCount(0);
+  await expect(page.locator(".flow-run-notes")).toHaveCount(0);
+});

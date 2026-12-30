@@ -21,6 +21,8 @@ export interface RunTreeProps {
   readonly tree: Tree;
   /** The state badge of a step of the run, or null when the run did not pass it. */
   readonly badge: (stepId: string) => ReactNode | null;
+  /** The name of each step by its id (title, else the block's name); the titles of the tree without. */
+  readonly names?: ReadonlyMap<string, string> | undefined;
 }
 
 interface Shown {
@@ -82,8 +84,8 @@ const REFIT = { padding: 0.1 } as const;
 
 const NODE_TYPES = { step: StepNode, joint: JointNode };
 
-export function RunTree({ lang, tree, badge }: RunTreeProps): ReactElement {
-  const shown = useMemo<Shown>(() => ({ lang, names: stepTitles(tree), badge }), [lang, tree, badge]);
+export function RunTree({ lang, tree, badge, names }: RunTreeProps): ReactElement {
+  const shown = useMemo<Shown>(() => ({ lang, names: names ?? stepTitles(tree), badge }), [lang, tree, badge, names]);
   const { nodes, edges, size } = useMemo(() => {
     const computed = layout(treeDefinition(tree));
     const flowNodes: Node[] = computed.nodes.map((n) => ({
