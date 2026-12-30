@@ -891,7 +891,7 @@
   "editor.picker.own": "Enter your own number for “{field}”",
   "admin.saved": "Saved.",
   "admin.failed": "That did not work. Reload the page and try again.",
-  "admin.settings.details": "Connected services",
+  "admin.settings.details": "Details",
   "admin.connections.title": "Connections",
   "admin.connections.description": "Connections to targets outside the catalog. A secret can be entered but never read again.",
   "admin.connections.empty": "There is no connection yet.",

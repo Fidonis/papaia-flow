@@ -19,6 +19,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Settings: the connected services span the width as plain rows with their
+  name, a quiet note and the state as a badge; the approval cards stand side
+  by side below.
 - Test run: a step whose answer the person's role may not see (flow-admin
   sees no payloads) says that the answer is hidden instead of "Keine Werte".
 - Test run: a model step no longer fails with "A test run never writes,

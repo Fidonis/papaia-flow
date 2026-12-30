@@ -26,7 +26,7 @@ import {
   type Services,
 } from "./adminApi";
 import type { Fetch } from "./api";
-import { Refused } from "./Admin";
+import { Refused, SERVICE_TONES } from "./Admin";
 import { Confirm } from "./Confirm";
 import { CopyButton } from "./Copy";
 import { csvChecksum, downloadCsv, toCsv } from "./csv";
@@ -350,14 +350,6 @@ export function ConnectionsPage({ lang, csrf, fetcher }: AdminPageProps) {
 }
 
 // -- Angebundene Dienste -------------------------------------------------------------
-
-const SERVICE_TONES: Readonly<Record<string, Tone>> = {
-  connected: "success",
-  disturbed: "error",
-  not_connected: "neutral",
-  not_configured: "warning",
-  absent: "neutral",
-};
 
 export function ServicesPage({ lang, fetcher }: Omit<AdminPageProps, "csrf">) {
   const load = useCallback(() => services(lang, fetcher), [lang, fetcher]);

@@ -133,6 +133,10 @@ def _line(
             "en": f"{name_en}: {state_en}{more[1]}",
         },
     }
+    if more[0]:
+        # What the state means, apart from the name and the state, for the
+        # settings page that shows the state as a badge.
+        line["note"] = {"de": more[0].lstrip(".; "), "en": more[1].lstrip(".; ")}
     if reason is not None:
         why_de, why_en = REASONS[reason]
         line["state"] = "disturbed"

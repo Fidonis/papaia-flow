@@ -8,7 +8,8 @@ import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
 import { ApprovalRulesCard } from "./ApprovalRules";
 import { text } from "./i18n";
-import { Alert, ButtonLink, Card, Dl, Empty, Grid, List, ListRow, Loading, Message, Section, StatePage } from "./kit";
+import type { TextKey } from "./i18n";
+import { Alert, Badge, ButtonLink, Card, Dl, Empty, Loading, Message, Section, StatePage, type Tone } from "./kit";
 import { AccountUseDialog, accountRightOps, type AccountRightOps } from "./ServiceAccountUse";
 import { serviceAccounts, settings, type Loaded, type ServiceAccount, type Settings } from "./startApi";
 
@@ -110,6 +111,15 @@ export interface SettingsProps extends AdminProps {
   readonly csrf?: string | undefined;
 }
 
+/** The tone of a service's state badge, here and on the page of the services. */
+export const SERVICE_TONES: Readonly<Record<string, Tone>> = {
+  connected: "success",
+  disturbed: "error",
+  not_connected: "neutral",
+  not_configured: "warning",
+  absent: "neutral",
+};
+
 export function SettingsPage({ lang, fetcher, csrf }: SettingsProps) {
   const [load] = useState(() => () => settings(lang, fetcher));
   const state = useLoaded<Settings>(load);
@@ -119,7 +129,7 @@ export function SettingsPage({ lang, fetcher, csrf }: SettingsProps) {
   // The composed page "settings" of the kit: the groups as cards; the
   // person's own settings are Mein Bereich's, named in the foot.
   return (
-    <Grid>
+    <div className="flow-settings">
       <Card
         title={text(lang, "admin.settings.services")}
         id="settings-services"
@@ -134,11 +144,23 @@ export function SettingsPage({ lang, fetcher, csrf }: SettingsProps) {
             <Empty text={text(lang, "admin.settings.none")} symbol="data" />
           )
         ) : (
-          <List label={text(lang, "admin.settings.services")}>
-            {state.value.services.map((s) => (
-              <ListRow key={s.id} primary={s.text} symbol="data" />
-            ))}
-          </List>
+          <ul className="flow-settings-services" aria-label={text(lang, "admin.settings.services")}>
+            {state.value.services.map((s) =>
+              s.name === null || s.state === null ? (
+                <li key={s.id}>
+                  <span className="flow-settings-service">{s.text}</span>
+                </li>
+              ) : (
+                <li key={s.id} data-service={s.id}>
+                  <span className="flow-settings-service">
+                    {s.name}
+                    {s.note !== "" && <span className="flow-settings-note">{s.note}</span>}
+                  </span>
+                  <Badge text={text(lang, `admin.services.state.${s.state}` as TextKey)} tone={SERVICE_TONES[s.state] ?? "neutral"} />
+                </li>
+              ),
+            )}
+          </ul>
         )}
       </Card>
       <Card title={text(lang, "admin.approvals.title")} id="settings-approvals" foot={text(lang, "admin.approvals.source")}>
@@ -153,6 +175,6 @@ export function SettingsPage({ lang, fetcher, csrf }: SettingsProps) {
         />
       </Card>
       <ApprovalRulesCard lang={lang} csrf={csrf} fetcher={fetcher} />
-    </Grid>
+    </div>
   );
 }

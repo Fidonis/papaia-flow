@@ -49,10 +49,18 @@ export interface ServiceAccount {
   readonly workflows: readonly string[];
 }
 
+export type ServiceState = "connected" | "not_connected" | "not_configured" | "absent" | "disturbed";
+
 export interface Service {
   readonly id: string;
   readonly text: string;
+  /** Name, state and what the state means, when the report gives them: the page shows the state as a badge. */
+  readonly name: string | null;
+  readonly state: ServiceState | null;
+  readonly note: string;
 }
+
+const SERVICE_STATES: ReadonlySet<string> = new Set(["connected", "not_connected", "not_configured", "absent", "disturbed"]);
 
 /** The settings of a release in force (FLO-58-A2): flow-control follows the
  * platform and the operation; anything but "off" is shown as on. */
@@ -286,7 +294,20 @@ export function readSettings(body: Record<string, unknown>, lang: Language): Set
       const s = record(raw);
       const id = s === null ? null : str(s.id);
       const line = s === null ? null : inLang(s.text, lang);
-      return id === null || line === null ? [] : [{ id, text: line }];
+      if (id === null || line === null) {
+        return [];
+      }
+      const state = str(s?.state);
+      const reason = record(s?.reason);
+      return [
+        {
+          id,
+          text: line,
+          name: inLang(s?.name, lang),
+          state: state !== null && SERVICE_STATES.has(state) ? (state as ServiceState) : null,
+          note: (reason === null ? inLang(s?.note, lang) : inLang(reason, lang)) ?? "",
+        },
+      ];
     }),
   };
 }

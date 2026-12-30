@@ -135,6 +135,22 @@ def test_every_line_is_there_in_english_and_differs_from_german() -> None:
         assert service["text"]["en"] != service["text"]["de"]
 
 
+def test_what_a_state_means_stands_apart_from_name_and_state() -> None:
+    """The settings page shows the state as a badge and the rest as a note."""
+    report = connected_services.report(stack=False, model_gateway=False)
+    lines = {s["id"]: s for s in report["services"]}
+    assert lines["catalog"]["note"] == {
+        "de": "Es stehen nur eingebaute Bausteine zur Verfügung.",
+        "en": lines["catalog"]["note"]["en"],
+    }
+    assert lines["manager"]["note"]["de"] == "Ereignisse gehen an den Export"
+    assert "note" not in lines["studio"]
+    for line in lines.values():
+        if "note" in line:
+            assert line["text"]["de"].endswith(line["note"]["de"])
+            assert line["text"]["en"].endswith(line["note"]["en"])
+
+
 def test_states_are_a_closed_set() -> None:
     states = {
         s["id"]: s["state"]
@@ -169,8 +185,8 @@ def test_the_stack_names_only_the_source_of_the_notification_preference() -> Non
 def test_no_line_points_into_another_module() -> None:
     """FLO-24-A4: a notice names a missing service, it never links to it."""
     for service in connected_services.report(stack=False, model_gateway=False)["services"]:
-        assert set(service) == {"id", "name", "state", "text"}
-        for text in service["text"].values():
+        assert set(service) - {"note"} == {"id", "name", "state", "text"}
+        for text in [*service["text"].values(), *service.get("note", {}).values()]:
             assert "http" not in text and "/" not in text
 
 

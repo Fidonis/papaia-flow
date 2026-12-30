@@ -4461,7 +4461,7 @@
   },
   {
     "key": "console.admin.settings.details",
-    "text": "Connected services",
+    "text": "Details",
     "kind": "button"
   },
   {
