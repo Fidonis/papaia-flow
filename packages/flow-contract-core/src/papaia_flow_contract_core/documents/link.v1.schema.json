@@ -217,7 +217,7 @@
           ]
         },
         "server": {
-          "description": "via tools: name of the tool server.",
+          "description": "via tools: name of the tool server. via rest without base_url: name of the catalog entry whose address flow-control hands over with each call (ADR 0227).",
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
         },
@@ -242,15 +242,27 @@
           ]
         },
         "path": {
-          "description": "via rest: the one path that is called.",
+          "description": "via rest: the one path that is called; a segment {name} is filled from the input field of that name and that field leaves the body (ADR 0227).",
           "type": "string",
           "maxLength": 512,
-          "pattern": "^(?!.*/\\.\\.?(/|$))(/[A-Za-z0-9._~-]+)+/?$"
+          "pattern": "^(?!.*/\\.\\.?(/|$))(/([A-Za-z0-9._~-]+|\\{[A-Za-z_][A-Za-z0-9_]{0,63}\\}))+/?$"
         },
         "operation": {
           "description": "via rest: optional operation id of the application's own interface description.",
           "type": "string",
           "maxLength": 128
+        },
+        "run_fields": {
+          "description": "via rest: fields of the body that Flow fills from the run and the author never sets (ADR 0227): data_class is the data class of the run.",
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "enum": [
+              "data_class"
+            ]
+          }
         },
         "identity": {
           "enum": [
@@ -358,6 +370,11 @@
                   "required": [
                     "operation"
                   ]
+                },
+                {
+                  "required": [
+                    "run_fields"
+                  ]
                 }
               ]
             }
@@ -376,22 +393,24 @@
           },
           "then": {
             "required": [
-              "base_url",
               "method",
               "path"
             ],
+            "oneOf": [
+              {
+                "required": [
+                  "base_url"
+                ]
+              },
+              {
+                "required": [
+                  "server"
+                ]
+              }
+            ],
             "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "server"
-                  ]
-                },
-                {
-                  "required": [
-                    "tool"
-                  ]
-                }
+              "required": [
+                "tool"
               ]
             }
           }

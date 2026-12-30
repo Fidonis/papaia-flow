@@ -179,6 +179,11 @@ class WorkerProtocol:
     # data class of the run and mode of the step give the reason or "";
     # ``resource`` says whether a run token exists for the provider (ADR 0123).
     link_refusal: LinkRefusal | None = None
+    # A REST action of a catalog link (ADR 0227): what goes with its call
+    # (``links.Links.handover``) and the address of its entry as the
+    # platform catalog names it now (``platform_catalog.LinkAddresses``).
+    link_handover: Callable[[str | None, str | None], Awaitable[dict[str, Any]]] | None = None
+    link_address: Callable[[str], str | None] | None = None
     # Custody of subject tokens (ADR 0055); None: no step of a 'caller' run
     # is handed out, the run goes to needs_reauth.
     vault: SubjectVault | None = None
@@ -311,6 +316,31 @@ class WorkerProtocol:
             step_mode(workflow.data, plan.id)["mode"],
             resource=plan.provider in self.auth.resources,
         )
+
+    async def _rest_handover(
+        self, plan: StepPlan, step_type: str, call: Call
+    ) -> tuple[Call, str | None]:
+        """A REST action of a catalog link (ADR 0227): the class of the run
+        written into the body where the action asks for it, over whatever
+        the input holds, and the address of the entry, which the bridge
+        calls unless the operator named one. Only the handed call carries
+        both; the stored call stays as planned."""
+        if self.link_handover is None or plan.provider is None or "/" not in step_type:
+            return call, None
+        capability = step_type.split("/", 1)[1].split("@", maxsplit=1)[0]
+        found = await self.link_handover(plan.provider, capability)
+        if not found:
+            return call, None
+        if "data_class" in found.get("run_fields", ()):
+            config = dict(call.config) if isinstance(call.config, dict) else {}
+            given = config.get("input")
+            config["input"] = {
+                **(given if isinstance(given, dict) else {}),
+                "data_class": call.data_class,
+            }
+            call = dataclasses.replace(call, config=config)
+        address = self.link_address(plan.provider) if self.link_address is not None else None
+        return call, address
 
     async def _section(self, claim: Claim, workflow: Any) -> bool:
         """A step of a ``caller`` run: in the caller section only within the
@@ -719,6 +749,9 @@ class WorkerProtocol:
                     config=call.config,
                 )
                 handed = dataclasses.replace(call, config=config)
+            address = None
+            if not refused and target is not None:
+                handed, address = await self._rest_handover(claim.plan, step_type, handed)
             if refused:
                 target = None
                 if len(self._denied) > INFLIGHT_MAX:
@@ -743,6 +776,9 @@ class WorkerProtocol:
                     "traceparent": claim.traceparent,
                     "token": credentials.token,
                     "context": credentials.context,
+                    # Named by flow-control from the platform catalog, never
+                    # by the step or its input (ADR 0227).
+                    **({"address": address} if address else {}),
                 }
             )
         return JSONResponse({"claims": out})

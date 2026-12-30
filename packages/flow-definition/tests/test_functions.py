@@ -248,3 +248,48 @@ def test_ical_event_takes_whole_days_and_folds_long_lines() -> None:
 def test_ical_event_refuses_what_is_not_an_appointment(event: object, message: str) -> None:
     with pytest.raises(fn.FunctionError, match=message):
         fn.ical_event(event)
+
+
+# -- entryLink (ADR 0227) ---------------------------------------------------------
+
+ENTRY = "0b9d4c1e-5f7a-4c3b-9e2d-1a2b3c4d5e6f"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"https://studio.example.com/a/dispatch/orders/{ENTRY}",
+        f"http://studio:8080/a/dispatch/orders/{ENTRY}/",
+        f"/a/dispatch/orders/{ENTRY}",
+    ],
+)
+def test_entry_link_gives_app_page_and_entry(text: str) -> None:
+    assert fn.entry_link(text) == {"app": "dispatch", "page": "orders", "entry": ENTRY}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "/a/dispatch/orders",
+        "/a/dispatch/orders/1/2",
+        "/b/dispatch/orders/1",
+        "/a/Dispatch/orders/1",
+        "/a/dispatch/orders/1?next=/x",
+        "/a/dispatch/orders/1#top",
+        "https://user@studio.example.com/a/dispatch/orders/1",
+        "/a/dispatch/../1",
+        "/a/dispatch/orders/..",
+        "/a/dispatch/orders/%2e%2e",
+        "javascript:/a/dispatch/orders/1",
+        "/prefix/a/dispatch/orders/1",
+    ],
+)
+def test_entry_link_refuses_what_is_no_address_of_an_entry(text: str) -> None:
+    with pytest.raises(fn.FunctionError, match="entryLink"):
+        fn.entry_link(text)
+
+
+def test_entry_link_is_bounded() -> None:
+    with pytest.raises(fn.FunctionError, match="exceeds"):
+        fn.entry_link("/a/dispatch/orders/" + "1" * fn.ENTRY_LINK_MAX)

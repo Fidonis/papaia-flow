@@ -11,7 +11,10 @@ functions do what a template needs without a comprehension:
 * ``htmlEscape(text)`` escapes a value for an HTML body,
 * ``icalEvent(event)`` renders one appointment as an iCalendar file
   (RFC 5545) from ``{start, end, summary}`` and optionally ``location``,
-  ``description`` and ``uid`` (ADR 0119).
+  ``description`` and ``uid`` (ADR 0119),
+* ``entryLink(link)`` takes the address of an entry of an app,
+  ``<origin>/a/<app>/<page>/<entry>``, apart into ``{app, page, entry}``
+  (ADR 0227).
 
 Every function is pure: no file, network, environment or clock. Each one
 bounds its input (``MAX_ITEMS`` items, ``MAX_COLUMNS`` columns) and its
@@ -48,7 +51,16 @@ MAX_COLUMNS = 32
 
 # Names of the functions as they appear in the checked syntax tree.
 NAMES = frozenset(
-    {"join", "base64.encode", "base64.decode", "table", "htmlTable", "htmlEscape", "icalEvent"}
+    {
+        "join",
+        "base64.encode",
+        "base64.decode",
+        "table",
+        "htmlTable",
+        "htmlEscape",
+        "icalEvent",
+        "entryLink",
+    }
 )
 
 _WHITESPACE = str.maketrans({"\r": None, "\n": None, "\t": None, " ": None})
@@ -296,6 +308,37 @@ def ical_event(event: Any) -> str:
     return "".join(part + "\r\n" for line in lines for part in _ical_fold(line))
 
 
+# -- entryLink (ADR 0227) ------------------------------------------------------------
+
+ENTRY_LINK_MAX = 2048
+# The address of an entry as an app hands it over: /a/<app>/<page>/<entry>,
+# with the bounds of an app's slug and of a page and an entry id.
+_ENTRY_PATH = re.compile(
+    r"/a/(?P<app>[a-z0-9-]{3,40})/(?P<page>[A-Za-z0-9_.:-]{1,128})"
+    r"/(?P<entry>[A-Za-z0-9_.:-]{1,128})/?"
+)
+_ORIGIN = re.compile(r"https?://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?", re.IGNORECASE)
+
+
+def entry_link(text: str) -> dict[str, str]:
+    """``{app, page, entry}`` of the address of an entry of an app: an own
+    path ``/a/<app>/<page>/<entry>`` or that path behind an ``http(s)``
+    origin. Anything else (another path, a query, a fragment, user
+    information) fails the evaluation; the message never repeats the value.
+    The parts are data: the step that uses them still checks them against
+    its schema, and the target checks the person's rights."""
+    if len(text) > ENTRY_LINK_MAX:
+        raise _too_long("entryLink")
+    path = text
+    origin = _ORIGIN.match(text)
+    if origin is not None:
+        path = text[origin.end() :]
+    found = _ENTRY_PATH.fullmatch(path)
+    if found is None or found["page"] in (".", "..") or found["entry"] in (".", ".."):
+        raise FunctionError("entryLink: not the address of an entry of an app")
+    return {"app": found["app"], "page": found["page"], "entry": found["entry"]}
+
+
 @functools.cache
 def declarations() -> tuple[cel.FunctionDecl, ...]:
     """The declarations with their implementations, for ``cel.NewEnv``."""
@@ -314,4 +357,8 @@ def declarations() -> tuple[cel.FunctionDecl, ...]:
         one("htmlTable", "html_table_list_list", [dyn_list, dyn_list], html_table),
         one("htmlEscape", "html_escape_string", [text], html_escape),
         one("icalEvent", "ical_event_map", [cel.Type.Map(text, cel.Type.DYN)], ical_event),
+        cel.FunctionDecl(
+            "entryLink",
+            [cel.Overload("entry_link_string", cel.Type.Map(text, text), [text], impl=entry_link)],
+        ),
     )

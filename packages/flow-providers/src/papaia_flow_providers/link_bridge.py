@@ -15,6 +15,16 @@ called. The input travels as the query of a reading method (scalar values
 only) or as the JSON body; it can never change the address. A redirect is
 never followed. The answer is read up to 1 MiB and no further.
 
+REST operations of the platform catalog (ADR 0227) name their entry as
+``server`` instead of a base address. The address is the one the operator
+names for that server (``FLOW_LINK_SERVERS``), else the one flow-control
+hands over with the call from the platform catalog (``address``); without
+either nothing is sent. A segment ``{name}`` of the path is filled from the
+input field of that name, percent-encoded as one segment, and the field
+leaves the body: a value cannot add a segment, a query or a fragment. The
+fields of ``run_fields`` (``data_class``) are written by flow-control from
+the run; the input is checked against the declared schema without them.
+
 Clear text. An action with the person's identity is never served over
 ``http://`` (neither its REST address nor its tool server): the token of the
 person would travel readable. Under the profile ``kritis``
@@ -181,14 +191,80 @@ async def _answer(
         return answer.status_code, content, answer.encoding or "utf-8"
 
 
-async def _rest(
+def _run_fields(action: Mapping[str, Any], data: Any) -> tuple[Any, dict[str, Any]]:
+    """The input without the fields Flow fills from the run, and those
+    fields (ADR 0227). A field that is missing or holds no data class was
+    not written by flow-control: nothing is sent."""
+    fields = [str(f) for f in action.get("run_fields", ())]
+    if not fields:
+        return data, {}
+    if not isinstance(data, Mapping):
+        raise ActionFailure("invalid_input", "value: type")
+    rest = dict(data)
+    run = {field: rest.pop(field, None) for field in fields}
+    if run.get("data_class") not in link.DATA_CLASSES:
+        raise ActionFailure("permanent", "data_class: the class of the run is missing")
+    return rest, run
+
+
+def _rest_address(
+    action: Mapping[str, Any],
+    call: Mapping[str, Any],
+    servers: Mapping[str, str],
+    *,
+    every: bool,
+) -> str:
+    """The base address of a REST action: the declared one, else the one the
+    operator names for its server, else the one flow-control handed over
+    from the platform catalog (ADR 0227)."""
+    if action.get("base_url"):
+        return str(action["base_url"])
+    server = str(action["server"])
+    url = servers.get(server) or call.get("address")
+    if not isinstance(url, str) or not url.strip():
+        raise ActionFailure("permanent", f"no address for {server}; nothing was sent")
+    url = url.strip().rstrip("/")
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        host = None
+    if (
+        host is None
+        or parts.scheme.lower() not in ("http", "https")
+        or parts.username is not None
+        or parts.password is not None
+        or parts.query
+        or parts.fragment
+    ):
+        raise ActionFailure("permanent", f"the address of {server} is not usable; nothing was sent")
+    if link.is_clear_text(url) and (every or action["identity"] == "person"):
+        raise ActionFailure(
+            "permanent",
+            f"clear text: the address of {server} is http, which never carries the token"
+            " of a person"
+            + (" nor anything under the profile kritis" if every else "")
+            + "; nothing was sent",
+        )
+    return url
+
+
+async def _rest(  # noqa: PLR0913 - the parts of one call
     http: httpx.AsyncClient,
     action: Mapping[str, Any],
     data: Any,
     bearer: str,
     call: Mapping[str, Any],
+    base: str | None = None,
+    run: Mapping[str, Any] | None = None,
 ) -> Any:
     method = str(action["method"])
+    try:
+        path, data = link.fill_path(str(action["path"]), data)
+    except ValueError as exc:
+        raise ActionFailure("invalid_input", str(exc)) from exc
+    if run:
+        data = {**data, **run}
     reads = action["effect"] == "read"
     lost = "retryable" if reads else "unknown_outcome"
     request: dict[str, Any] = {}
@@ -210,12 +286,12 @@ async def _rest(
         status, content, encoding = await _answer(
             http,
             method,
-            str(action["base_url"]) + str(action["path"]),
+            (base if base is not None else str(action["base_url"])) + path,
             request | {"headers": headers},
         )
     except httpx.ConnectError as exc:
         if _untrusted(exc):
-            raise _tls_refused(str(action["base_url"])) from exc
+            raise _tls_refused(base if base is not None else str(action["base_url"])) from exc
         raise ActionFailure("retryable", "not connected") from exc
     except httpx.HTTPError as exc:
         raise ActionFailure(lost, type(exc).__name__) from exc
@@ -261,7 +337,8 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
     readable = link.clear_text(declaration, every=every) + [
         str(a["name"])
         for a in declared.values()
-        if a["via"] == "tools"
+        if "server" in a
+        and a["server"] in servers
         and link.is_clear_text(servers[a["server"]])
         and (every or a["identity"] == "person")
     ]
@@ -288,13 +365,16 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
 
     def handler(action: Mapping[str, Any]) -> Any:
         async def run(data: Any, call: dict[str, Any]) -> Any:
-            _check_input(action, data)
             if action["via"] == "tools":
+                _check_input(action, data)
                 url = servers[action["server"]]
                 through = client(url)
                 return await _tool(through, url, action, data, _bearer(action, call))
-            through = client(str(action["base_url"]))
-            return await _rest(through, action, data, _bearer(action, call), call)
+            data, filled = _run_fields(action, data)
+            _check_input(action, data)
+            base = _rest_address(action, call, servers, every=every)
+            through = client(base)
+            return await _rest(through, action, data, _bearer(action, call), call, base, filled)
 
         return run
 

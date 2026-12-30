@@ -254,6 +254,10 @@ class ProviderCaller:
             # Named by flow-control for a delivery of an approved notification
             # channel, never by a step, its input or a connection (ADR 0120).
             body["internal_target"] = step["internal_target"]
+        if isinstance(step.get("address"), str):
+            # The address of a catalog entry for a REST action of its link,
+            # named by flow-control from the platform catalog (ADR 0227).
+            body["address"] = step["address"]
         callback_id = None
         if names[1] in target.get("async_actions", []):
             cb = await self.control.post("callbacks", {"proof": proof})
