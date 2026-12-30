@@ -520,6 +520,14 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
   const [shown, setShown] = useState<TrialShown | null>(null);
   // "Erneut testen" and "Bis hier testen": handed to the test launcher.
   const [launch, setLaunch] = useState<LaunchRequest | null>(null);
+  // The last test run stays the one to repeat after its panel closed, e.g.
+  // for a change to a step ("Schritt bearbeiten", then Ctrl+Enter).
+  const [lastRun, setLastRun] = useState<TrialShown | null>(null);
+  useEffect(() => {
+    if (shown !== null) {
+      setLastRun(shown);
+    }
+  }, [shown]);
   const ask = (until: string | null, direct: boolean) => setLaunch((before) => ({ seq: (before?.seq ?? 0) + 1, until, direct }));
   const [trialRefused, setTrialRefused] = useState(false);
   useEffect(() => {
@@ -801,7 +809,7 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
         evaluate={evaluate}
         draftActions={
           <div className="flow-editor-actions">
-          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown} definition={() => current.current} blocks={palette.blocks} request={launch} />
+          <TestLauncher lang={lang} csrf={csrf} workflow={workflow} prepare={prepare} last={shown ?? lastRun} definition={() => current.current} blocks={palette.blocks} request={launch} />
           <EditorSubmit
             lang={lang}
             csrf={csrf}
