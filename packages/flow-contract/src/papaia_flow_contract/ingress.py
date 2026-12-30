@@ -325,11 +325,15 @@ class PgIngress:
         epoch: int,
         events: list[Any],
         position: str | None = None,
+        *,
+        origin: str | None = None,
     ) -> DeliveryResult:
         """Store a batch of events and the position marker in one transaction.
 
         ``instance`` is ``None`` for pull jobs run by Flow itself; they are
-        fenced by the epoch of their poll claim (MP-f proposal 7).
+        fenced by the epoch of their poll claim (MP-f proposal 7). ``origin``
+        names the sender when it is not the provider itself: the receiver of
+        links states the entry or add-on (ADR 0230).
         """
         if len(events) > limits.BATCH_MAX_EVENTS:
             raise TooLargeError("batch_too_large", f"more than {limits.BATCH_MAX_EVENTS} events")
@@ -383,12 +387,15 @@ class PgIngress:
                     "flowtaint": "untrusted",
                 }
                 seq: int = await con.fetchval(
-                    "INSERT INTO flow_providers.events (subscription, source, event_id, envelope)"
-                    " VALUES ($1, $2, $3, $4) RETURNING seq",
+                    "INSERT INTO flow_providers.events"
+                    " (subscription, source, event_id, envelope, provider, origin)"
+                    " VALUES ($1, $2, $3, $4, $5, $6) RETURNING seq",
                     subscription,
                     event["source"],
                     event["id"],
                     envelope,
+                    sub["provider"],
+                    origin or f"provider:{sub['provider']}",
                 )
                 results[i] = EventResult(event["id"], "accepted", sequence=seq)
                 await _keep_artifacts(con, event)

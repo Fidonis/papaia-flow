@@ -51,7 +51,7 @@ only with an exchanged token to a provider with an audience. A run under
    | `identity.kind`, `identity.subject` | `person` or `service` and the subject | run identity (ADR 0133) |
    | `run` | id of the run | run |
    | `first_run` | first run of the chain (`origin_run`, ADR 0116) | run |
-   | `event.subscription`, `event.id` | the event that started the first run of the chain; absent without one | accepted event |
+   | `event.origin`, `event.provider`, `event.type`, `event.subscription`, `event.id` | the event that started the first run of the chain; absent without one | accepted event |
    | `test` | whether the call belongs to a test run | job kind |
 
 3. **Only from records of flow-control.** The values are read at the claim
@@ -61,6 +61,25 @@ only with an exchanged token to a provider with an audience. A run under
    The event is found through its sequence, which the engine keeps with the
    run, not through the run input: a person who starts a run by hand can
    write an input that looks like an event.
+   The sender chooses the id of an event, and it is unique per source only: a
+   workflow subscribed to another provider can receive the id of a message
+   it never got. So the event names its origin as well, and a provider
+   compares both. The origin is the sender by kind and unreduced name:
+   `provider:<name>`, `catalog:<entry id>`, `addon:<name>` for a `flow:`
+   section, or `link:<link name>` when a catalog link got an event in the
+   older signature profile, which names no entry.
+   `event.provider` is the registry name (`probe.items` is `probe_items`,
+   `archive-standin` is `archive_standin`) and is not unique over senders:
+   the registry refuses a *new* link whose name is taken and merges no
+   entries, but the events of a second entry `a-b` pass the approved link of
+   `a.b` when they carry its signature, a section and a catalog entry of one
+   name follow each other in the same link, and a provider may be registered
+   and approved under the name of a link. Hence the origin.
+   `event.type` is the declared event name without entry and version
+   (`item.added`), whatever the sender writes on the wire.
+   Both are written with the event when it is accepted
+   (`flow_providers.events.origin`, `.provider`), because a later deployment
+   may bind the same subscription to another provider while the event waits.
 4. **The subject is the one of the run record.** The same value as in
    `GET /runs/{id}` and in the access rules: the person as Flow knows them, or
    the account `svc-flow-<purpose>`. No name, no address, no second format.
@@ -98,7 +117,8 @@ only with an exchanged token to a provider with an audience. A run under
      follow already), or when a run as the caller was handed over, so that
      another person continues it than its record names;
    - with `run_context`, when the first run of the chain or the event is no
-     longer on record.
+     longer on record, or the event was accepted before its origin was
+     recorded.
    A compensation without a settled context fails closed in the same way.
 8. **Approved like every other registration change.** The flag stands in the
    manifest outside `metadata.version` and `spec.conformance`, so it is no
@@ -120,9 +140,10 @@ only with an exchanged token to a provider with an audience. A run under
     `run_context_missing`) before the action runs, which also covers the time
     between installing a new image and approving its manifest, and drops the
     object when the manifest does not declare it. The answers it keeps for a
-    repeated idempotency key are kept per workflow and identity for such a
-    provider; otherwise a second workflow could fetch the answer of the first
-    with its key. The conformance suite checks a declaring provider in the
+    repeated idempotency key are kept per workflow for such a provider, for
+    the chain of the run and for the identity: another workflow cannot fetch
+    an answer with the key of the first, and a run that another person
+    continues does not repeat an effect the first attempt had. The conformance suite checks a declaring provider in the
     level `core` (`run_context_required`, `run_context_accepted`).
 11. **Notifications.** A delivery goes to the shipped mail and webhook
     providers as the service identity of the notifications, not as the run.
@@ -140,8 +161,15 @@ only with an exchanged token to a provider with an audience. A run under
 - A Flow before this change refuses a manifest with `run_context`
   (`additionalProperties: false`), so such a provider needs this release.
 - Per claim of a declaring provider one read of the event, one of the first
-  run of a continued run and one of the hand-overs of a run as the caller. No
-  migration.
+  run of a continued run and one of the hand-overs of a run as the caller.
+  One additive migration of the contract tables (`0014_event_origin.sql`):
+  two empty columns, no rewrite of the table. flow-control applies it at its
+  start, so also on the restored backup of an older version. Events accepted
+  before have no origin; it is not derived from the subscription, and a step
+  that would have to name one is refused.
+- A new image that declares the need and runs before the approval refuses
+  every call, so released workflows fail at that step; approve first
+  (CHANGELOG, handbooks).
 - A replay carries a start key `replay:<sequence>:<random>`, so that its run
   knows its event before the replay is recorded.
 
@@ -155,6 +183,8 @@ only with an exchanged token to a provider with an audience. A run under
   that do not need it.
 - **A flag per action, inside the capability hash**: every change would halt
   released workflows although nothing they send changes.
+- **Name the CloudEvents source instead of the origin**: the source of a
+  subscription is named after the workflow and says nothing about who sent.
 - **Take the event from the run input**: a person can write it.
 - **Copy the event to a run repeated from the start**: flow-control has no
   record that ties the two runs, and a person decided to start it.
@@ -164,6 +194,9 @@ only with an exchanged token to a provider with an audience. A run under
 - Naming the parent of a subflow child or a chunk, once a provider needs it.
 - The console shows the manifest at the approval of a provider but does not
   yet point out this flag.
+- An action of a link gets no context: the declaration of a link has no such
+  flag, and the bridge would have nobody to hand it to.
+- The version of an event of a link is not stated.
 - Trigger calls (poll, stream) carry no context: they belong to a
   subscription, not to a run.
 

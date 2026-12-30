@@ -407,17 +407,19 @@ class Registry:
             trust_pending=approved is not None and trust != row["trust"],
         )
 
-    async def starting_event(self, run_id: int, seq: int | None) -> tuple[str, str] | None:
-        """Subscription and id of the accepted event ``seq``, or of the event
-        whose replay started ``run_id`` when no ``seq`` is known; None when
-        there is none (ADR 0230)."""
+    async def starting_event(self, run_id: int, seq: int | None) -> dict[str, str | None] | None:
+        """Origin, provider, type, subscription and id of the accepted event ``seq``,
+        or of the event whose replay started ``run_id`` when no ``seq`` is
+        known; None when there is none (ADR 0230). Origin and provider are
+        those of its acceptance, None for an event from before they were kept."""
         row = await self.pool.fetchrow(
-            "SELECT subscription, event_id FROM flow_providers.events WHERE seq = coalesce("
+            "SELECT origin, provider, envelope ->> 'type' AS type, subscription, event_id AS id"
+            " FROM flow_providers.events WHERE seq = coalesce("
             "$2::bigint, (SELECT seq FROM flow_providers.replays WHERE run_id = $1))",
             run_id,
             seq,
         )
-        return None if row is None else (row["subscription"], row["event_id"])
+        return None if row is None else dict(row)
 
     async def set_state(self, provider: str, state: str) -> None:
         await self.pool.execute(

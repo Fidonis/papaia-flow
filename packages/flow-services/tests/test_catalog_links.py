@@ -20,6 +20,7 @@ from papaia_kit import events as kit_events
 
 from papaia_flow_contract import link
 from papaia_flow_contract.ingress import PgIngress
+from papaia_flow_contract.registry import Binding
 from papaia_flow_contract.signing import sign
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_services import file_paths, governance, links, platform_catalog
@@ -633,6 +634,65 @@ def test_a_catalog_link_takes_an_event_as_the_platforms_contract_signs_it(
                     bound="probe-items/item.added",
                 )
                 assert await post(raw, dict(bound)) == (202, True)
+
+                # ADR 0230: what a provider reads of the event that started a
+                # run. The origin is the ENTRY by its id, the type is the
+                # declared name without entry and version, the id the sender's.
+                await r.registry.bind(
+                    Binding(
+                        id="sort.added",
+                        provider="probe_items",
+                        trigger="item_added",
+                        workflow="sort",
+                        folder="demo",
+                        deployment_digest="sha256:" + "a" * 64,
+                        config={},
+                        source="urn:papaia:flow:sort:added",
+                    )
+                )
+
+                async def stated(raw: bytes, headers: dict[str, str]) -> Any:
+                    assert await post(raw, headers) == (202, True)
+                    seq = await r.env.pool.fetchval("SELECT max(seq) FROM flow_providers.events")
+                    return await r.registry.starting_event(0, seq)
+
+                raw, headers = kit_delivery()
+                assert json.loads(raw)["type"] == "probe.items/item.added@1"
+                assert await stated(raw, headers) == {
+                    "origin": "catalog:probe.items",
+                    "provider": "probe_items",
+                    "type": "item.added",
+                    "subscription": "sort.added",
+                    "id": json.loads(raw)["id"],
+                }
+                # A second entry whose id gives the same link name gets no link
+                # of its own, but its events pass the approved one: the provider
+                # is the same, the origin is not.
+                cs.write(catalog, cs.entry("probe.items"), cs.entry("probe_items"))
+                assert await _paths(r, catalog).scan() == {"link.invalid": 1}
+                twin = await stated(
+                    *kit_delivery(source="probe_items", type="probe_items/item.added@1")
+                )
+                assert (twin["origin"], twin["provider"]) == ("catalog:probe_items", "probe_items")
+                # The profile before names no entry; it is not taken for one.
+                event["id"] = message_id = str(uuid.uuid4())
+                raw = json.dumps(event).encode()
+                unnamed = await stated(
+                    raw,
+                    dict(
+                        sign(
+                            raw,
+                            msg_id=message_id,
+                            timestamp=time.time(),
+                            secret=base64.b64decode(secret),
+                            bound="probe-items/item.added",
+                        )
+                    ),
+                )
+                assert (unnamed["origin"], unnamed["provider"]) == (
+                    "link:probe-items",
+                    "probe_items",
+                )
             finally:
                 evaluator.close()
 

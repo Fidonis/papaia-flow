@@ -252,6 +252,16 @@ def test_a_document_added_in_the_archive_becomes_one_note_in_the_crm(
             assert envelope["flowtaint"] == "untrusted"
             assert await w.consumer.run_once() == 2  # noqa: PLR2004
             note, audit = await w.runs()
+            # ADR 0230: the origin of an event of a section link is the add-on
+            # by its name, its type the declared name without the version.
+            view = await w.r.env.layer.run(note)
+            assert await w.r.registry.starting_event(note, view.trigger_event) == {
+                "origin": "addon:archive-standin",
+                "provider": "archive_standin",
+                "type": "document.added",
+                "subscription": f"{view.workflow}.added",
+                "id": "12:added",
+            }
             worker = await w.r.worker()
             assert await w.finished(worker, note) == "succeeded"
             assert await w.finished(worker, audit) == "succeeded"

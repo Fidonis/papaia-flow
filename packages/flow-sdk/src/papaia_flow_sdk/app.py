@@ -259,15 +259,20 @@ async def _traced(
     return answer, keep
 
 
-def _asker(call: dict[str, Any]) -> str:
-    """Workflow and identity of a call with a run context, for the memory of
-    answers: another workflow that names the same idempotency key is not
-    answered with what this one got (ADR 0230)."""
+def _scopes(name: str, key: str, call: dict[str, Any]) -> tuple[str, ...]:
+    """Where the answer for ``key`` is kept and looked for. Without a run
+    context the action and the key; with one (ADR 0230) the chain of the run,
+    so that a run another person continues finds the answer of the first
+    attempt, then the workflow with the identity. Another workflow that names
+    the same key finds neither."""
     block = call.get("run_context")
     if not isinstance(block, dict):
-        return ""
-    identity = block["identity"]
-    return json.dumps([block["workflow"], identity["kind"], identity["subject"]])
+        return (name + "\x00" + key,)
+    workflow, identity = block["workflow"], block["identity"]
+    asked: list[list[Any]] = [["identity", workflow, identity["kind"], identity["subject"]]]
+    if "first_run" in block:
+        asked.insert(0, ["chain", workflow, block["first_run"]])
+    return tuple("\x00".join((name, key, json.dumps(who))) for who in asked)
 
 
 def provider_app(  # noqa: PLR0915 - one closure per route
@@ -314,7 +319,8 @@ def provider_app(  # noqa: PLR0915 - one closure per route
     run with every call; a call without a valid one is refused with ``auth``
     and ``run_context_missing`` before a handler runs. The handler reads it with
     :func:`papaia_flow_sdk.runs.run_context`. The answers kept for a
-    repeated idempotency key are then kept per workflow and identity. A
+    repeated idempotency key are then kept per workflow, for the chain of the
+    run and for the identity. A
     provider that does not declare it never sees one.
 
     ``forward_bearer`` hands the bearer token of the call to the handler as
@@ -395,9 +401,10 @@ def provider_app(  # noqa: PLR0915 - one closure per route
             call.pop("run_context", None)
         elif not spec.run_context_valid(call.get("run_context")):
             return _refused(name, "auth", RUN_CONTEXT_MISSING)
-        scoped = "\x00".join((name, key, _asker(call)))
-        if scoped in by_key:
-            return JSONResponse(executions[by_key[scoped]].answer)
+        scopes = _scopes(name, key, call)
+        for scoped in scopes:
+            if scoped in by_key:
+                return JSONResponse(executions[by_key[scoped]].answer)
         if draining:
             return _refused(name, "retryable", "draining", status=503)
         execution_id = str(call.get("execution_id", ""))
@@ -438,7 +445,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
         answer = _scrub({**answer, "execution_id": execution_id}, secret_values)
         executions[execution_id] = _Execution(answer, scoped)
         if keep:
-            by_key[scoped] = execution_id
+            by_key.update(dict.fromkeys(scopes, execution_id))
         return JSONResponse(answer)
 
     async def get_execution(request: Request) -> Response:

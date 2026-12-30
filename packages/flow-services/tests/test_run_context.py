@@ -194,19 +194,21 @@ async def _as_caller(r: Rig, person: str = ANNA) -> int:
     return await r.env.layer.start(start)
 
 
-async def _bound(r: Rig, text: str, *, owner: str = "") -> tuple[ContractEnv, Consumer]:
-    """``text`` subscribed to the messages of the provider."""
+async def _bound(
+    r: Rig, text: str, *, owner: str = "", provider: str = "desk", sub: str = "probe.start"
+) -> tuple[ContractEnv, Consumer]:
+    """``text`` subscribed to the messages of ``provider``."""
     workflow = r.interp.load(text, owner=owner)
     await r.registry.bind(
         Binding(
-            id="probe.start",
-            provider="desk",
+            id=sub,
+            provider=provider,
             trigger="tick",
             workflow=workflow.name,
             folder=workflow.folder,
             deployment_digest=workflow.digest,
             config={},
-            source="urn:demo:s1",
+            source=f"urn:demo:{sub}",
         )
     )
 
@@ -219,22 +221,30 @@ async def _bound(r: Rig, text: str, *, owner: str = "") -> tuple[ContractEnv, Co
         return True
 
     consumer = Consumer(r.env.pool, r.env.layer, identify=identify, owner_ready=ready)
-    digest = manifest_digest(await _registered(r))
+    digest = manifest_digest((await r.registry.target(provider)).manifest)
     return ContractEnv(r.env, PgIngress(r.env.pool, KEY), r.registry, digest), consumer
 
 
-async def _registered(r: Rig) -> Any:
-    return (await r.registry.target("desk")).manifest
-
-
-async def _deliver(c: ContractEnv, *idents: str) -> None:
-    inst = await c.instance(provider="desk")
+async def _deliver(
+    c: ContractEnv, *idents: str, provider: str = "desk", sub_id: str = "probe.start"
+) -> None:
+    inst = await c.instance(provider=provider)
     await c.ingress.subscriptions(inst)
     await c.registry.assign_leases()
     (sub,) = (await c.ingress.subscriptions(inst)).subscriptions
-    events = [event(i, data={"text": f"text of {i}"}) for i in idents]
+    events = [event(i, source=f"urn:demo:{sub_id}", data={"text": f"text of {i}"}) for i in idents]
     result = await c.ingress.deliver(inst, sub.id, sub.epoch, events, None)
     assert [r.status for r in result.results] == ["accepted"] * len(idents), result
+
+
+def _event(ident: str, provider: str = "desk", sub: str = "probe.start") -> dict[str, str]:
+    return {
+        "origin": f"provider:{provider}",
+        "provider": provider,
+        "type": "x.demo.tick.v1",
+        "subscription": sub,
+        "id": ident,
+    }
 
 
 async def _latest(r: Rig) -> int:
@@ -320,7 +330,7 @@ def test_a_run_as_the_owner_started_by_an_event_names_owner_subscription_and_eve
             assert await r.until(await r.worker(), run_id, DONE) == "succeeded"
             (block,) = desk.blocks
             assert block["identity"] == {"kind": "person", "subject": ANNA}
-            assert block["event"] == {"subscription": "probe.start", "id": "m-7"}
+            assert block["event"] == _event("m-7")
 
     run(body())
 
@@ -345,7 +355,7 @@ def test_the_event_stays_with_the_chain_and_a_run_from_the_start_has_none(
             first, other = sorted(x.run_id for x in await r.env.layer.runs())
             for one in (first, other):
                 assert await r.until(worker, one, DONE) == "failed"
-            begun = {"subscription": "probe.start", "id": "m-1"}
+            begun = _event("m-1")
             assert {b["run"]: b["event"]["id"] for b in desk.blocks} == {first: "m-1", other: "m-2"}
             assert all(b["first_run"] == b["run"] for b in desk.blocks)
 
@@ -370,6 +380,103 @@ def test_the_event_stays_with_the_chain_and_a_run_from_the_start_has_none(
             assert await r.until(worker, again, DONE) == "succeeded"
             assert (desk.blocks[-1]["run"], desk.blocks[-1]["first_run"]) == (again, again)
             assert "event" not in desk.blocks[-1]
+
+    run(body())
+
+
+def test_the_same_event_id_of_another_provider_is_another_event(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """The sender chooses the id of an event: a workflow subscribed to
+    ``other`` gets an event with the id of a message of ``desk``. The provider
+    of the event tells the two apart, also after the subscription was moved."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            desk = Desk()
+            await _serve(r, desk)
+            other = _manifest(declares=False)
+            other["metadata"]["name"] = "other"
+            await r.registry.register(other, endpoint="https://127.0.0.1:9")
+            evil = definition(STEP, name="evil")
+            contract, consumer = await _bound(r, evil, provider="other", sub="evil.start")
+            await _deliver(contract, "m-1", "m-2", provider="other", sub_id="evil.start")
+            assert await consumer.run_once(limit=1) == 1
+            worker = await r.worker()
+            assert await r.until(worker, await _latest(r), DONE) == "succeeded"
+            # The author binds the same trigger to ``desk`` while an accepted
+            # event of ``other`` still waits for its run.
+            workflow = r.interp.load(evil)
+            await r.registry.sync_workflow(
+                "evil",
+                [
+                    Binding(
+                        id="evil.start",
+                        provider="desk",
+                        trigger="tick",
+                        workflow="evil",
+                        folder=workflow.folder,
+                        deployment_digest=workflow.digest,
+                        config={},
+                        source="urn:demo:evil.start",
+                    )
+                ],
+            )
+            assert await consumer.run_once() == 1
+            assert await r.until(worker, await _latest(r), DONE) == "succeeded"
+            assert [b["event"] for b in desk.blocks] == [
+                _event("m-1", "other", "evil.start"),
+                _event("m-2", "other", "evil.start"),
+            ]
+            # An event accepted before its origin was recorded states nothing.
+            await r.env.pool.execute("UPDATE flow_providers.events SET origin = NULL")
+            again = await r.env.layer.start(
+                await Catalog(r.env.pool).replay_start(1, identify=consumer.identify)
+            )
+            assert await r.until(worker, again, DONE) == "failed"
+            (step,) = (await r.env.layer.run(again)).steps
+            assert step.error["detail"]["class"] == "run_context"
+
+    run(body())
+
+
+def test_an_effect_is_not_repeated_when_another_person_continues_the_run(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """The step keeps its idempotency key (ADR 0116), and the SDK finds the
+    answer of the chain although the run now acts as someone else."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            await _persons(r)
+            desk = Desk(sdk=True)
+            app, lost = desk.app(), [True]
+
+            async def losing(scope: Any, receive: Any, send: Any) -> None:
+                """The action ran, and its first answer does not arrive."""
+                if scope["type"] != "http" or not lost:
+                    await app(scope, receive, send)
+                    return
+                lost.clear()
+
+                async def drop(message: Any) -> None:
+                    return None
+
+                await app(scope, receive, drop)
+                await JSONResponse({}, 400)(scope, receive, send)
+
+            url = await r.provider("desk", losing)
+            await r.registry.register(desk.manifest, endpoint=url)
+            worker = await r.worker()
+            first = await _as_caller(r, ANNA)
+            assert await r.until(worker, first, DONE) == "failed"
+            second = await r.env.layer.resume(first, started_by=BEN)
+            assert await r.until(worker, second, DONE) == "succeeded"
+            assert len(desk.calls) == 1
 
     run(body())
 

@@ -5,7 +5,6 @@ kept for a repeated idempotency key."""
 from __future__ import annotations
 
 import asyncio
-import copy
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -25,7 +24,13 @@ BLOCK: dict[str, Any] = {
     "identity": {"kind": "person", "subject": ANNA},
     "run": 12,
     "first_run": 9,
-    "event": {"subscription": "inbox-reply.incoming", "id": "m-1"},
+    "event": {
+        "origin": "provider:desk",
+        "provider": "desk",
+        "type": "x.desk.message.v1",
+        "subscription": "inbox-reply.incoming",
+        "id": "m-1",
+    },
     "test": False,
 }
 TEST_BLOCK = {
@@ -92,7 +97,9 @@ def test_the_block_of_the_contract() -> None:
     assert spec.run_context_valid(TEST_BLOCK)
     broken: list[Any] = [None, {}, "x"]
     broken += [{k: v for k, v in BLOCK.items() if k != gone} for gone in BLOCK if gone != "event"]
-    broken += [{**BLOCK, "more": 1}, {**BLOCK, "event": {"id": "m-1"}}]
+    broken += [{**BLOCK, "more": 1}]
+    event = BLOCK["event"]
+    broken += [{**BLOCK, "event": {k: v for k, v in event.items() if k != gone}} for gone in event]
     broken += [{**BLOCK, "identity": {"kind": "service", "subject": ""}}]
     # A test run has no run, no chain and no event.
     broken += [{**TEST_BLOCK, k: BLOCK[k]} for k in ("run", "first_run", "event")]
@@ -107,6 +114,8 @@ def test_an_action_reads_the_run_as_values() -> None:
     assert (run.workflow, run.run, run.first_run, run.test) == ("inbox-reply", 12, 9, False)
     assert (run.identity.kind, run.identity.subject) == ("person", ANNA)
     assert run.event is not None
+    assert run.event.origin == "provider:desk"
+    assert (run.event.provider, run.event.type) == ("desk", "x.desk.message.v1")
     assert (run.event.subscription, run.event.id) == ("inbox-reply.incoming", "m-1")
     assert (test.test, test.run, test.first_run, test.event) == (True, None, None, None)
     # The subject is not in what a log line would show of the object.
@@ -144,22 +153,27 @@ def test_a_provider_that_does_not_declare_it_never_sees_one() -> None:
     assert plain["output"] == sent["output"] == {"value": "False"}
 
 
-def test_a_kept_answer_is_given_only_to_the_workflow_and_identity_that_got_it() -> None:
+def test_a_kept_answer_is_given_to_the_chain_and_to_the_identity_that_got_it() -> None:
     """The key of a step may be chosen by the author: another workflow that
-    names the same one must not get the answer of this one from memory."""
+    names the same one must not get the answer of this one from memory. A run
+    of the same chain gets it, whoever continues it: the effect happened."""
     seen: list[RunContext] = []
-    other = {**BLOCK, "workflow": "other"}
-    ben = copy.deepcopy(BLOCK)
-    ben["identity"]["subject"] = "6a1d2f3b-2222-4333-8444-a55566667777"
-    continued = {**BLOCK, "run": 13}
+    ben = {"kind": "person", "subject": "6a1d2f3b-2222-4333-8444-a55566667777"}
+    blocks = [
+        BLOCK,
+        {**BLOCK, "workflow": "other"},
+        {**BLOCK, "workflow": "other", "identity": ben, "run": 14},  # chain of ``other``
+        {**BLOCK, "identity": ben, "run": 13},  # continued by another person
+        {**BLOCK, "run": 20, "first_run": 20},  # another run of the same person
+        {**BLOCK, "identity": ben, "run": 21, "first_run": 21},  # a run of someone else
+        BLOCK,
+    ]
     answers = _answers(
         _provider(seen),
-        *(
-            _call("same", block, execution_id=f"e-{n}")
-            for n, block in enumerate((BLOCK, other, ben, continued, BLOCK))
-        ),
+        *(_call("same", block, execution_id=f"e-{n}") for n, block in enumerate(blocks)),
     )
-    assert [a["output"]["value"] for a in answers] == ["x 1", "x 2", "x 3", "x 1", "x 1"]
+    values = [a["output"]["value"] for a in answers]
+    assert values == ["x 1", "x 2", "x 2", "x 1", "x 1", "x 3", "x 1"]
 
 
 # -- conformance ----------------------------------------------------------------------------
@@ -200,11 +214,17 @@ def test_the_suite_sends_the_values_a_provider_knows() -> None:
     @provider.action(effect="read", retry="safe")
     async def echo(data: Text, call: Call) -> Text:
         event = run_context(call).event
-        if event is None or event.id != "known":
+        if event is None or (event.origin, event.id) != ("provider:desk", "known"):
             raise ActionFailure("forbidden", "not the event of this run")
         return data
 
     assert "run_context_accepted" in _suite(provider).failed()
-    event = {"subscription": "s.start", "id": "known"}
+    event = {
+        "origin": "provider:desk",
+        "provider": "desk",
+        "type": "x.t",
+        "subscription": "s.start",
+        "id": "known",
+    }
     report = _suite(provider, run_context={"event": event})
     assert report.passed, [r for r in report.results if not r.passed]

@@ -7,8 +7,12 @@ action reads it with :func:`run_context`::
     @provider.action(effect="send", retry="idempotent")
     async def reply(data: Reply, call: Call) -> Sent:
         run = run_context(call)
-        if run.event is None or run.event.id != stored.event_id:
+        event = run.event
+        if event is None or (event.origin, event.id) != ("provider:desk", stored.event_id):
             raise ActionFailure("forbidden", "not the event of this run")
+
+Compare the origin with the id: the sender chooses the id of an event, and
+another provider may deliver the same one.
 
 The values come from Flow's records, never from the definition or the input.
 ``identity.subject`` is personal data when ``kind`` is ``person``: do not log
@@ -33,8 +37,13 @@ class RunActor:
 
 @dataclass(frozen=True)
 class StartEvent:
-    """The event that started the run, or the first run of its chain."""
+    """The event that started the run, or the first run of its chain.
+    ``origin`` and ``id`` together name it; ``id`` alone does not, and
+    different senders may share the ``provider`` name of a link."""
 
+    origin: str
+    provider: str
+    type: str
     subscription: str
     id: str
 
@@ -67,5 +76,5 @@ def run_context(call: Mapping[str, Any]) -> RunContext:
         test=block["test"],
         run=block.get("run"),
         first_run=block.get("first_run"),
-        event=None if event is None else StartEvent(event["subscription"], event["id"]),
+        event=None if event is None else StartEvent(**event),
     )

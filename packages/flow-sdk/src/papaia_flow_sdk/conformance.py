@@ -328,7 +328,13 @@ class Suite:
     async def run_context_accepted(self) -> None:
         """Every form of the block the contract knows for a run is taken."""
         person = {"kind": "person", "subject": "00000000-0000-4000-8000-000000000230"}
-        event = {"subscription": "conformance/start", "id": "conformance-event"}
+        event = {
+            "origin": "provider:conformance",
+            "provider": "conformance",
+            "type": "x.conformance.event.v1",
+            "subscription": "conformance.start",
+            "id": "conformance-event",
+        }
         forms: list[tuple[str, dict[str, Any]]] = [
             ("a run as a person", {"identity": person}),
             ("a continued run", {"run": 2}),

@@ -181,7 +181,8 @@ provider = Provider("desk", vendor="...", run_context=True)
 async def reply(data: Reply, call: Call) -> Sent:
     run = run_context(call)
     message = await store.get(data.reference)
-    if run.event is None or run.event.id != message.event_id:
+    event = run.event
+    if event is None or (event.origin, event.id) != ("provider:desk", message.event_id):
         raise ActionFailure("forbidden", "not the event of this run")
     ...
 ```
@@ -195,7 +196,13 @@ The manifest then has `spec.run_context: true`, and every action call has:
   "identity": {"kind": "service", "subject": "svc-flow-events"},
   "run": 4711,
   "first_run": 4702,
-  "event": {"subscription": "inbox-reply.incoming", "id": "m-2026-118"},
+  "event": {
+    "origin": "provider:desk",
+    "provider": "desk",
+    "type": "x.desk.message.v1",
+    "subscription": "inbox-reply.incoming",
+    "id": "m-2026-118"
+  },
   "test": false
 }
 ```
@@ -208,6 +215,29 @@ The manifest then has `spec.run_context: true`, and every action call has:
 - `first_run` differs from `run` when a person continued a failed run at its
   failed step. Such a run keeps the event of its first run. A run repeated
   from the start is a new run without an event.
+- **Compare `event.origin` with `event.id`.** The sender of an event chooses
+  its id, so another sender can deliver an event with the id of one of yours,
+  and a workflow subscribed to it would pass a check of the id alone. The
+  origin is recorded when Flow accepts the event:
+
+  | The event comes from | `event.origin` | `event.provider` | `event.type` |
+  |---|---|---|---|
+  | a provider with its own manifest | `provider:desk` | `desk` | the type of the event: `x.desk.message.v1` |
+  | an entry of the platform catalog | `catalog:probe.items` (the entry id) | `probe_items` | the declared event name: `item.added` |
+  | the `flow:` section of an add-on | `addon:archive-standin` (the add-on) | `archive_standin` | the declared event name: `document.added` |
+
+  `event.provider` alone is not enough: every character outside `a-z0-9_`
+  becomes `_`, so the entries `a.b` and `a-b` share the provider `a_b`. A
+  catalog link that gets an event without its entry id (the older signature
+  profile) states `link:<link name>`; such an event matches no entry.
+- `event.type` of a link carries **no version**: version 1 and version 2 of
+  `item.added` look the same. Tell them apart by the data you kept.
+- If your events reach Flow over a link and your actions are a provider of
+  their own, compare with the origin of the link, not with the name in your
+  manifest. An action of a link itself gets no `run_context`: a link has no
+  place to declare it.
+- One provider may receive for many senders, such as the shipped `webhook`.
+  Its origin is then not one sender; compare `event.subscription` as well.
 - `event` is absent when no event of a subscription started the run: a start
   by hand, a form, a subflow, a chunk of a batch.
 - `test` is true for a reading step of a test run. `run`, `first_run` and
@@ -217,8 +247,20 @@ The manifest then has `spec.run_context: true`, and every action call has:
   declaration is approved: adding it to a registered provider is a change
   that needs an approval, also with a signed new image (section 8). Install
   the new image after the approval, or expect refused calls until then.
-- For a repeated idempotency key the SDK keeps answers per workflow and
-  identity. If your code keeps keys itself, do the same.
+- Flow makes no call when it cannot state the context. The step then fails
+  before anything is sent:
+
+  | Class | When |
+  |---|---|
+  | `identity` | the run names no identity; the step stands in the service section of a run as the caller; a run as the caller was handed over to another person |
+  | `run_context` | the first run of the chain or the event is no longer on record, or the event was accepted before Flow recorded its origin |
+
+- For a repeated idempotency key the SDK gives the kept answer to a run of
+  the same workflow that belongs to the same chain (`first_run`), whoever
+  continues it, or acts as the same identity; never to another workflow. If
+  your code keeps keys itself, keep them with `workflow` and find them by
+  `first_run` too. With the identity alone, a run that another person
+  continues repeats the effect.
 - A provider in another language checks the object against `RunContext` in
   `provider-side.v1alpha.yaml`.
 
@@ -344,7 +386,7 @@ flow-provider-test https://provider:8443 --level core --action read \
 | `stream` | Session, lease, batches, buffer, restart from the marker, `stale_lease` |
 
 If your action accepts only an event or a workflow it knows, name them with
-`--run-context '{"event": {"subscription": "s.start", "id": "known"}}'`.
+`--run-context '{"event": {"origin": "provider:desk", "provider": "desk", "type": "x.desk.message.v1", "subscription": "s.start", "id": "known"}}'`.
 
 The suite brings a Flow stand-in for the levels that need the Flow side.
 `badprovider` is a deliberately faulty provider. Use it to see what a

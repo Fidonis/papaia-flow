@@ -74,6 +74,16 @@ file mirrors the published releases.
   registration; other providers get the call as before, and no released
   workflow halts. The SDK offers `run_context(call)`, and the conformance
   suite checks a provider that declares it (ADR 0230).
+  **When you add the declaration to a provider in use, approve the new
+  registration before you install the new image.** Until the approval Flow
+  sends no context, and the new image refuses every call with
+  `run_context_missing`: runs of released workflows that use the provider
+  fail at that step. Flow records where an event came from only
+  from this release on and does not guess it for earlier ones, also not after
+  the restore of an older backup: a step of such a provider in a run an
+  earlier event started, continued or replayed included, fails with
+  `run_context` before anything is sent. Let those runs end before you
+  approve the declaration, or have the event delivered again.
 - Links: an operation the platform catalog declares `via: rest` is called as
   REST, with its method and its path, at the address of its entry from the
   catalog (`FLOW_LINK_SERVERS` still wins). Path fields such as `{entry}` are

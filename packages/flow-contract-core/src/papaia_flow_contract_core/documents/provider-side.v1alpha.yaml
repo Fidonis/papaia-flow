@@ -262,11 +262,33 @@ components:
         event:
           description: >-
             The event that started the first run of the chain; absent when no
-            event of a subscription did.
+            event of a subscription did. The sender chooses `id`, and another
+            provider may deliver the same one: only `origin` and `id`
+            together name an event.
           type: object
-          required: [subscription, id]
+          required: [origin, provider, type, subscription, id]
           additionalProperties: false
           properties:
+            origin:
+              description: >-
+                The sender by kind and unreduced name, as of the acceptance of
+                the event: `provider:<name>` for a provider with its own
+                manifest, `catalog:<entry id>` for an entry of the platform
+                catalog, `addon:<name>` for the `flow:` section of an add-on,
+                `link:<link name>` when a catalog link got an event that does
+                not state its entry.
+              type: string
+              pattern: "^(provider|catalog|addon|link):[^ ]{1,128}$"
+            provider:
+              description: >-
+                Name of the provider the event was accepted from. For an event
+                over a link of the platform catalog the entry id, over a
+                `flow:` section the add-on name, each with `_` for every
+                character outside `a-z0-9_`. Different senders may share it;
+                compare `origin`.
+              type: string
+              pattern: "^[a-z][a-z0-9_]{0,63}$"
+            type: {type: string, minLength: 1, maxLength: 256}
             subscription: {type: string, minLength: 1, maxLength: 128}
             id: {type: string, minLength: 1}
         test: {type: boolean}

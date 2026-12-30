@@ -44,7 +44,9 @@ class Runs(Protocol):
 
 
 class Events(Protocol):
-    async def starting_event(self, run_id: int, seq: int | None) -> tuple[str, str] | None: ...
+    async def starting_event(
+        self, run_id: int, seq: int | None
+    ) -> dict[str, str | None] | None: ...
 
 
 def _block(workflow: str, version: str, identity: tuple[str, str], *, test: bool) -> dict[str, Any]:
@@ -75,12 +77,14 @@ async def of_run(
             raise UnsettledError(UNSETTLED) from exc
     seq = first.trigger_event or replayed_event(first.start_key)
     event = await events.starting_event(first.run_id, seq)
-    if event is None and seq is not None:
+    if (event is None and seq is not None) or (event is not None and not all(event.values())):
+        # Gone, or accepted before its origin was kept: an id alone does
+        # not name an event, its sender chooses it.
         raise UnsettledError(UNSETTLED)
     block = _block(view.workflow, view.deployment_digest, (kind, subject), test=False)
     block |= {"run": view.run_id, "first_run": first.run_id}
     if event is not None:
-        block["event"] = {"subscription": event[0], "id": event[1]}
+        block["event"] = event
     return block
 
 
