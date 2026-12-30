@@ -1,0 +1,58 @@
+# Example (ADR 0227): a dispatcher gives an order of a Studio app to a
+# driver. The dispatcher starts the run with the link of the order, as the
+# app shows and hands it over (<studio>/a/<app>/<page>/<entry>), and the
+# subject of the driver. The step `assign` calls the REST operation
+# `assign_entry` of the catalog entry `studio.api` (link `studio-api`) as
+# the dispatcher: Flow exchanges the dispatcher's token for the audience
+# `papaia-studio` (pairing `flow-engine` -> `papaia-studio`), calls the
+# address of the entry from the platform catalog and writes the data class
+# of this workflow into the body itself; the definition cannot set it.
+# Studio decides as in its console: grant `assign`, row scope, the rule
+# against writing down. A repeat of the step sends the same idempotency key.
+#
+# The link carries the app, the page and the entry, not the table: the
+# table is a setting of the workflow.
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata:
+  name: assign-order-to-driver
+  folder: dispatch
+  title: "Give an order to a driver"
+  description: "Assign an order of the dispatch app to a driver, as the dispatcher."
+spec:
+  data_class: personal
+  compliance:
+    purpose: Give orders of the dispatch app to drivers
+    legal_basis: contract
+    data_subjects: [customers, other]
+    retention: {class: default}
+    ai_act: minimal
+  run_as: {mode: caller, identity: svc-flow-dispatch}
+  settings:
+    table:
+      type: string
+      title: {de: "Tabelle der Aufträge", en: "Table of the orders"}
+      default: orders
+  triggers:
+    - id: start
+      type: manual@1
+      title: "Give an order to a driver"
+      input_schema:
+        type: object
+        required: [order, driver]
+        additionalProperties: false
+        properties:
+          order: {type: string, title: "Link of the order", maxLength: 2048}
+          driver: {type: string, title: "Driver", minLength: 1, maxLength: 255}
+  steps:
+    - id: assign
+      type: studio_api/assign_entry@1
+      input:
+        app: "${entryLink(trigger.data.order).app}"
+        table: "${settings.table}"
+        entry: "${entryLink(trigger.data.order).entry}"
+        person: "${trigger.data.driver}"
+    - id: done
+      type: notify@1
+      to: {persons: ["${trigger.started_by}"]}
+      text: "The order was given to the driver."

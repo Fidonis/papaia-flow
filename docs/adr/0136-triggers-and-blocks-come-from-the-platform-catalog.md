@@ -18,6 +18,10 @@ superseded_by: null
 > Changes the source of a link in the stack (ADR 0115 point 3, ADR 0118 point
 > 5, ADR 0122 point 2). The registry, the decision of a second person, the
 > receiver and the link bridge stay as decided there.
+>
+> Amended by ADR 0227 on 2026-12-30: an operation `via: rest` becomes a
+> REST action that names its entry as `server` with its method and path
+> (rule 7); flow-control hands the address of the entry over with each call.
 
 ## Context
 

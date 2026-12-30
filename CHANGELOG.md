@@ -12,6 +12,20 @@ file mirrors the published releases.
 
 ### Added
 
+- Links: an operation the platform catalog declares `via: rest` is called as
+  REST, with its method and its path, at the address of its entry from the
+  catalog (`FLOW_LINK_SERVERS` still wins). Path fields such as `{entry}` are
+  filled from the input as one segment each, the call carries the
+  idempotency key of the step, and Flow writes the data class of the run
+  into the body where the operation asks for it; a definition cannot set it.
+  Such a step runs only as a person (`FLOW-LINK-PERSON-ONLY`), never under
+  a service account. An approved catalog link with REST operations is
+  proposed again once, its approvals stay in force (ADR 0227).
+- Expressions: `entryLink(link)` takes the address of an entry of an app
+  (`<origin>/a/<app>/<page>/<entry>`) apart into `app`, `page` and `entry`
+  (ADR 0227). An example workflow gives an order of a Studio app to a
+  driver (`docs/examples/assign-entry.workflow.yaml`).
+
 - Test run: a model step (`llm@1`) asks the model, and the step shows its
   answer. flow-control checks the route of the model for the data class of
   the draft and caps the answer at 2000 tokens; `llm.tools@1` stays refused,

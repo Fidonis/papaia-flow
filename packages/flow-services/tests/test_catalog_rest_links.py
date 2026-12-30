@@ -168,3 +168,26 @@ def test_a_definition_cannot_set_the_class_of_the_run(dsn: str, tmp_path: Path) 
             assert any("data_class" in (i["path"] + i["message"]) for i in issues), issues
 
     run(body())
+
+
+EXAMPLE = Path(__file__).resolve().parents[3] / "docs" / "examples" / "assign-entry.workflow.yaml"
+
+
+def test_the_example_plans_against_an_entry_of_studio(dsn: str, tmp_path: Path) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            studio = cs.rest_entry(
+                "studio.api",
+                provider="papaia-studio",
+                audience="papaia-studio",
+                address="https://papaia-studio-gateway:8443",
+            )
+            catalog = cs.write(tmp_path / "platform" / "services.json", studio)
+            await _paths(r, catalog).scan()
+            await _approve(r, "studio-api")
+            planned = (await _plan(r, EXAMPLE.read_text("utf-8"))).json()
+            assert planned["ok"] is True, planned["issues"]
+            assert planned["capabilities"] == ["tool:studio_api/assign_entry:write"]
+            assert planned["submission"]["refused"] == [], planned["submission"]
+
+    run(body())
