@@ -208,6 +208,37 @@ file mirrors the published releases.
   of other systems (MCP) show once a server for them is registered, without
   a count; the kind word of a block of a source stands below its name.
 
+## [0.3.1] - 2026-12-30
+
+### Fixed
+
+- Console: a person who works stays signed in. When several requests of a page
+  arrived while the access token was about to end, each of them renewed the
+  session with the same refresh token; a realm that takes a refresh token only
+  once then ended the session some minutes later. Now one request renews, and
+  the others wait for its result, also with more than one replica of flow-api
+  (#266, ADR 0178 addendum 1).
+- A form that could not be sent says why. After the end of the session the page
+  offers "Erneut anmelden", keeps the entries over the sign-in (secret ones
+  excepted) and starts exactly one run when the form is sent again; every other
+  refusal shows its own text, next step and code. "Diese Seite gibt es nicht"
+  stands only for a form that does not exist or is not shared. The page of a run
+  that waits for a new sign-in, the review page and the versions of a workflow
+  name their refusals the same way (#268).
+- A busy host no longer ends a run at an expression: one that exceeded its 50 ms
+  is evaluated once more, with the same limit. A run that still ends at an
+  expression names the reason, on its page, in `error_code` and in the log: the
+  time limit (`FLOW-EXPR-TIMEOUT`), the memory limit (`FLOW-EXPR-MEMORY`) or an
+  error in the expression (`FLOW-EXPR-FAILED`). After a time limit the page
+  offers "Noch einmal starten", and it no longer says that no step ran when an
+  expression of a later step failed (#242).
+- The review page of a version with a model step shows its test-set run:
+  missing, waiting, running, passed or not passed, with the test cases that
+  failed. Whoever may edit the workflow starts the run there; until now only the
+  command line could. "Freigeben" and "Jetzt aktivieren" stay shut and say why
+  until the run passed, the editor links the page of a submitted version, and
+  the refusal names the place (#262).
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and
@@ -2997,6 +3028,7 @@ evaluation and is not covered by the release acceptance.
   branch under other numbers refuses to start with `applied migration ...
   was changed` and has to be set up anew.
 
-[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Fidonis/papaia-flow/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Fidonis/papaia-flow/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Fidonis/papaia-flow/compare/v0.1.0...v0.3.0
 [0.1.0]: https://github.com/Fidonis/papaia-flow/releases/tag/v0.1.0

@@ -1,0 +1,3929 @@
+{
+ "docs/cited_text@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:b1b193f74927153963d2ae2530ee63d47a9dc340c3ba4b677b1a93df2f8ddbfe",
+  "input_schema": {
+   "properties": {
+    "language": {
+     "enum": [
+      "de",
+      "en"
+     ],
+     "x-description": {
+      "de": "Wie Seiten und fehlende Belege geschrieben werden; leer = deutsch.",
+      "en": "How pages and missing sources are written; empty = German."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Deutsch",
+       "Englisch"
+      ],
+      "en": [
+       "German",
+       "English"
+      ]
+     },
+     "x-title": {
+      "de": "Sprache",
+      "en": "Language"
+     }
+    },
+    "order": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Die Abschnitte, wie sie im Dokument stehen; danach wird nummeriert. Je Zeile ein Eintrag.",
+      "en": "The sections as they stand in the document; numbers follow it. One entry per line."
+     },
+     "x-title": {
+      "de": "Reihenfolge",
+      "en": "Order"
+     }
+    },
+    "passages": {
+     "type": "array",
+     "x-description": {
+      "de": "Die Treffer der Suche, die das Modell gelesen hat.",
+      "en": "The search hits the model has read."
+     },
+     "x-title": {
+      "de": "Fundstellen",
+      "en": "Passages"
+     }
+    },
+    "sections": {
+     "type": "object",
+     "x-description": {
+      "de": "Antwort des Modells: je Abschnitt eine Liste von Abs\u00e4tzen mit text und quotes.",
+      "en": "Answer of the model: per section a list of paragraphs with text and quotes."
+     },
+     "x-title": {
+      "de": "Abschnitte",
+      "en": "Sections"
+     }
+    },
+    "unsupported": {
+     "enum": [
+      "error",
+      "mark",
+      "drop"
+     ],
+     "x-description": {
+      "de": "Abbrechen (error), im Text markieren (mark) oder weglassen (drop).",
+      "en": "Stop (error), mark it in the text (mark) or leave it out (drop)."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Abbrechen mit Fehler",
+       "Sichtbar markieren",
+       "Weglassen"
+      ],
+      "en": [
+       "Stop with an error",
+       "Mark visibly",
+       "Leave out"
+      ]
+     },
+     "x-title": {
+      "de": "Absatz ohne Beleg",
+      "en": "Paragraph without proof"
+     }
+    }
+   },
+   "required": [
+    "sections",
+    "passages"
+   ],
+   "type": "object",
+   "x-order": [
+    "sections",
+    "passages",
+    "order",
+    "language",
+    "unsupported"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "paragraphs": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie viele Abs\u00e4tze gepr\u00fcft wurden.",
+      "en": "How many paragraphs were checked."
+     },
+     "x-title": {
+      "de": "Abs\u00e4tze",
+      "en": "Paragraphs"
+     }
+    },
+    "plain": {
+     "type": "object",
+     "x-description": {
+      "de": "Je Abschnitt nur die belegten Abs\u00e4tze, ohne Nummern und Vermerke.",
+      "en": "Per section the paragraphs with proof alone, without numbers and marks."
+     },
+     "x-title": {
+      "de": "Texte ohne Nummern",
+      "en": "Texts without numbers"
+     }
+    },
+    "sources": {
+     "type": "array",
+     "x-description": {
+      "de": "Die Fundorte mit Nummer, Titel und Seiten.",
+      "en": "The references with number, title and pages."
+     },
+     "x-title": {
+      "de": "Fundorte",
+      "en": "References"
+     }
+    },
+    "supported": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie viele Abs\u00e4tze einen gefundenen Beleg haben.",
+      "en": "How many paragraphs have a quotation that was found."
+     },
+     "x-title": {
+      "de": "Belegte Abs\u00e4tze",
+      "en": "Paragraphs with proof"
+     }
+    },
+    "texts": {
+     "type": "object",
+     "x-description": {
+      "de": "Je Abschnitt der Text mit Nummern wie [1].",
+      "en": "Per section the text with numbers such as [1]."
+     },
+     "x-title": {
+      "de": "Texte",
+      "en": "Texts"
+     }
+    },
+    "unsupported": {
+     "type": "array",
+     "x-description": {
+      "de": "Abs\u00e4tze, deren Zitat oder Zahl nicht in den Fundstellen steht.",
+      "en": "Paragraphs whose quotation or figure does not stand in the passages."
+     },
+     "x-title": {
+      "de": "Ohne Beleg",
+      "en": "Without proof"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/csv_read@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:422a1c4c4f03a9b4cd5ffe4e37fbc56a7bad59fe5b57704dd83fb99052ae4e7f",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "content"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    },
+    {
+     "required": [
+      "text"
+     ]
+    }
+   ],
+   "properties": {
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object"
+    },
+    "content": {
+     "contentEncoding": "base64",
+     "type": "string"
+    },
+    "delimiter": {
+     "maxLength": 1,
+     "type": "string",
+     "x-description": {
+      "de": "Leer = erkennen (; vor , vor Tab vor |). Eine Komma-Datei mit gleich vielen ; in jeder Zeile wird dabei falsch geteilt; f\u00fcr bekannte Quellen angeben.",
+      "en": "Empty = detect (; before , before tab before |). A comma file with the same number of ; in every row is split wrongly then; set it for known sources."
+     },
+     "x-title": {
+      "de": "Trennzeichen",
+      "en": "Delimiter"
+     }
+    },
+    "encoding": {
+     "enum": [
+      "utf-8",
+      "utf-8-sig",
+      "cp1252",
+      "latin-1"
+     ]
+    },
+    "export": {
+     "type": "boolean"
+    },
+    "header": {
+     "type": "boolean"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "content",
+    "artifact",
+    "text",
+    "delimiter",
+    "header",
+    "encoding",
+    "export"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "columns": {
+     "type": "array"
+    },
+    "pages": {
+     "items": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "row_count": {
+     "type": "integer"
+    },
+    "rows": {
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/csv_write@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:8c72247ba475ada58e42bf8dc379e727d2104fe47e8a5eb4463a39e0a8ed9906",
+  "input_schema": {
+   "properties": {
+    "columns": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Welche Spalten in welcher Reihenfolge; leer = alle der ersten Zeile. Je Zeile ein Eintrag.",
+      "en": "Which columns in which order; empty = all of the first row. One entry per line."
+     },
+     "x-title": {
+      "de": "Spalten",
+      "en": "Columns"
+     }
+    },
+    "delimiter": {
+     "maxLength": 1,
+     "type": "string",
+     "x-description": {
+      "de": "Das Zeichen zwischen den Spalten; leer = Semikolon.",
+      "en": "The character between the columns; empty = semicolon."
+     },
+     "x-title": {
+      "de": "Trennzeichen",
+      "en": "Delimiter"
+     }
+    },
+    "encoding": {
+     "enum": [
+      "utf-8",
+      "utf-8-sig",
+      "cp1252",
+      "latin-1"
+     ],
+     "x-description": {
+      "de": "Wie eine Tabellenkalkulation die Datei liest; UTF-8 passt meistens.",
+      "en": "How a spreadsheet reads the file; UTF-8 fits in most cases."
+     },
+     "x-title": {
+      "de": "Zeichensatz",
+      "en": "Character set"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "x-description": {
+      "de": "Die Zeilen der Tabelle, z. B. das Ergebnis eines fr\u00fcheren Schritts.",
+      "en": "The rows of the table, for example the result of an earlier step."
+     },
+     "x-title": {
+      "de": "Zeilen",
+      "en": "Rows"
+     }
+    }
+   },
+   "required": [
+    "rows"
+   ],
+   "type": "object",
+   "x-order": [
+    "rows",
+    "columns",
+    "delimiter",
+    "encoding"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "content_base64": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Tabelle als Base64-Text, wenn der Zeichensatz kein Text ist.",
+      "en": "The table as Base64 text when the character set is no text."
+     },
+     "x-title": {
+      "de": "Inhalt (Base64)",
+      "en": "Content (Base64)"
+     }
+    },
+    "row_count": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie viele Zeilen die Tabelle hat.",
+      "en": "How many rows the table has."
+     },
+     "x-title": {
+      "de": "Anzahl Zeilen",
+      "en": "Number of rows"
+     }
+    },
+    "text": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Tabelle als Text.",
+      "en": "The table as text."
+     },
+     "x-title": {
+      "de": "Inhalt",
+      "en": "Content"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/docx_fields@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:ba0495947d98a89f12a7dc8598d43ac053d739f2432cee0244cc5c177eb37820",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "content"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    }
+   ],
+   "properties": {
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem fr\u00fcheren Schritt.",
+      "en": "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step."
+     },
+     "x-title": {
+      "de": "Vorlage",
+      "en": "Template"
+     }
+    },
+    "content": {
+     "contentEncoding": "base64",
+     "type": "string",
+     "x-description": {
+      "de": "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+      "en": "The template as Base64 text when it is not at hand as a file."
+     },
+     "x-title": {
+      "de": "Vorlage direkt angeben (Base64)",
+      "en": "Template given directly (Base64)"
+     }
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "content",
+    "artifact"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "names": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Die Namen der obersten Ebene.",
+      "en": "The names on the top level."
+     },
+     "x-title": {
+      "de": "Namen",
+      "en": "Names"
+     }
+    },
+    "schema": {
+     "type": "object",
+     "x-description": {
+      "de": "Welche Werte die Vorlage braucht, als Beschreibung f\u00fcr ein Formular.",
+      "en": "Which values the template needs, as a description for a form."
+     },
+     "x-title": {
+      "de": "Felder",
+      "en": "Fields"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/docx_fill@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:f55f9bf5be86d64672bc360f3a379d7c2ce91850ec15cafd739d80cf54c19d7a",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "content"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    }
+   ],
+   "properties": {
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Eine Word-Datei (.docx, .dotx) mit Platzhaltern wie {{name}}, aus einem fr\u00fcheren Schritt.",
+      "en": "A Word file (.docx, .dotx) with placeholders such as {{name}}, from an earlier step."
+     },
+     "x-title": {
+      "de": "Vorlage",
+      "en": "Template"
+     }
+    },
+    "content": {
+     "contentEncoding": "base64",
+     "type": "string",
+     "x-description": {
+      "de": "Die Vorlage als Base64-Text, wenn sie nicht als Datei vorliegt.",
+      "en": "The template as Base64 text when it is not at hand as a file."
+     },
+     "x-title": {
+      "de": "Vorlage direkt angeben (Base64)",
+      "en": "Template given directly (Base64)"
+     }
+    },
+    "data": {
+     "type": "object",
+     "x-description": {
+      "de": "Die Werte f\u00fcr die Platzhalter der Vorlage, unter deren Namen.",
+      "en": "The values for the placeholders of the template, under their names."
+     },
+     "x-title": {
+      "de": "Inhalte",
+      "en": "Contents"
+     }
+    },
+    "language": {
+     "enum": [
+      "de",
+      "en"
+     ],
+     "x-description": {
+      "de": "Wie |money, |number und |date in der Vorlage geschrieben werden; leer = deutsch.",
+      "en": "How |money, |number and |date in the template are written; empty = German."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Deutsch",
+       "Englisch"
+      ],
+      "en": [
+       "German",
+       "English"
+      ]
+     },
+     "x-title": {
+      "de": "Schreibweise",
+      "en": "Way of writing"
+     }
+    },
+    "missing": {
+     "enum": [
+      "error",
+      "empty",
+      "mark"
+     ],
+     "x-description": {
+      "de": "Abbrechen (error), leer lassen (empty) oder die Stelle markieren (mark).",
+      "en": "Stop (error), leave it empty (empty) or mark the place (mark)."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Abbrechen mit Fehler",
+       "Leer lassen",
+       "Sichtbar markieren"
+      ],
+      "en": [
+       "Stop with an error",
+       "Leave empty",
+       "Mark visibly"
+      ]
+     },
+     "x-title": {
+      "de": "Wenn ein Wert fehlt",
+      "en": "When a value is missing"
+     }
+    }
+   },
+   "required": [
+    "data"
+   ],
+   "type": "object",
+   "x-order": [
+    "content",
+    "artifact",
+    "data",
+    "language",
+    "missing"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "artifact": {
+     "properties": {
+      "media_type": {
+       "type": "string"
+      },
+      "ref": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "sha256",
+      "size",
+      "media_type"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Das ausgef\u00fcllte Word-Dokument als Datei f\u00fcr die n\u00e4chsten Schritte.",
+      "en": "The filled Word document as a file for the next steps."
+     },
+     "x-title": {
+      "de": "Dokument",
+      "en": "Document"
+     }
+    },
+    "missing": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Platzhalter, f\u00fcr die kein Wert da war.",
+      "en": "Placeholders without a value."
+     },
+     "x-title": {
+      "de": "Fehlende Werte",
+      "en": "Missing values"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/pdf_text@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:2832862cc076e52038c66087a32d1f5829799983941e5cc2a1aa575628628779",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "content"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    }
+   ],
+   "properties": {
+    "allow_empty": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Eine PDF ohne Text (etwa ein Scan) ergibt leeren Text statt eines Fehlers.",
+      "en": "A PDF without text (such as a scan) gives empty text instead of an error."
+     },
+     "x-title": {
+      "de": "Leere Seiten zulassen",
+      "en": "Allow empty pages"
+     }
+    },
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Die PDF-Datei, etwa der Anhang aus einem fr\u00fcheren Schritt.",
+      "en": "The PDF file, such as the attachment from an earlier step."
+     },
+     "x-title": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    "content": {
+     "contentEncoding": "base64",
+     "type": "string",
+     "x-description": {
+      "de": "Die PDF-Datei als Base64-Text, wenn sie nicht als Datei vorliegt.",
+      "en": "The PDF file as Base64 text when it is not at hand as a file."
+     },
+     "x-title": {
+      "de": "Inhalt direkt angeben (Base64)",
+      "en": "Content given directly (Base64)"
+     }
+    },
+    "max_pages": {
+     "minimum": 1,
+     "type": "integer",
+     "x-description": {
+      "de": "So viele Seiten werden gelesen; der Rest bleibt aus.",
+      "en": "This many pages are read; the rest is left out."
+     },
+     "x-title": {
+      "de": "H\u00f6chstens Seiten",
+      "en": "Pages at most"
+     }
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "content",
+    "artifact",
+    "max_pages",
+    "allow_empty"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "page_count": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie viele Seiten die PDF-Datei hat.",
+      "en": "How many pages the PDF file has."
+     },
+     "x-title": {
+      "de": "Anzahl Seiten",
+      "en": "Number of pages"
+     }
+    },
+    "pages": {
+     "type": "array",
+     "x-description": {
+      "de": "Der Text jeder gelesenen Seite.",
+      "en": "The text of every page read."
+     },
+     "x-title": {
+      "de": "Text je Seite",
+      "en": "Text per page"
+     }
+    },
+    "truncated": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Ja, wenn nicht alle Seiten gelesen wurden.",
+      "en": "Yes when not all pages were read."
+     },
+     "x-title": {
+      "de": "Gek\u00fcrzt",
+      "en": "Cut short"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/xlsx_read@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:33160a76740457de296b194242d8d6cc2a39e02e50c730c125b4fa6f434272d2",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "content"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    }
+   ],
+   "properties": {
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object"
+    },
+    "content": {
+     "contentEncoding": "base64",
+     "type": "string"
+    },
+    "header": {
+     "type": "boolean"
+    },
+    "sheet": {
+     "type": "string"
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "content",
+    "artifact",
+    "sheet",
+    "header"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "rows": {
+     "type": "array"
+    },
+    "sheet": {
+     "type": "string"
+    },
+    "sheets": {
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "docs/xml_read@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:93a7c9e0c9668152c8c9aef8a776de316814478746e66f56e0538aa8ceda8f3a",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "content"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    },
+    {
+     "required": [
+      "text"
+     ]
+    }
+   ],
+   "properties": {
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object"
+    },
+    "content": {
+     "contentEncoding": "base64",
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "content",
+    "artifact",
+    "text"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "root": {
+     "type": "string"
+    },
+    "value": {}
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "files/move_file@1": {
+  "config_schema": {},
+  "effect": "write",
+  "egress": [],
+  "hash": "sha256:bac2128a522d2d9192f763c88c6900432fd7a0a8ccfb46cad3045a46361680d0",
+  "input_schema": {
+   "properties": {
+    "from": {
+     "type": "string",
+     "x-description": {
+      "de": "Pfad der Datei, die verschoben wird.",
+      "en": "Path of the file that is moved."
+     },
+     "x-title": {
+      "de": "Von",
+      "en": "From"
+     }
+    },
+    "overwrite": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Eine vorhandene Datei am Ziel ersetzen; sonst schl\u00e4gt der Schritt fehl.",
+      "en": "Replace a file that is already at the target; otherwise the step fails."
+     },
+     "x-title": {
+      "de": "\u00dcberschreiben",
+      "en": "Overwrite"
+     }
+    },
+    "to": {
+     "type": "string",
+     "x-description": {
+      "de": "Neuer Pfad der Datei.",
+      "en": "New path of the file."
+     },
+     "x-title": {
+      "de": "Nach",
+      "en": "To"
+     }
+    }
+   },
+   "required": [
+    "from",
+    "to"
+   ],
+   "type": "object",
+   "x-order": [
+    "from",
+    "to",
+    "overwrite"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "from": {
+     "type": "string",
+     "x-description": {
+      "de": "Wo die Datei vorher lag.",
+      "en": "Where the file was before."
+     },
+     "x-title": {
+      "de": "Bisheriger Pfad",
+      "en": "Former path"
+     }
+    },
+    "link": {
+     "type": "string",
+     "x-description": {
+      "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+      "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+     },
+     "x-title": {
+      "de": "Link zur Datei",
+      "en": "Link to the file"
+     }
+    },
+    "path": {
+     "type": "string",
+     "x-description": {
+      "de": "Wo die Datei jetzt liegt.",
+      "en": "Where the file is now."
+     },
+     "x-title": {
+      "de": "Neuer Pfad",
+      "en": "New path"
+     }
+    },
+    "sha256": {
+     "type": "string",
+     "x-description": {
+      "de": "SHA-256 des Inhalts.",
+      "en": "SHA-256 of the content."
+     },
+     "x-title": {
+      "de": "Pr\u00fcfsumme",
+      "en": "Checksum"
+     }
+    },
+    "size": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie gro\u00df die Datei ist.",
+      "en": "How large the file is."
+     },
+     "x-title": {
+      "de": "Gr\u00f6\u00dfe in Byte",
+      "en": "Size in bytes"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "idempotent"
+ },
+ "files/new_file@1": {
+  "config_schema": {
+   "properties": {
+    "directory": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Ordner im freigegebenen Verzeichnis, der beobachtet wird; leer = dessen Wurzel.",
+      "en": "The folder in the shared directory that is watched; empty = its root."
+     },
+     "x-title": {
+      "de": "Verzeichnis",
+      "en": "Directory"
+     }
+    },
+    "exclude": {
+     "items": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "maxItems": 20,
+     "type": "array",
+     "x-description": {
+      "de": "Muster f\u00fcr Dateinamen (*.tmp); mit / am Ende ein Unterordner samt Inhalt (archiv/).",
+      "en": "Patterns of file names (*.tmp); ending in / a subfolder with its content (archiv/)."
+     },
+     "x-title": {
+      "de": "Auslassen",
+      "en": "Leave out"
+     }
+    },
+    "pattern": {
+     "type": "string",
+     "x-description": {
+      "de": "Nur Dateien, deren Name zum Muster passt, etwa *.pdf; leer = alle.",
+      "en": "Only files whose name fits the pattern, such as *.pdf; empty = all."
+     },
+     "x-title": {
+      "de": "Dateinamen",
+      "en": "File names"
+     }
+    },
+    "settle_s": {
+     "minimum": 0,
+     "type": "number",
+     "x-description": {
+      "de": "So lange darf sich eine Datei nicht mehr \u00e4ndern, bevor sie gemeldet wird.",
+      "en": "How long a file must stay unchanged before it is reported."
+     },
+     "x-title": {
+      "de": "Wartezeit in Sekunden",
+      "en": "Waiting time in seconds"
+     }
+    },
+    "subfolders": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Auch Dateien in Unterordnern melden, bis zehn Ebenen tief.",
+      "en": "Also report files in subfolders, up to ten levels down."
+     },
+     "x-title": {
+      "de": "Mit Unterordnern",
+      "en": "With subfolders"
+     }
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "directory",
+    "pattern",
+    "settle_s",
+    "subfolders",
+    "exclude"
+   ]
+  },
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:888b5d566aaf3e60e98e1164c9a867b03fe62382052955690ca82203ca0392f5",
+  "input_schema": {},
+  "output_schema": {
+   "properties": {
+    "mtime_ns": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wann die Datei zuletzt ge\u00e4ndert wurde.",
+      "en": "When the file was last changed."
+     },
+     "x-title": {
+      "de": "Ge\u00e4ndert",
+      "en": "Changed"
+     }
+    },
+    "path": {
+     "type": "string",
+     "x-description": {
+      "de": "Pfad der neuen Datei im freigegebenen Verzeichnis.",
+      "en": "Path of the new file in the shared directory."
+     },
+     "x-title": {
+      "de": "Pfad",
+      "en": "Path"
+     }
+    },
+    "size": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie gro\u00df die Datei ist.",
+      "en": "How large the file is."
+     },
+     "x-title": {
+      "de": "Gr\u00f6\u00dfe in Byte",
+      "en": "Size in bytes"
+     }
+    }
+   },
+   "required": [
+    "path",
+    "size",
+    "mtime_ns"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "files/read_file@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:6c574180aaa077ab1510f636a0a8e10182ec07374b3e12da47d41fe70b054f8b",
+  "input_schema": {
+   "properties": {
+    "as_text": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Gibt den Inhalt einer kleinen Textdatei zus\u00e4tzlich als Text weiter.",
+      "en": "Hands on the content of a small text file as text as well."
+     },
+     "x-title": {
+      "de": "Auch als Text",
+      "en": "Also as text"
+     }
+    },
+    "path": {
+     "type": "string",
+     "x-description": {
+      "de": "Pfad der Datei im freigegebenen Verzeichnis, etwa der Pfad aus dem Ausl\u00f6ser.",
+      "en": "Path of the file in the shared directory, such as the path from the trigger."
+     },
+     "x-title": {
+      "de": "Datei",
+      "en": "File"
+     }
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object",
+   "x-order": [
+    "path",
+    "as_text"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "artifact": {
+     "properties": {
+      "media_type": {
+       "type": "string"
+      },
+      "ref": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "sha256",
+      "size",
+      "media_type"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Die gelesene Datei f\u00fcr die n\u00e4chsten Schritte.",
+      "en": "The file that was read, for the next steps."
+     },
+     "x-title": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    "link": {
+     "type": "string",
+     "x-description": {
+      "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+      "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+     },
+     "x-title": {
+      "de": "Link zur Datei",
+      "en": "Link to the file"
+     }
+    },
+    "media_type": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Typ der Datei, etwa application/pdf.",
+      "en": "The type of the file, such as application/pdf."
+     },
+     "x-title": {
+      "de": "Dateityp",
+      "en": "File type"
+     }
+    },
+    "path": {
+     "type": "string",
+     "x-description": {
+      "de": "Pfad der gelesenen Datei.",
+      "en": "Path of the file read."
+     },
+     "x-title": {
+      "de": "Pfad",
+      "en": "Path"
+     }
+    },
+    "size": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie gro\u00df die Datei ist.",
+      "en": "How large the file is."
+     },
+     "x-title": {
+      "de": "Gr\u00f6\u00dfe in Byte",
+      "en": "Size in bytes"
+     }
+    },
+    "text": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Inhalt als Text, wenn das eingeschaltet ist.",
+      "en": "The content as text when that is switched on."
+     },
+     "x-title": {
+      "de": "Text",
+      "en": "Text"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "files/write_file@1": {
+  "config_schema": {},
+  "effect": "write",
+  "egress": [],
+  "hash": "sha256:dc5f566cbb5b2a7437a8c34edd8f55fad7c23d669091d855c5481e5e093d45a2",
+  "input_schema": {
+   "anyOf": [
+    {
+     "required": [
+      "text"
+     ]
+    },
+    {
+     "required": [
+      "artifact"
+     ]
+    },
+    {
+     "required": [
+      "content_base64"
+     ]
+    }
+   ],
+   "properties": {
+    "artifact": {
+     "properties": {
+      "ref": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "ref"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Eine Datei aus einem fr\u00fcheren Schritt, etwa ein ausgef\u00fclltes Dokument.",
+      "en": "A file of an earlier step, such as a filled document."
+     },
+     "x-title": {
+      "de": "Datei aus einem Schritt",
+      "en": "File of a step"
+     }
+    },
+    "content_base64": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Inhalt einer Datei, die kein Text ist, als Base64-Text.",
+      "en": "The content of a file that is no text, as Base64 text."
+     },
+     "x-title": {
+      "de": "Inhalt (Base64)",
+      "en": "Content (Base64)"
+     }
+    },
+    "overwrite": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Eine vorhandene Datei am Ziel ersetzen; sonst schl\u00e4gt der Schritt fehl.",
+      "en": "Replace a file that is already at the target; otherwise the step fails."
+     },
+     "x-title": {
+      "de": "\u00dcberschreiben",
+      "en": "Overwrite"
+     }
+    },
+    "path": {
+     "type": "string",
+     "x-description": {
+      "de": "Pfad der Datei im freigegebenen Verzeichnis.",
+      "en": "Path of the file in the shared directory."
+     },
+     "x-title": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    "text": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Inhalt der Datei als Text.",
+      "en": "The content of the file as text."
+     },
+     "x-title": {
+      "de": "Text",
+      "en": "Text"
+     }
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object",
+   "x-order": [
+    "path",
+    "text",
+    "artifact",
+    "content_base64",
+    "overwrite"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "link": {
+     "type": "string",
+     "x-description": {
+      "de": "Adresse der Datei im Browser, wenn die Verbindung die Web-Adresse des Ordners kennt; sonst der Pfad.",
+      "en": "Address of the file in a browser when the connection knows the web address of the folder; else the path."
+     },
+     "x-title": {
+      "de": "Link zur Datei",
+      "en": "Link to the file"
+     }
+    },
+    "path": {
+     "type": "string",
+     "x-description": {
+      "de": "Pfad der geschriebenen Datei.",
+      "en": "Path of the file written."
+     },
+     "x-title": {
+      "de": "Pfad",
+      "en": "Path"
+     }
+    },
+    "sha256": {
+     "type": "string",
+     "x-description": {
+      "de": "SHA-256 des Inhalts.",
+      "en": "SHA-256 of the content."
+     },
+     "x-title": {
+      "de": "Pr\u00fcfsumme",
+      "en": "Checksum"
+     }
+    },
+    "size": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie gro\u00df die Datei ist.",
+      "en": "How large the file is."
+     },
+     "x-title": {
+      "de": "Gr\u00f6\u00dfe in Byte",
+      "en": "Size in bytes"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "idempotent"
+ },
+ "http/event@1": {
+  "config_schema": {},
+  "effect": "send",
+  "egress": [],
+  "hash": "sha256:9b2601f21bb1d764c123eb2070013cbce2a22344a5f1769fed2ad023c3b754cc",
+  "input_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "data": {
+     "x-description": {
+      "de": "Die Werte, die das Ereignis mitbringt.",
+      "en": "The values the event carries."
+     },
+     "x-title": {
+      "de": "Daten",
+      "en": "Data"
+     }
+    },
+    "id": {
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string",
+     "x-description": {
+      "de": "Eindeutige Kennung des Ereignisses.",
+      "en": "Unique identifier of the event."
+     },
+     "x-title": {
+      "de": "Kennung",
+      "en": "Identifier"
+     }
+    },
+    "path": {
+     "type": "string"
+    },
+    "source": {
+     "maxLength": 500,
+     "minLength": 1,
+     "type": "string",
+     "x-description": {
+      "de": "Woher das Ereignis stammt.",
+      "en": "Where the event comes from."
+     },
+     "x-title": {
+      "de": "Absender",
+      "en": "Sender"
+     }
+    },
+    "subject": {
+     "maxLength": 500,
+     "type": "string"
+    },
+    "time": {
+     "type": "string"
+    },
+    "type": {
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string",
+     "x-description": {
+      "de": "Art des Ereignisses, wie der Empf\u00e4nger sie erwartet.",
+      "en": "Kind of the event as the receiver expects it."
+     },
+     "x-title": {
+      "de": "Art",
+      "en": "Kind"
+     }
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "source",
+    "data"
+   ],
+   "type": "object",
+   "x-order": [
+    "id",
+    "type",
+    "source",
+    "time",
+    "subject",
+    "data",
+    "path"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "artifact": {
+     "properties": {
+      "media_type": {
+       "type": "string"
+      },
+      "ref": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "sha256",
+      "size",
+      "media_type"
+     ],
+     "type": "object"
+    },
+    "content_type": {
+     "type": "string"
+    },
+    "json": {},
+    "status": {
+     "type": "integer"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "status"
+   ],
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "http/get@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:72c494c7476e1c5e7972e172240a711b2a58fffb1821d2d71593a5a8eb23697d",
+  "input_schema": {
+   "properties": {
+    "as_artifact": {
+     "type": "boolean"
+    },
+    "headers": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "type": "object"
+    },
+    "path": {
+     "type": "string"
+    },
+    "query": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "type": "object"
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "path",
+    "query",
+    "headers",
+    "as_artifact"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "artifact": {
+     "properties": {
+      "media_type": {
+       "type": "string"
+      },
+      "ref": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "sha256",
+      "size",
+      "media_type"
+     ],
+     "type": "object"
+    },
+    "content_type": {
+     "type": "string"
+    },
+    "json": {},
+    "status": {
+     "type": "integer"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "status"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "http/request@1": {
+  "config_schema": {},
+  "effect": "send",
+  "egress": [],
+  "hash": "sha256:025fcab4ed8253a0dc82d325dcd3658652fab59989de49c076aa71ae0a41b398",
+  "input_schema": {
+   "properties": {
+    "as_artifact": {
+     "type": "boolean"
+    },
+    "headers": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "type": "object"
+    },
+    "json": {},
+    "method": {
+     "enum": [
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE"
+     ],
+     "x-description": {
+      "de": "Ob Daten angelegt, ersetzt, ge\u00e4ndert oder gel\u00f6scht werden.",
+      "en": "Whether data is created, replaced, changed or deleted."
+     },
+     "x-title": {
+      "de": "Art der Anfrage",
+      "en": "Kind of request"
+     }
+    },
+    "path": {
+     "type": "string"
+    },
+    "query": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "type": "object"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "method"
+   ],
+   "type": "object",
+   "x-order": [
+    "path",
+    "query",
+    "headers",
+    "as_artifact",
+    "method",
+    "json",
+    "text"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "artifact": {
+     "properties": {
+      "media_type": {
+       "type": "string"
+      },
+      "ref": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "sha256",
+      "size",
+      "media_type"
+     ],
+     "type": "object"
+    },
+    "content_type": {
+     "type": "string"
+    },
+    "json": {},
+    "status": {
+     "type": "integer"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "status"
+   ],
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "mail/attachment@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:345f39ed1d45f7c58d4e48cab3985450c9de44c446d656aacdf1b999e3bc0252",
+  "input_schema": {
+   "properties": {
+    "index": {
+     "maximum": 49,
+     "minimum": 0,
+     "type": "integer",
+     "x-description": {
+      "de": "Welcher Anhang abgerufen wird; der erste hat die Nummer 0.",
+      "en": "Which attachment is fetched; the first has the number 0."
+     },
+     "x-title": {
+      "de": "Anhang Nummer",
+      "en": "Attachment number"
+     }
+    },
+    "message": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Mail, wie ein fr\u00fcherer Schritt sie geliefert hat.",
+      "en": "The mail as an earlier step delivered it."
+     },
+     "x-title": {
+      "de": "Nachricht",
+      "en": "Message"
+     }
+    }
+   },
+   "required": [
+    "message",
+    "index"
+   ],
+   "type": "object",
+   "x-order": [
+    "message",
+    "index"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "artifact": {
+     "properties": {
+      "media_type": {
+       "type": "string"
+      },
+      "ref": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string"
+      },
+      "size": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "ref",
+      "sha256",
+      "size",
+      "media_type"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Der Anhang als Datei f\u00fcr sp\u00e4tere Schritte.",
+      "en": "The attachment as a file for later steps."
+     },
+     "x-title": {
+      "de": "Datei",
+      "en": "File"
+     }
+    },
+    "content_type": {
+     "type": "string",
+     "x-description": {
+      "de": "Etwa application/pdf.",
+      "en": "Such as application/pdf."
+     },
+     "x-title": {
+      "de": "Art der Datei",
+      "en": "Kind of file"
+     }
+    },
+    "name": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Name des Anhangs.",
+      "en": "The name of the attachment."
+     },
+     "x-title": {
+      "de": "Dateiname",
+      "en": "File name"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "mail/move@1": {
+  "config_schema": {},
+  "effect": "write",
+  "egress": [],
+  "hash": "sha256:76a06920c7b89ea59f0dab4706f338771c88f2e64b8be2fc97b9c8b0570427af",
+  "input_schema": {
+   "properties": {
+    "folder": {
+     "type": "string",
+     "x-description": {
+      "de": "Ordner des Postfachs, in den die Mail kommt.",
+      "en": "Folder of the mailbox the mail goes to."
+     },
+     "x-title": {
+      "de": "Ordner",
+      "en": "Folder"
+     }
+    },
+    "message": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Mail, wie ein fr\u00fcherer Schritt sie geliefert hat.",
+      "en": "The mail as an earlier step delivered it."
+     },
+     "x-title": {
+      "de": "Nachricht",
+      "en": "Message"
+     }
+    }
+   },
+   "required": [
+    "message",
+    "folder"
+   ],
+   "type": "object",
+   "x-order": [
+    "message",
+    "folder"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "folder": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Ordner, in dem die Mail jetzt liegt.",
+      "en": "The folder the mail is in now."
+     },
+     "x-title": {
+      "de": "Ordner",
+      "en": "Folder"
+     }
+    },
+    "moved": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Ja, wenn die Mail verschoben wurde.",
+      "en": "Yes when the mail was moved."
+     },
+     "x-title": {
+      "de": "Verschoben",
+      "en": "Moved"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "mail/received@1": {
+  "config_schema": {
+   "properties": {
+    "folder": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Ordner des Postfachs, der beobachtet wird; leer = der Eingangsordner.",
+      "en": "The folder of the mailbox that is watched; empty = the incoming folder."
+     },
+     "x-title": {
+      "de": "Ordner",
+      "en": "Folder"
+     }
+    },
+    "from": {
+     "items": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "maxItems": 50,
+     "type": "array",
+     "x-description": {
+      "de": "Absender, eine Adresse oder @domain; leer = alle. Je Zeile ein Eintrag.",
+      "en": "Senders, an address or @domain; empty = all. One entry per line."
+     },
+     "x-title": {
+      "de": "Nur von",
+      "en": "Only from"
+     }
+    },
+    "skip_automatic": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Abwesenheitsnotizen und Zustellberichte starten keinen Lauf.",
+      "en": "Out-of-office replies and delivery reports start no run."
+     },
+     "x-title": {
+      "de": "Automatische Mails auslassen",
+      "en": "Leave out automatic mails"
+     }
+    },
+    "start": {
+     "enum": [
+      "new",
+      "unseen",
+      "all"
+     ],
+     "x-description": {
+      "de": "Gilt nur einmal, wenn der Ablauf aktiviert wird: Welche Mails, die schon im Ordner liegen, ihn starten. Danach startet jede neu eingehende Mail einen Lauf.",
+      "en": "Applies once, when the workflow is activated: which mails already in the folder start it. After that every incoming mail starts a run."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Nur Mails, die ab jetzt eingehen",
+       "Alle ungelesenen Mails im Ordner",
+       "Alle Mails im Ordner"
+      ],
+      "en": [
+       "Only mails that arrive from now on",
+       "All unread mails in the folder",
+       "All mails in the folder"
+      ]
+     },
+     "x-title": {
+      "de": "Beim ersten Start",
+      "en": "At the first start"
+     }
+    },
+    "subject_contains": {
+     "items": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "maxItems": 50,
+     "type": "array",
+     "x-description": {
+      "de": "Nur Mails, deren Betreff einen dieser Texte enth\u00e4lt. Je Zeile ein Eintrag.",
+      "en": "Only mails whose subject holds one of these texts. One entry per line."
+     },
+     "x-title": {
+      "de": "Betreff enth\u00e4lt",
+      "en": "Subject contains"
+     }
+    },
+    "with_attachment": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Nur Mails, die einen Anhang haben.",
+      "en": "Only mails that have an attachment."
+     },
+     "x-title": {
+      "de": "Nur mit Anhang",
+      "en": "Only with attachment"
+     }
+    }
+   },
+   "type": "object",
+   "x-order": [
+    "folder",
+    "start",
+    "from",
+    "subject_contains",
+    "with_attachment",
+    "skip_automatic"
+   ]
+  },
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:5163bb217d6ad20d4bc54c456a6405917827b9f4e2c3826a033cc9530e596c0d",
+  "input_schema": {},
+  "output_schema": {
+   "properties": {
+    "attachments": {
+     "type": "array",
+     "x-description": {
+      "de": "Name, Art und Gr\u00f6\u00dfe jedes Anhangs.",
+      "en": "Name, kind and size of every attachment."
+     },
+     "x-title": {
+      "de": "Anh\u00e4nge",
+      "en": "Attachments"
+     }
+    },
+    "auto_submitted": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Ja bei Abwesenheitsnotiz oder Zustellbericht.",
+      "en": "Yes for an out-of-office reply or a delivery report."
+     },
+     "x-title": {
+      "de": "Automatische Mail",
+      "en": "Automatic mail"
+     }
+    },
+    "cc": {
+     "type": "array",
+     "x-description": {
+      "de": "Die Adressen in Kopie.",
+      "en": "The addresses in copy."
+     },
+     "x-title": {
+      "de": "Kopie an",
+      "en": "Copy to"
+     }
+    },
+    "date": {
+     "type": "string",
+     "x-description": {
+      "de": "Wann die Mail gesendet wurde.",
+      "en": "When the mail was sent."
+     },
+     "x-title": {
+      "de": "Datum",
+      "en": "Date"
+     }
+    },
+    "from": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Adresse des Absenders.",
+      "en": "The address of the sender."
+     },
+     "x-title": {
+      "de": "Absender",
+      "en": "Sender"
+     }
+    },
+    "from_name": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Name, den der Absender angibt.",
+      "en": "The name the sender gives."
+     },
+     "x-title": {
+      "de": "Name des Absenders",
+      "en": "Name of the sender"
+     }
+    },
+    "in_reply_to": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Kennung der Mail, auf die diese antwortet.",
+      "en": "The id of the mail this one answers."
+     },
+     "x-title": {
+      "de": "Antwort auf",
+      "en": "In reply to"
+     }
+    },
+    "message_id": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Message-ID, wie der Absender sie vergeben hat.",
+      "en": "The message id as the sender gave it."
+     },
+     "x-title": {
+      "de": "Kennung der Mail",
+      "en": "Id of the mail"
+     }
+    },
+    "ref": {
+     "type": "string",
+     "x-description": {
+      "de": "Damit ein sp\u00e4terer Schritt die Mail verschiebt oder einen Anhang holt.",
+      "en": "So a later step moves the mail or fetches an attachment."
+     },
+     "x-title": {
+      "de": "Verweis auf die Mail",
+      "en": "Reference to the mail"
+     }
+    },
+    "subject": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Betreff der Mail.",
+      "en": "The subject of the mail."
+     },
+     "x-title": {
+      "de": "Betreff",
+      "en": "Subject"
+     }
+    },
+    "text": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Text der Mail.",
+      "en": "The text of the mail."
+     },
+     "x-title": {
+      "de": "Text",
+      "en": "Text"
+     }
+    },
+    "text_truncated": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Ja, wenn der Text zu lang war und gek\u00fcrzt wurde.",
+      "en": "Yes when the text was too long and cut short."
+     },
+     "x-title": {
+      "de": "Text gek\u00fcrzt",
+      "en": "Text cut short"
+     }
+    },
+    "thread_id": {
+     "type": "string",
+     "x-description": {
+      "de": "Gleich f\u00fcr alle Mails einer Unterhaltung.",
+      "en": "The same for all mails of a conversation."
+     },
+     "x-title": {
+      "de": "Kennung der Unterhaltung",
+      "en": "Id of the thread"
+     }
+    },
+    "to": {
+     "type": "array",
+     "x-description": {
+      "de": "Die Adressen, an die die Mail ging.",
+      "en": "The addresses the mail went to."
+     },
+     "x-title": {
+      "de": "Empf\u00e4nger",
+      "en": "Recipients"
+     }
+    }
+   },
+   "required": [
+    "ref",
+    "message_id",
+    "from",
+    "subject"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "mail/send@1": {
+  "config_schema": {},
+  "effect": "send",
+  "egress": [],
+  "hash": "sha256:eab1ba5cd7953f6c68130c528069ef9954c456eedaa022912bdf908678a0bec5",
+  "input_schema": {
+   "properties": {
+    "attachments": {
+     "items": {
+      "properties": {
+       "content": {
+        "contentEncoding": "base64",
+        "type": "string"
+       },
+       "content_type": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "content"
+      ],
+      "type": "object"
+     },
+     "maxItems": 20,
+     "type": "array",
+     "x-description": {
+      "de": "Dateien, die mitgeschickt werden, h\u00f6chstens 20.",
+      "en": "Files sent along, at most 20."
+     },
+     "x-title": {
+      "de": "Anh\u00e4nge",
+      "en": "Attachments"
+     }
+    },
+    "bcc": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 50,
+     "type": "array",
+     "x-description": {
+      "de": "Empf\u00e4nger, die die anderen nicht sehen. Je Zeile ein Eintrag.",
+      "en": "Recipients the others do not see. One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Blindkopie an",
+      "en": "Blind copy to"
+     }
+    },
+    "body": {
+     "type": "string",
+     "x-description": {
+      "de": "Wie Text; gilt, wenn Text leer bleibt.",
+      "en": "Like text; used when text stays empty."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Inhalt",
+      "en": "Body"
+     }
+    },
+    "cc": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 50,
+     "type": "array",
+     "x-description": {
+      "de": "Weitere Empf\u00e4nger, die die Mail sichtbar in Kopie bekommen. Je Zeile ein Eintrag.",
+      "en": "Further recipients who get a visible copy. One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Kopie an",
+      "en": "Copy to"
+     }
+    },
+    "html": {
+     "type": "string",
+     "x-description": {
+      "de": "Eine gestaltete Fassung der Mail neben dem Text.",
+      "en": "A formatted version of the mail beside the text."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Inhalt als HTML",
+      "en": "Content as HTML"
+     }
+    },
+    "in_reply_to": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Kennung der Mail, auf die diese antwortet, damit sie bei der Unterhaltung steht.",
+      "en": "The id of the mail this one answers, so it stays in the thread."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Antwort auf",
+      "en": "In reply to"
+     }
+    },
+    "reply_to": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Adresse, an die eine Antwort geht, wenn es nicht der Absender sein soll.",
+      "en": "The address a reply goes to when it is not to be the sender."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Antwort an",
+      "en": "Reply to"
+     }
+    },
+    "subject": {
+     "maxLength": 998,
+     "type": "string",
+     "x-description": {
+      "de": "Kurzer Betreff der Mail.",
+      "en": "Short subject of the mail."
+     },
+     "x-title": {
+      "de": "Betreff",
+      "en": "Subject"
+     }
+    },
+    "text": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Inhalt der Mail als einfacher Text.",
+      "en": "The content of the mail as plain text."
+     },
+     "x-title": {
+      "de": "Text",
+      "en": "Text"
+     }
+    },
+    "to": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 50,
+     "type": "array",
+     "x-description": {
+      "de": "Adressen, an die die Mail geht.",
+      "en": "Addresses the mail goes to."
+     },
+     "x-title": {
+      "de": "Empf\u00e4nger",
+      "en": "Recipients"
+     }
+    }
+   },
+   "required": [
+    "to",
+    "subject"
+   ],
+   "type": "object",
+   "x-order": [
+    "to",
+    "cc",
+    "bcc",
+    "reply_to",
+    "in_reply_to",
+    "subject",
+    "text",
+    "body",
+    "html",
+    "attachments"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "accepted": {
+     "type": "array",
+     "x-description": {
+      "de": "Die Empf\u00e4nger, die der Mailserver angenommen hat.",
+      "en": "The recipients the mail server accepted."
+     },
+     "x-title": {
+      "de": "Angenommen f\u00fcr",
+      "en": "Accepted for"
+     }
+    },
+    "message_id": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Message-ID der gesendeten Mail.",
+      "en": "The message id of the mail sent."
+     },
+     "x-title": {
+      "de": "Kennung der Mail",
+      "en": "Id of the mail"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "modbus/read@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:ee4802ef4b6268bbaefb1ffe6d60da22b70925720f20c0a29b29d7f870b09f46",
+  "input_schema": {
+   "properties": {
+    "address": {
+     "maximum": 65535,
+     "minimum": 0,
+     "type": "integer",
+     "x-description": {
+      "de": "Nummer des ersten Registers.",
+      "en": "Number of the first register."
+     },
+     "x-title": {
+      "de": "Adresse",
+      "en": "Address"
+     }
+    },
+    "count": {
+     "maximum": 2000,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "table": {
+     "enum": [
+      "holding",
+      "input",
+      "coil",
+      "discrete"
+     ],
+     "x-description": {
+      "de": "Welche Art von Registern gelesen oder geschrieben wird.",
+      "en": "Which kind of registers is read or written."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Halteregister",
+       "Eingangsregister",
+       "Spule (Ausgang)",
+       "Digitaler Eingang"
+      ],
+      "en": [
+       "Holding register",
+       "Input register",
+       "Coil (output)",
+       "Discrete input"
+      ]
+     },
+     "x-title": {
+      "de": "Bereich",
+      "en": "Area"
+     }
+    },
+    "type": {
+     "enum": [
+      "uint16",
+      "int16",
+      "uint32",
+      "int32",
+      "float32"
+     ]
+    },
+    "word_order": {
+     "enum": [
+      "big",
+      "little"
+     ],
+     "x-enum-titles": {
+      "de": [
+       "H\u00f6herwertiges Wort zuerst",
+       "Niederwertiges Wort zuerst"
+      ],
+      "en": [
+       "High word first",
+       "Low word first"
+      ]
+     }
+    }
+   },
+   "required": [
+    "table",
+    "address"
+   ],
+   "type": "object",
+   "x-order": [
+    "table",
+    "address",
+    "count",
+    "type",
+    "word_order"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "values": {
+     "type": "array"
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "modbus/registers@1": {
+  "config_schema": {
+   "properties": {
+    "address": {
+     "maximum": 65535,
+     "minimum": 0,
+     "type": "integer",
+     "x-description": {
+      "de": "Nummer des ersten Registers.",
+      "en": "Number of the first register."
+     },
+     "x-title": {
+      "de": "Adresse",
+      "en": "Address"
+     }
+    },
+    "count": {
+     "maximum": 64,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "filter": {
+     "properties": {
+      "change_only": {
+       "type": "boolean"
+      },
+      "deadband": {
+       "minimum": 0,
+       "type": "number"
+      },
+      "min_interval": {
+       "type": "string"
+      },
+      "threshold": {
+       "properties": {
+        "index": {
+         "minimum": 0,
+         "type": "integer"
+        },
+        "op": {
+         "enum": [
+          "gt",
+          "ge",
+          "lt",
+          "le"
+         ]
+        },
+        "value": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "op",
+        "value"
+       ],
+       "type": "object"
+      }
+     },
+     "type": "object"
+    },
+    "table": {
+     "enum": [
+      "holding",
+      "input",
+      "coil",
+      "discrete"
+     ],
+     "x-description": {
+      "de": "Welche Art von Registern gelesen oder geschrieben wird.",
+      "en": "Which kind of registers is read or written."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Halteregister",
+       "Eingangsregister",
+       "Spule (Ausgang)",
+       "Digitaler Eingang"
+      ],
+      "en": [
+       "Holding register",
+       "Input register",
+       "Coil (output)",
+       "Discrete input"
+      ]
+     },
+     "x-title": {
+      "de": "Bereich",
+      "en": "Area"
+     }
+    },
+    "type": {
+     "enum": [
+      "uint16",
+      "int16",
+      "uint32",
+      "int32",
+      "float32"
+     ]
+    },
+    "word_order": {
+     "enum": [
+      "big",
+      "little"
+     ],
+     "x-enum-titles": {
+      "de": [
+       "H\u00f6herwertiges Wort zuerst",
+       "Niederwertiges Wort zuerst"
+      ],
+      "en": [
+       "High word first",
+       "Low word first"
+      ]
+     }
+    }
+   },
+   "required": [
+    "table",
+    "address"
+   ],
+   "type": "object",
+   "x-order": [
+    "table",
+    "address",
+    "count",
+    "type",
+    "word_order",
+    "filter"
+   ]
+  },
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:d3c7b0d48d33059ce039e3569b68c888b28aabe74b39e990b4375c70ee6a7f25",
+  "input_schema": {},
+  "output_schema": {
+   "properties": {
+    "address": {
+     "type": "integer"
+    },
+    "previous": {
+     "type": [
+      "array",
+      "null"
+     ]
+    },
+    "table": {
+     "type": "string"
+    },
+    "values": {
+     "type": "array"
+    }
+   },
+   "required": [
+    "table",
+    "address",
+    "values"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "modbus/write@1": {
+  "config_schema": {},
+  "effect": "write",
+  "egress": [],
+  "hash": "sha256:2b4e1ef17cc1cbedcb38980427f6646954e8f2b42631e7b32b4b24f7fc5836e7",
+  "input_schema": {
+   "properties": {
+    "address": {
+     "maximum": 65535,
+     "minimum": 0,
+     "type": "integer",
+     "x-description": {
+      "de": "Nummer des ersten Registers.",
+      "en": "Number of the first register."
+     },
+     "x-title": {
+      "de": "Adresse",
+      "en": "Address"
+     }
+    },
+    "table": {
+     "enum": [
+      "holding",
+      "coil"
+     ],
+     "x-description": {
+      "de": "Welche Art von Registern gelesen oder geschrieben wird.",
+      "en": "Which kind of registers is read or written."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Halteregister",
+       "Spule (Ausgang)"
+      ],
+      "en": [
+       "Holding register",
+       "Coil (output)"
+      ]
+     },
+     "x-title": {
+      "de": "Bereich",
+      "en": "Area"
+     }
+    },
+    "type": {
+     "enum": [
+      "uint16",
+      "int16",
+      "uint32",
+      "int32",
+      "float32"
+     ]
+    },
+    "values": {
+     "minItems": 1,
+     "type": "array",
+     "x-description": {
+      "de": "Die Werte, die in die Register geschrieben werden.",
+      "en": "The values written to the registers."
+     },
+     "x-title": {
+      "de": "Werte",
+      "en": "Values"
+     }
+    },
+    "word_order": {
+     "enum": [
+      "big",
+      "little"
+     ],
+     "x-enum-titles": {
+      "de": [
+       "H\u00f6herwertiges Wort zuerst",
+       "Niederwertiges Wort zuerst"
+      ],
+      "en": [
+       "High word first",
+       "Low word first"
+      ]
+     }
+    }
+   },
+   "required": [
+    "table",
+    "address",
+    "values"
+   ],
+   "type": "object",
+   "x-order": [
+    "table",
+    "address",
+    "values",
+    "type",
+    "word_order"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "written": {
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "idempotent"
+ },
+ "mqtt/message@1": {
+  "config_schema": {
+   "properties": {
+    "event_id": {
+     "enum": [
+      "assigned",
+      "content_hash",
+      "payload_field"
+     ],
+     "x-enum-titles": {
+      "de": [
+       "Beim Empfang vergeben",
+       "Aus dem Inhalt berechnet",
+       "Aus einem Feld der Nachricht"
+      ],
+      "en": [
+       "Assigned at receipt",
+       "Computed from the content",
+       "From a field of the message"
+      ]
+     }
+    },
+    "event_id_field": {
+     "type": "string"
+    },
+    "filter": {
+     "properties": {
+      "change_only": {
+       "type": "boolean"
+      },
+      "deadband": {
+       "minimum": 0,
+       "type": "number"
+      },
+      "min_interval": {
+       "type": "string"
+      },
+      "threshold": {
+       "properties": {
+        "op": {
+         "enum": [
+          "gt",
+          "ge",
+          "lt",
+          "le"
+         ]
+        },
+        "value": {
+         "type": "number"
+        }
+       },
+       "type": "object"
+      }
+     },
+     "type": "object"
+    },
+    "qos": {
+     "enum": [
+      0,
+      1,
+      2
+     ]
+    },
+    "topic": {
+     "type": "string",
+     "x-description": {
+      "de": "Das Thema der Nachricht beim Nachrichtenvermittler.",
+      "en": "The topic of the message at the broker."
+     },
+     "x-title": {
+      "de": "Thema",
+      "en": "Topic"
+     }
+    },
+    "value_path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "topic"
+   ],
+   "type": "object",
+   "x-order": [
+    "topic",
+    "qos",
+    "value_path",
+    "filter",
+    "event_id",
+    "event_id_field"
+   ]
+  },
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:f89eeb55f149e162bed1bb64378b617a1b8a28d81149eaee6bfcfeacd4cb1b03",
+  "input_schema": {},
+  "output_schema": {
+   "properties": {
+    "payload": {},
+    "retained": {
+     "type": "boolean"
+    },
+    "topic": {
+     "type": "string"
+    },
+    "value": {}
+   },
+   "required": [
+    "topic",
+    "payload"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "mqtt/publish@1": {
+  "config_schema": {},
+  "effect": "send",
+  "egress": [],
+  "hash": "sha256:cd3f106b20fb316e09687a3373c87cb63dd50e59f04f279842dcfa9cb43de3b8",
+  "input_schema": {
+   "properties": {
+    "payload": {
+     "x-description": {
+      "de": "Der Inhalt der Nachricht.",
+      "en": "The content of the message."
+     },
+     "x-title": {
+      "de": "Inhalt",
+      "en": "Content"
+     }
+    },
+    "qos": {
+     "enum": [
+      0,
+      1,
+      2
+     ]
+    },
+    "retain": {
+     "type": "boolean"
+    },
+    "topic": {
+     "type": "string",
+     "x-description": {
+      "de": "Das Thema der Nachricht beim Nachrichtenvermittler.",
+      "en": "The topic of the message at the broker."
+     },
+     "x-title": {
+      "de": "Thema",
+      "en": "Topic"
+     }
+    }
+   },
+   "required": [
+    "topic",
+    "payload"
+   ],
+   "type": "object",
+   "x-order": [
+    "topic",
+    "payload",
+    "qos",
+    "retain"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "qos": {
+     "type": "integer"
+    },
+    "topic": {
+     "type": "string"
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "schedule/cron@1": {
+  "config_schema": {
+   "properties": {
+    "business_days_only": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Nur an Arbeitstagen des Betriebskalenders, nicht an Feiertagen.",
+      "en": "Only on work days of the operating calendar, not on holidays."
+     },
+     "x-title": {
+      "de": "Nur an Werktagen",
+      "en": "Only on work days"
+     }
+    },
+    "calendar": {
+     "properties": {
+      "holidays": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "workdays": {
+       "items": {
+        "type": "integer"
+       },
+       "type": "array"
+      }
+     },
+     "type": "object",
+     "x-description": {
+      "de": "Arbeitstage und Feiertage; Flow f\u00fcllt ihn aus dem Betriebskalender.",
+      "en": "Work days and holidays; Flow fills it from the operating calendar."
+     },
+     "x-title": {
+      "de": "Kalender",
+      "en": "Calendar"
+     }
+    },
+    "catch_up": {
+     "enum": [
+      "skip",
+      "latest",
+      "all"
+     ],
+     "x-description": {
+      "de": "Verpasste Termine auslassen, nur den letzten oder alle nachholen.",
+      "en": "Leave out missed times, catch up only the last one or all."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Verpasste Termine auslassen",
+       "Nur den letzten verpassten nachholen",
+       "Alle verpassten nachholen"
+      ],
+      "en": [
+       "Skip missed times",
+       "Catch up only the latest missed one",
+       "Catch up all missed ones"
+      ]
+     },
+     "x-title": {
+      "de": "Nach einem Ausfall",
+      "en": "After an outage"
+     }
+    },
+    "catch_up_limit": {
+     "minimum": 1,
+     "type": "integer",
+     "x-description": {
+      "de": "So viele verpasste Termine werden h\u00f6chstens nachgeholt.",
+      "en": "At most this many missed times are caught up."
+     },
+     "x-title": {
+      "de": "H\u00f6chstens nachholen",
+      "en": "Catch up at most"
+     }
+    },
+    "cron": {
+     "type": "string",
+     "x-description": {
+      "de": "Wann der Ablauf startet; das Formular \u201eZeitplan\u201c stellt es ein.",
+      "en": "When the workflow starts; the schedule form sets it."
+     },
+     "x-title": {
+      "de": "Wiederholung",
+      "en": "Repetition"
+     }
+    },
+    "every_min": {
+     "maximum": 1440,
+     "minimum": 1,
+     "type": "integer",
+     "x-description": {
+      "de": "Wiederholt ab der ersten Stunde, solange die Stunde passt; jeden Tag neu.",
+      "en": "Repeats from the first hour while the hour fits; afresh each day."
+     },
+     "x-title": {
+      "de": "Alle \u2026 Minuten",
+      "en": "Every \u2026 minutes"
+     }
+    },
+    "grace_s": {
+     "minimum": 0,
+     "type": "number",
+     "x-description": {
+      "de": "So sp\u00e4t darf ein Termin noch starten; danach gilt er als verpasst.",
+      "en": "How late a time may still start; after that it counts as missed."
+     },
+     "x-title": {
+      "de": "Spielraum in Sekunden",
+      "en": "Grace in seconds"
+     }
+    },
+    "timezone": {
+     "type": "string",
+     "x-description": {
+      "de": "In dieser Zeitzone gilt die Uhrzeit, auch \u00fcber Zeitumstellungen.",
+      "en": "The time holds in this time zone, also across clock changes."
+     },
+     "x-title": {
+      "de": "Zeitzone",
+      "en": "Time zone"
+     }
+    }
+   },
+   "required": [
+    "cron"
+   ],
+   "type": "object",
+   "x-order": [
+    "cron",
+    "timezone",
+    "catch_up",
+    "catch_up_limit",
+    "every_min",
+    "grace_s",
+    "business_days_only",
+    "calendar"
+   ]
+  },
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:3f4eb924b913a55c0ee58f22440da5827bc100de64fede3750f1dec1f5f37d95",
+  "input_schema": {},
+  "output_schema": {
+   "properties": {
+    "local": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Termin in der Zeitzone des Zeitplans.",
+      "en": "The time in the time zone of the schedule."
+     },
+     "x-title": {
+      "de": "Ortszeit",
+      "en": "Local time"
+     }
+    },
+    "scheduled": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Termin, zu dem der Lauf startet.",
+      "en": "The time the run starts for."
+     },
+     "x-title": {
+      "de": "Geplanter Zeitpunkt",
+      "en": "Scheduled time"
+     }
+    }
+   },
+   "required": [
+    "scheduled",
+    "local"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "soap/call@1": {
+  "config_schema": {},
+  "effect": "send",
+  "egress": [],
+  "hash": "sha256:ead00623ea5951337dc195b7f9eec07cf2674f69c072b68b9e38a21abbf70c28",
+  "input_schema": {
+   "properties": {
+    "namespace": {
+     "type": "string",
+     "x-description": {
+      "de": "Namensraum der Operation, wie ihn der Dienst beschreibt.",
+      "en": "Namespace of the operation as the service describes it."
+     },
+     "x-title": {
+      "de": "Namensraum",
+      "en": "Namespace"
+     }
+    },
+    "operation": {
+     "type": "string",
+     "x-description": {
+      "de": "Name der Operation des Dienstes.",
+      "en": "Name of the operation of the service."
+     },
+     "x-title": {
+      "de": "Operation",
+      "en": "Operation"
+     }
+    },
+    "params": {
+     "type": "object",
+     "x-description": {
+      "de": "Die Werte der Operation, je Name ein Wert.",
+      "en": "The values of the operation, one per name."
+     },
+     "x-title": {
+      "de": "Parameter",
+      "en": "Parameters"
+     }
+    },
+    "soap_action": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Kopf SOAPAction, wenn der Dienst ihn verlangt.",
+      "en": "The SOAPAction header when the service asks for it."
+     },
+     "x-title": {
+      "de": "SOAP-Action",
+      "en": "SOAP action"
+     }
+    }
+   },
+   "required": [
+    "operation",
+    "namespace"
+   ],
+   "type": "object",
+   "x-order": [
+    "operation",
+    "namespace",
+    "soap_action",
+    "params"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "operation": {
+     "type": "string",
+     "x-description": {
+      "de": "Die aufgerufene Operation.",
+      "en": "The operation called."
+     },
+     "x-title": {
+      "de": "Operation",
+      "en": "Operation"
+     }
+    },
+    "result": {
+     "x-description": {
+      "de": "Die Antwort des Dienstes.",
+      "en": "The answer of the service."
+     },
+     "x-title": {
+      "de": "Ergebnis",
+      "en": "Result"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "soap/lookup@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:a8dbe95dfe5501a9e85b68191b3d4ecf14cc3ed194e4ca834fe00110d4990469",
+  "input_schema": {
+   "properties": {
+    "namespace": {
+     "type": "string",
+     "x-description": {
+      "de": "Namensraum der Operation, wie ihn der Dienst beschreibt.",
+      "en": "Namespace of the operation as the service describes it."
+     },
+     "x-title": {
+      "de": "Namensraum",
+      "en": "Namespace"
+     }
+    },
+    "operation": {
+     "type": "string",
+     "x-description": {
+      "de": "Eine Operation, die die Verbindung als nur lesend f\u00fchrt.",
+      "en": "An operation the connection lists as only reading."
+     },
+     "x-title": {
+      "de": "Operation",
+      "en": "Operation"
+     }
+    },
+    "params": {
+     "type": "object"
+    },
+    "soap_action": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "operation",
+    "namespace"
+   ],
+   "type": "object",
+   "x-order": [
+    "operation",
+    "namespace",
+    "soap_action",
+    "params"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "operation": {
+     "type": "string"
+    },
+    "result": {}
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "sql/execute@1": {
+  "config_schema": {},
+  "effect": "write",
+  "egress": [],
+  "hash": "sha256:aaeb05203bb33fec4085c511916c8cc24461c2c4d7c36445c5d0d0d56f2a0e97",
+  "input_schema": {
+   "properties": {
+    "params": {
+     "type": "object",
+     "x-description": {
+      "de": "Die Werte f\u00fcr die Platzhalter der Anweisung, je Name ein Wert.",
+      "en": "The values for the placeholders of the statement, one per name."
+     },
+     "x-title": {
+      "de": "Parameter",
+      "en": "Parameters"
+     }
+    },
+    "statement": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Anweisung mit Platzhaltern f\u00fcr Werte; Werte stehen unter Parameter.",
+      "en": "The statement with placeholders for values; values go under parameters."
+     },
+     "x-title": {
+      "de": "SQL-Anweisung",
+      "en": "SQL statement"
+     }
+    }
+   },
+   "required": [
+    "statement"
+   ],
+   "type": "object",
+   "x-order": [
+    "statement",
+    "params"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "row_count": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie viele Zeilen die Anweisung ge\u00e4ndert hat.",
+      "en": "How many rows the statement changed."
+     },
+     "x-title": {
+      "de": "Anzahl Zeilen",
+      "en": "Number of rows"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "x-description": {
+      "de": "Zeilen, die die Anweisung zur\u00fcckgibt.",
+      "en": "Rows the statement returns."
+     },
+     "x-title": {
+      "de": "Zeilen",
+      "en": "Rows"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "at_most_once"
+ },
+ "sql/query@1": {
+  "config_schema": {},
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:ca6905af6470370b730ab368100f1bae6b04da43204424d5d519be3cf2cda23e",
+  "input_schema": {
+   "properties": {
+    "export": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Gro\u00dfe Ergebnisse als Datei statt als Werte weitergeben.",
+      "en": "Pass large results on as a file instead of as values."
+     },
+     "x-title": {
+      "de": "Als Datei weitergeben",
+      "en": "Pass on as a file"
+     }
+    },
+    "max_rows": {
+     "minimum": 1,
+     "type": "integer",
+     "x-description": {
+      "de": "So viele Zeilen liefert die Abfrage h\u00f6chstens.",
+      "en": "The query returns at most this many rows."
+     },
+     "x-title": {
+      "de": "H\u00f6chstens Zeilen",
+      "en": "Rows at most"
+     }
+    },
+    "params": {
+     "type": "object",
+     "x-description": {
+      "de": "Die Werte f\u00fcr die Platzhalter der Anweisung, je Name ein Wert.",
+      "en": "The values for the placeholders of the statement, one per name."
+     },
+     "x-title": {
+      "de": "Parameter",
+      "en": "Parameters"
+     }
+    },
+    "statement": {
+     "type": "string",
+     "x-description": {
+      "de": "Die Anweisung mit Platzhaltern f\u00fcr Werte; Werte stehen unter Parameter.",
+      "en": "The statement with placeholders for values; values go under parameters."
+     },
+     "x-title": {
+      "de": "SQL-Anweisung",
+      "en": "SQL statement"
+     }
+    }
+   },
+   "required": [
+    "statement"
+   ],
+   "type": "object",
+   "x-order": [
+    "statement",
+    "params",
+    "max_rows",
+    "export"
+   ]
+  },
+  "output_schema": {
+   "properties": {
+    "pages": {
+     "items": {
+      "properties": {
+       "media_type": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       },
+       "sha256": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "ref",
+       "sha256",
+       "size",
+       "media_type"
+      ],
+      "type": "object"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Die Zeilen als Dateien, wenn sie als Datei weitergegeben werden.",
+      "en": "The rows as files when they are passed on as files."
+     },
+     "x-title": {
+      "de": "Dateien",
+      "en": "Files"
+     }
+    },
+    "row_count": {
+     "type": "integer",
+     "x-description": {
+      "de": "Wie viele Zeilen gelesen wurden.",
+      "en": "How many rows were read."
+     },
+     "x-title": {
+      "de": "Anzahl Zeilen",
+      "en": "Number of rows"
+     }
+    },
+    "rows": {
+     "type": "array",
+     "x-description": {
+      "de": "Die gelesenen Zeilen.",
+      "en": "The rows read."
+     },
+     "x-title": {
+      "de": "Zeilen",
+      "en": "Rows"
+     }
+    },
+    "truncated": {
+     "type": "boolean",
+     "x-description": {
+      "de": "Ja, wenn es mehr Zeilen gab als geliefert.",
+      "en": "Yes when there were more rows than returned."
+     },
+     "x-title": {
+      "de": "Gek\u00fcrzt",
+      "en": "Cut short"
+     }
+    }
+   },
+   "type": "object"
+  },
+  "repeatability": "safe"
+ },
+ "webhook/receive@1": {
+  "config_schema": {
+   "properties": {
+    "actors": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Dienste, die im Namen eines Absenders senden d\u00fcrfen. Je Zeile ein Eintrag.",
+      "en": "Services that may send on behalf of a sender. One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Erlaubte Vermittler",
+      "en": "Allowed actors"
+     }
+    },
+    "algorithm": {
+     "enum": [
+      "sha256",
+      "sha512"
+     ],
+     "x-description": {
+      "de": "Das Hash-Verfahren der Signatur (Pr\u00fcfung HMAC).",
+      "en": "The hash algorithm of the signature (HMAC check)."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Verfahren",
+      "en": "Algorithm"
+     }
+    },
+    "audience": {
+     "type": "string",
+     "x-description": {
+      "de": "F\u00fcr wen das Token ausgestellt sein muss (Pr\u00fcfung mit Anmeldetoken).",
+      "en": "Whom the token must be issued for (check with a sign-in token)."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Empf\u00e4nger des Tokens",
+      "en": "Audience"
+     }
+    },
+    "client_fingerprints": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "SHA-256 der erlaubten Zertifikate (Pr\u00fcfung mTLS). Je Zeile ein Eintrag.",
+      "en": "SHA-256 of the allowed certificates (mTLS check). One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Fingerabdr\u00fccke",
+      "en": "Fingerprints"
+     }
+    },
+    "client_names": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Einer davon muss im Zertifikat des Absenders stehen (Pr\u00fcfung mTLS). Je Zeile ein Eintrag.",
+      "en": "One of them must be in the sender's certificate (mTLS check). One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Namen im Zertifikat",
+      "en": "Names in the certificate"
+     }
+    },
+    "encoding": {
+     "enum": [
+      "hex",
+      "base64"
+     ],
+     "x-description": {
+      "de": "Wie die Signatur geschrieben ist: hexadezimal oder Base64 (Pr\u00fcfung HMAC).",
+      "en": "How the signature is written: hexadecimal or Base64 (HMAC check)."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Schreibweise",
+      "en": "Encoding"
+     }
+    },
+    "header": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Kopf, in dem der Absender die Signatur schickt (Pr\u00fcfung HMAC).",
+      "en": "The header the sender puts the signature in (HMAC check)."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Kopf der Signatur",
+      "en": "Signature header"
+     }
+    },
+    "headers": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 20,
+     "type": "array",
+     "x-description": {
+      "de": "Nur diese K\u00f6pfe der Nachricht kommen in den Lauf. Je Zeile ein Eintrag.",
+      "en": "Only these headers of the message reach the run. One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Mitgenommene K\u00f6pfe",
+      "en": "Headers kept"
+     }
+    },
+    "id_header": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Kopf mit der Kennung der Nachricht; leer = aus dem Inhalt gebildet.",
+      "en": "The header with the id of the message; empty = made from the content."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Kopf der Kennung",
+      "en": "Id header"
+     }
+    },
+    "issuer": {
+     "type": "string",
+     "x-description": {
+      "de": "Wer das Token ausstellt (Pr\u00fcfung mit Anmeldetoken).",
+      "en": "Who issues the token (check with a sign-in token)."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Aussteller",
+      "en": "Issuer"
+     }
+    },
+    "jwks": {
+     "type": "object",
+     "x-description": {
+      "de": "Die Schl\u00fcssel des Ausstellers selbst, wenn sie nicht abrufbar sind.",
+      "en": "The issuer's keys themselves when they cannot be fetched."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Schl\u00fcssel des Ausstellers",
+      "en": "Issuer keys"
+     }
+    },
+    "jwks_url": {
+     "type": "string",
+     "x-description": {
+      "de": "Wo die Schl\u00fcssel des Ausstellers liegen; leer = aus dem Aussteller.",
+      "en": "Where the issuer's keys are; empty = from the issuer."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Adresse der Schl\u00fcssel",
+      "en": "Key address"
+     }
+    },
+    "leeway_s": {
+     "maximum": 60,
+     "minimum": 0,
+     "type": "integer",
+     "x-description": {
+      "de": "So weit d\u00fcrfen die Uhren von Absender und Flow auseinandergehen.",
+      "en": "How far the clocks of sender and Flow may differ."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Spielraum in Sekunden",
+      "en": "Leeway in seconds"
+     }
+    },
+    "max_body_bytes": {
+     "maximum": 1048576,
+     "minimum": 1,
+     "type": "integer",
+     "x-description": {
+      "de": "Gr\u00f6\u00dfere Nachrichten werden abgelehnt; h\u00f6chstens 1 MiB.",
+      "en": "Larger messages are refused; 1 MiB at most."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "H\u00f6chstgr\u00f6\u00dfe in Byte",
+      "en": "Largest size in bytes"
+     }
+    },
+    "path": {
+     "pattern": "^[a-z0-9][a-z0-9-]{7,62}$",
+     "type": "string",
+     "x-description": {
+      "de": "Der letzte Teil der Adresse, an die das andere System sendet.",
+      "en": "The last part of the address the other system sends to."
+     },
+     "x-title": {
+      "de": "Adresse",
+      "en": "Address"
+     }
+    },
+    "prefix": {
+     "type": "string",
+     "x-description": {
+      "de": "Text vor der Signatur, etwa sha256= (Pr\u00fcfung HMAC).",
+      "en": "Text before the signature, such as sha256= (HMAC check)."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Vorsatz",
+      "en": "Prefix"
+     }
+    },
+    "profile": {
+     "enum": [
+      "standard",
+      "hmac",
+      "oidc",
+      "mtls"
+     ],
+     "x-description": {
+      "de": "Wie Flow pr\u00fcft, dass die Nachricht vom richtigen Absender kommt.",
+      "en": "How Flow checks that the message comes from the right sender."
+     },
+     "x-enum-titles": {
+      "de": [
+       "Standard Webhooks (signiert)",
+       "Eigene Signatur (HMAC)",
+       "Anmeldung (OIDC)",
+       "Zertifikat (mTLS)"
+      ],
+      "en": [
+       "Standard Webhooks (signed)",
+       "Own signature (HMAC)",
+       "Sign-in (OIDC)",
+       "Certificate (mTLS)"
+      ]
+     },
+     "x-title": {
+      "de": "Art der Pr\u00fcfung",
+      "en": "Kind of check"
+     }
+    },
+    "public_keys": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Schl\u00fcssel des Absenders bei der Standard-Pr\u00fcfung mit Signatur. Je Zeile ein Eintrag.",
+      "en": "Keys of the sender for the standard check with a signature. One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "\u00d6ffentliche Schl\u00fcssel",
+      "en": "Public keys"
+     }
+    },
+    "query": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 20,
+     "type": "array",
+     "x-description": {
+      "de": "Nur diese Parameter hinter dem ? kommen in den Lauf; die Signatur deckt sie nicht ab.",
+      "en": "Only these parameters after the ? reach the run; the signature does not cover them."
+     },
+     "x-title": {
+      "de": "Parameter der Adresse",
+      "en": "Address parameters"
+     }
+    },
+    "subjects": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array",
+     "x-description": {
+      "de": "Die Konten, deren Token gelten (Pr\u00fcfung mit Anmeldetoken). Je Zeile ein Eintrag.",
+      "en": "The accounts whose tokens count (check with a sign-in token). One entry per line."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Erlaubte Absender",
+      "en": "Allowed senders"
+     }
+    },
+    "timestamp_header": {
+     "type": "string",
+     "x-description": {
+      "de": "Der Kopf mit der Sendezeit; Nachrichten au\u00dferhalb von f\u00fcnf Minuten z\u00e4hlen nicht.",
+      "en": "The header with the sending time; messages outside five minutes do not count."
+     },
+     "x-level": "more",
+     "x-title": {
+      "de": "Kopf der Uhrzeit",
+      "en": "Timestamp header"
+     }
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object",
+   "x-order": [
+    "path",
+    "profile",
+    "public_keys",
+    "header",
+    "algorithm",
+    "encoding",
+    "prefix",
+    "id_header",
+    "timestamp_header",
+    "headers",
+    "query",
+    "issuer",
+    "audience",
+    "jwks_url",
+    "jwks",
+    "subjects",
+    "actors",
+    "leeway_s",
+    "client_names",
+    "client_fingerprints",
+    "max_body_bytes"
+   ]
+  },
+  "effect": "read",
+  "egress": [],
+  "hash": "sha256:feb9c2e94ed90e000013721b1821e820d7093eb9edb5956398f5d5e583294704",
+  "input_schema": {},
+  "output_schema": {
+   "properties": {
+    "body": {
+     "x-description": {
+      "de": "Der Inhalt der Nachricht.",
+      "en": "The body of the message."
+     },
+     "x-title": {
+      "de": "Inhalt",
+      "en": "Body"
+     }
+    },
+    "body_artifact": {
+     "required": [
+      "ref",
+      "size",
+      "sha256",
+      "media_type"
+     ],
+     "type": "object",
+     "x-description": {
+      "de": "Ein gro\u00dfer Inhalt als Datei.",
+      "en": "A large body as a file."
+     },
+     "x-title": {
+      "de": "Inhalt als Datei",
+      "en": "Body as a file"
+     }
+    },
+    "caller": {
+     "description": "Verified facts of profile oidc.",
+     "type": "object",
+     "x-description": {
+      "de": "Was die Pr\u00fcfung mit Anmeldetoken \u00fcber den Absender belegt.",
+      "en": "What the check with a sign-in token proves of the sender."
+     },
+     "x-title": {
+      "de": "Gepr\u00fcfter Absender",
+      "en": "Checked sender"
+     }
+    },
+    "content_type": {
+     "type": "string",
+     "x-description": {
+      "de": "Etwa application/json.",
+      "en": "Such as application/json."
+     },
+     "x-title": {
+      "de": "Art des Inhalts",
+      "en": "Kind of body"
+     }
+    },
+    "form": {
+     "type": "object",
+     "x-description": {
+      "de": "Die Felder eines gesendeten Formulars.",
+      "en": "The fields of a form sent."
+     },
+     "x-title": {
+      "de": "Formularfelder",
+      "en": "Form fields"
+     }
+    },
+    "headers": {
+     "type": "object",
+     "x-description": {
+      "de": "Die mitgenommenen K\u00f6pfe der Nachricht.",
+      "en": "The headers of the message kept."
+     },
+     "x-title": {
+      "de": "K\u00f6pfe",
+      "en": "Headers"
+     }
+    },
+    "query": {
+     "type": "object",
+     "x-description": {
+      "de": "Die mitgenommenen Parameter hinter dem ?.",
+      "en": "The parameters after the ? kept."
+     },
+     "x-title": {
+      "de": "Parameter der Adresse",
+      "en": "Address parameters"
+     }
+    }
+   },
+   "required": [
+    "content_type"
+   ],
+   "type": "object"
+  },
+  "repeatability": "safe"
+ }
+}
