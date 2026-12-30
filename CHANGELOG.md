@@ -25,6 +25,13 @@ file mirrors the published releases.
   stands only for a form that does not exist or is not shared. The page of a run
   that waits for a new sign-in, the review page and the versions of a workflow
   name their refusals the same way (#268).
+- A busy host no longer ends a run at an expression: one that exceeded its 50 ms
+  is evaluated once more, with the same limit. A run that still ends at an
+  expression names the reason, on its page, in `error_code` and in the log: the
+  time limit (`FLOW-EXPR-TIMEOUT`), the memory limit (`FLOW-EXPR-MEMORY`) or an
+  error in the expression (`FLOW-EXPR-FAILED`). After a time limit the page
+  offers "Noch einmal starten", and it no longer says that no step ran when an
+  expression of a later step failed (#242).
 
 ## [0.3.0] - 2026-12-29
 

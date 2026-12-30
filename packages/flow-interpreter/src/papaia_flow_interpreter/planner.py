@@ -20,6 +20,7 @@ import dataclasses
 import datetime as dt
 import functools
 import json
+import logging
 import re
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterator, Mapping
@@ -50,6 +51,8 @@ from papaia_flow_interpreter.calendar import is_business
 from papaia_flow_interpreter.dataops import DataError
 from papaia_flow_interpreter.dataops import apply as apply_data
 from papaia_flow_interpreter.evaluator import Evaluator, ExpressionFailedError
+
+log = logging.getLogger("papaia.flow.planner")
 
 
 def trigger_kind(type_name: str) -> str:
@@ -207,6 +210,15 @@ class PlanFailure(Exception):  # noqa: N818 - a failed step or expression, handl
         super().__init__(path)
         self.path = path
         self.error = error
+
+
+def _log_expression(run: Any, failure: PlanFailure) -> None:
+    """The reason a run ends at an expression, by its code: the message of the
+    evaluation can hold data of the run and stays with the run (#242)."""
+    error = failure.error
+    if run is not None and isinstance(error, dict) and error.get("class") == "expression":
+        run_id = run[1] if isinstance(run, tuple) else run
+        log.warning("run %s fails at step %s: %s", run_id, failure.path, error.get("code"))
 
 
 class _Found(Exception):  # noqa: N818
@@ -581,6 +593,7 @@ class Interpreter:
                 )
             return self._complete(workflow, scope, end.outcome, end.output)
         except PlanFailure as failure:
+            _log_expression(run, failure)
             return self._complete(
                 workflow, scope, "failed", {"step": failure.path, "error": failure.error}
             )
@@ -1349,7 +1362,12 @@ class Interpreter:
             return (until - scope.now).total_seconds()
         except (ValueError, TypeError) as exc:
             raise PlanFailure(
-                "", {"class": "expression", "detail": "until is no time with its zone"}
+                "",
+                {
+                    "class": "expression",
+                    "code": ExpressionFailedError.code,
+                    "detail": "until is no time with its zone",
+                },
             ) from exc
 
     def _truth(self, text: str, scope: _Scope) -> bool:
@@ -1359,7 +1377,9 @@ class Interpreter:
         try:
             return self.evaluator.evaluate(expr, scope.data())
         except ExpressionFailedError as exc:
-            raise PlanFailure("", {"class": "expression", "detail": str(exc)}) from exc
+            raise PlanFailure(
+                "", {"class": "expression", "code": exc.code, "detail": str(exc)}
+            ) from exc
 
     def _text(self, text: str, scope: _Scope) -> str:
         return str(self._render(text, scope))
@@ -1370,7 +1390,9 @@ class Interpreter:
             try:
                 return interpolate(value, lambda expr: self._eval(expr, scope))
             except InterpolationError as exc:
-                raise PlanFailure("", {"class": "expression", "detail": str(exc)}) from exc
+                raise PlanFailure(
+                    "", {"class": "expression", "code": exc.code, "detail": str(exc)}
+                ) from exc
         if isinstance(value, dict):
             return {k: self._render(v, scope) for k, v in value.items()}
         if isinstance(value, list):

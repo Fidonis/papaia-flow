@@ -9,13 +9,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from interpreter_support import STARTED, Replay, definition
 
 from papaia_flow_engine.interface import Complete, Extend
 from papaia_flow_engine.run_identity import RunIdentityError
-from papaia_flow_interpreter.evaluator import Evaluator
+from papaia_flow_interpreter.evaluator import Evaluator, ExpressionTimeoutError
 from papaia_flow_interpreter.planner import (
     BATCH_SIGNAL,
     BATCH_SOURCE,
@@ -552,7 +553,26 @@ def test_expression_failure_fails_the_run(interp: Interpreter) -> None:
     r = Replay(interp, definition(f"- {{id: a, {NOTIFY}, text: '${{trigger.data.missing}}'}}"))
     end = r.end()
     assert (end.outcome, end.output["error"]["class"]) == ("failed", "expression")
+    assert end.output["error"]["code"] == "FLOW-EXPR-FAILED"
     assert end.output["step"] == "a"
+
+
+def test_the_run_and_the_log_name_why_an_expression_ended_it(
+    interp: Interpreter, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # #242: the code of the reason, never the message, which can hold data of the run.
+    def late(expr: str, data: Any) -> Any:
+        raise ExpressionTimeoutError(56.7)
+
+    monkeypatch.setattr(interp.evaluator, "evaluate", late)
+    workflow = interp.load(definition(f"- {{id: a, {NOTIFY}, text: '${{trigger.data.missing}}'}}"))
+    with caplog.at_level("WARNING", "papaia.flow.planner"):
+        end = interp.decide(workflow, {"data": {}}, STARTED, {}, run=("digest", 7))
+        interp.decide(workflow, {"data": {}}, STARTED, {})  # a test run logs nothing
+    assert isinstance(end, Complete)
+    assert end.output["step"] == "a"
+    assert end.output["error"]["code"] == "FLOW-EXPR-TIMEOUT"
+    assert caplog.messages == ["run 7 fails at step a: FLOW-EXPR-TIMEOUT"]
 
 
 def test_a_wait_until_without_a_zone_fails_the_run(interp: Interpreter) -> None:

@@ -122,6 +122,54 @@ def test_long_expression_is_killed_from_outside_within_the_abort_limit(ev: Evalu
     assert ev.evaluate("1 + 1", scope()) == 2
 
 
+@pytest.mark.skipif(not hasattr(signal, "SIGSTOP"), reason="needs SIGSTOP")
+def test_a_helper_the_host_did_not_schedule_costs_no_expression(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # #242: the limit is wall-clock time; a stopped helper exceeds it without
+    # having evaluated anything. The fresh helper answers the same request.
+    evaluator = Evaluator()
+    try:
+        stopped = evaluator.helper_pid()
+        os.kill(stopped, signal.SIGSTOP)
+        with caplog.at_level("WARNING", "papaia.flow.evaluator"):
+            assert evaluator.evaluate("env.model", scope(env={"model": "s3cr3t"})) == "s3cr3t"
+        assert evaluator.helper_pid() != stopped
+    finally:
+        evaluator.close()
+    (line,) = caplog.messages
+    assert line.startswith("FLOW-EXPR-TIMEOUT: expression exceeded 50 ms;")
+    assert "s3cr3t" not in line and "env.model" not in line
+
+
+def test_an_expression_out_of_time_gets_exactly_one_more_attempt(
+    ev: Evaluator, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[float | None] = []
+
+    def late(payload: bytes, limit_ms: float | None) -> None:
+        sent.append(limit_ms)
+        raise ExpressionTimeoutError(56.7)
+
+    monkeypatch.setattr(ev, "_exchange", late)
+    with pytest.raises(ExpressionTimeoutError) as caught:
+        ev.evaluate("1 + 1", scope())
+    assert sent == [50.0, 50.0]  # the limit is the same both times
+    assert caught.value.code == "FLOW-EXPR-TIMEOUT"
+
+
+def test_every_failure_of_an_expression_has_its_code(ev: Evaluator) -> None:
+    with pytest.raises(ExpressionFailedError) as missing:
+        ev.evaluate("trigger.missing", scope())
+    assert missing.value.code == "FLOW-EXPR-FAILED"
+    with pytest.raises(ExpressionFailedError) as refused:
+        ev.evaluate("unknown.name", scope())
+    assert refused.value.code == "FLOW-EXPR-UNDECLARED"
+    with pytest.raises(ExpressionFailedError) as large:
+        ev.evaluate("size(input.s)", scope(input={"s": "a" * (17 * 1024 * 1024)}))
+    assert large.value.code == "FLOW-EXPR-MEMORY"
+
+
 ROWS = [{"region": "North", "revenue": 3400.5}, {"region": "<South>", "revenue": 980}]
 
 

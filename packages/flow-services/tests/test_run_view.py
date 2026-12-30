@@ -409,6 +409,42 @@ def test_a_run_that_failed_before_any_step_names_its_code_without_a_step() -> No
     assert plain["problem"]["reason"] is None
 
 
+@pytest.mark.parametrize(
+    ("code", "actions", "following"),
+    [
+        ("FLOW-EXPR-TIMEOUT", ("resume",), "resume"),
+        ("FLOW-EXPR-TIMEOUT", (), "ask_operator"),
+        ("FLOW-EXPR-MEMORY", ("resume",), "check_input"),
+        ("FLOW-EXPR-FAILED", ("resume",), "check_input"),
+    ],
+)
+@pytest.mark.parametrize("before", [(), ("read",)])
+def test_a_run_an_expression_ended_names_the_step_and_the_reason(
+    before: tuple[str, ...], code: str, actions: tuple[str, ...], following: str
+) -> None:
+    """#242: the step of the expression was never started, so no row names it;
+    with a step before it the page said that no step had run."""
+    view = _person_run(
+        *(_step(name) for name in before),
+        state="failed",
+        failed_step="store",
+        error_class="expression",
+        error_code=code,
+    )
+    assert _decorated(view, actions=actions)["problem"] == {
+        "code": STEP_FAILED,
+        "attempts": 0,
+        "next": following,
+        "step": "store",
+        "reason": code,
+    }
+
+
+def test_an_expression_failure_without_a_stored_reason_reads_as_before() -> None:
+    view = _person_run(state="failed", failed_step="store", error_class="expression")
+    assert _decorated(view)["problem"]["step"] == ""
+
+
 def test_a_run_an_end_step_stopped_names_that_step_and_no_retry() -> None:
     """Round 2, no. 12: an end step in a branch stopped the run with
     "failed" as built; the page named it "failed before any step"."""

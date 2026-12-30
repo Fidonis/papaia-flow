@@ -7,6 +7,11 @@ environment and has no function that reaches files, the network or the
 environment (AR-09); every expression is checked against the subset and the
 bounds of ``docs/cel-subset.md`` before it is sent.
 
+The limit is wall-clock time, so a helper the host did not schedule exceeds it
+without having done any work. A request that ran out of time is therefore sent
+once more, to the fresh helper and with the same limit; the second time is
+final (addendum to ADR 0135).
+
 Memory (FLO-54): a request larger than :data:`MEMORY_LIMIT_BYTES` is refused
 before it is sent. On Linux, where the product runs, the helper caps its own
 address space at its warm size plus the limit; an evaluation that needs more
@@ -21,6 +26,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import json
+import logging
 import os
 import select
 import signal
@@ -32,18 +38,27 @@ from typing import Any
 
 from papaia_flow_definition.expressions import ExpressionError, check
 
+log = logging.getLogger("papaia.flow.evaluator")
+
 LIMIT_MS = 50.0  # P-42; stricter than the 100 ms of FLO-54
 ABORT_LIMIT_MS = 100.0  # submission to confirmed termination (spike c threshold)
 MEMORY_LIMIT_BYTES = 16 * 1024 * 1024  # FLO-54
 
 
 class ExpressionFailedError(Exception):
-    """The expression is outside the subset or failed to evaluate."""
+    """The expression is outside the subset or failed to evaluate. ``code``
+    is the reason in the error catalogue; it never holds data of the run."""
+
+    code = "FLOW-EXPR-FAILED"
 
 
 class ExpressionTimeoutError(ExpressionFailedError):
+    code = "FLOW-EXPR-TIMEOUT"
+
     def __init__(self, elapsed_ms: float) -> None:
-        super().__init__(f"expression exceeded {LIMIT_MS:g} ms; aborted after {elapsed_ms:.1f} ms")
+        super().__init__(
+            f"{self.code}: expression exceeded {LIMIT_MS:g} ms; aborted after {elapsed_ms:.1f} ms"
+        )
         self.elapsed_ms = elapsed_ms
 
 
@@ -127,12 +142,20 @@ class Evaluator:
             return None
         return response
 
+    def _exchange_again(self, payload: bytes, limit_ms: float | None) -> dict[str, Any] | None:
+        """:meth:`_exchange`, tried once more after the time limit."""
+        try:
+            return self._exchange(payload, limit_ms)
+        except ExpressionTimeoutError as exc:
+            log.warning("%s; evaluated once more in a fresh helper", exc)
+            return self._exchange(payload, limit_ms)
+
     def _request(self, request: dict[str, Any], limit_ms: float | None) -> Any:
         payload = (json.dumps(request, default=_encode) + "\n").encode()
         if len(payload) > MEMORY_LIMIT_BYTES:
             raise ExpressionMemoryError
         with self._lock:
-            response = self._exchange(payload, limit_ms)
+            response = self._exchange_again(payload, limit_ms)
             if response is None or response.get("memory"):
                 # The helper is replaced in every case: after a failed
                 # allocation its input may be half read. A helper that ended
@@ -164,7 +187,9 @@ class Evaluator:
             try:
                 check(expr)
             except ExpressionError as exc:
-                raise ExpressionFailedError(f"{exc.code}: {exc}") from exc
+                failed = ExpressionFailedError(f"{exc.code}: {exc}")
+                failed.code = exc.code
+                raise failed from exc
         return self._request({"expr": expr, "data": data}, self.limit_ms)
 
     def helper_environment(self) -> list[str]:
