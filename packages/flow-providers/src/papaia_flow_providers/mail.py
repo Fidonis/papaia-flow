@@ -57,6 +57,7 @@ from papaia_flow_providers import egress_tunnel, imap
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import Uploader
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 
 RECIPIENTS_MAX = 50
 MESSAGE_MAX_BYTES = 10 * 1024 * 1024
@@ -489,7 +490,13 @@ def create_app(
 
 def main() -> None:  # pragma: no cover - process entry point
     port = int(os.environ.get("FLOW_MAIL_PORT", "8080"))
-    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(
+        create_app(),
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

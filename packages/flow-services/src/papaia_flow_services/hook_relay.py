@@ -44,6 +44,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_services import edge, security_profile, suite_pki
 
 log = logging.getLogger("papaia.flow.hook-relay")
@@ -161,6 +162,7 @@ async def serve(env: Mapping[str, str]) -> None:  # pragma: no cover - process e
             proxy_headers=False,
             ssl_certfile=cert,
             ssl_keyfile=key,
+            timeout_keep_alive=KEEP_ALIVE_SECONDS,
         )
         server = uvicorn.Server(config)
 

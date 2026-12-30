@@ -73,6 +73,7 @@ from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import Interpreter
 from papaia_flow_release.approval import parse_holidays
 from papaia_flow_release.environment import ConnectionBinding, Environment
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_services import (
     blocklog,
     bundles,
@@ -915,6 +916,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         log_level="warning",
         ssl_certfile=str(cert),
         ssl_context_factory=lambda _c, _d: server_context(cert, key, Path(env["FLOW_WORKER_CA"])),
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
     )
     server = ProcessServer(config)
     idempotency = Idempotency(pool)
@@ -962,6 +964,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
                     log_level="warning",
                     ssl_certfile=str(cert),
                     ssl_keyfile=str(key),
+                    timeout_keep_alive=KEEP_ALIVE_SECONDS,
                 )
             )
         )
@@ -1007,6 +1010,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
                     ssl_context_factory=lambda _c, _d: server_context(
                         cert, key, Path(env["FLOW_SERVICE_CA"])
                     ),
+                    timeout_keep_alive=KEEP_ALIVE_SECONDS,
                 )
             )
         )
@@ -1111,6 +1115,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
                     log_level="warning",
                     ssl_certfile=str(cert),
                     ssl_keyfile=str(key),
+                    timeout_keep_alive=KEEP_ALIVE_SECONDS,
                 )
             )
         )

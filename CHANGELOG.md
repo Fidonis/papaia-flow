@@ -116,6 +116,9 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Services and providers keep an idle connection open for 15 seconds instead
+  of 5, longer than their httpx clients reuse one; uploads of a provider no
+  longer fail now and then on a connection the server was just closing (#264).
 - Editor: a folded lane keeps a frame of one line instead of standing
   empty beside long neighbours; the summary of a test run with one step
   reads "1 Schritt"; the wide editor head keeps the words of its tools

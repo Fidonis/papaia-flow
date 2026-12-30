@@ -45,6 +45,7 @@ from papaia_flow_contract.metrics import (
     load_token,
     metrics_app,
 )
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 from papaia_flow_services.health import ProcessServer
 
 ENV_PORT = "FLOW_METRICS_PORT"
@@ -147,6 +148,7 @@ class Telemetry:
                 lifespan="off",
                 log_level="warning",
                 access_log=False,
+                timeout_keep_alive=KEEP_ALIVE_SECONDS,
             )
         )
 

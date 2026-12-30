@@ -72,6 +72,7 @@ from papaia_flow_providers import egress_tunnel
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import PAGE_MAX_BYTES, PageWriter, Uploader
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 
 ROWS_MAX = 10_000
 EXPORT_ROWS_MAX = 1_000_000  # GW-16: rows of one batch
@@ -642,7 +643,13 @@ def create_app(
 
 def main() -> None:  # pragma: no cover - process entry point
     port = int(os.environ.get("FLOW_SQL_PORT", "8080"))
-    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(
+        create_app(),
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

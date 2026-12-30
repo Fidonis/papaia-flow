@@ -53,6 +53,7 @@ from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_providers.internal_target import InternalTargets, is_clear_text
 from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import Uploader
+from papaia_flow_sdk.serving import KEEP_ALIVE_SECONDS
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 EVENT_REQUIRED = ("id", "type", "source", "data")
@@ -475,7 +476,13 @@ def create_app(
 
 def main() -> None:  # pragma: no cover - process entry point
     port = int(os.environ.get("FLOW_HTTP_PORT", "8080"))
-    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(
+        create_app(),
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        timeout_keep_alive=KEEP_ALIVE_SECONDS,
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover
