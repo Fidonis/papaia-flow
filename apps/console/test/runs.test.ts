@@ -91,6 +91,21 @@ describe("runIdOf", () => {
   });
 });
 
+describe("a run that failed before its step began", () => {
+  it("reads the step and the class flow-api names beside the run", () => {
+    const got = parseRun({ run_id: 12, workflow: "w", state: "failed", payload_view: "redacted", steps: [], failed_step: "pruefen", error_class: "expression" });
+    expect(got?.failedStep).toBe("pruefen");
+    expect(got?.errorClass).toBe("expression");
+    expect(parseRun({ run_id: 12, workflow: "w", state: "failed", payload_view: "full", steps: [], failed_step: "<b>", error_class: "Not A Class" })).toMatchObject({ failedStep: null, errorClass: null });
+  });
+
+  it("takes the outline of absent notes in the redacted view for no notes, not for a note named type", () => {
+    const got = parseRun({ run_id: 12, workflow: "w", state: "failed", payload_view: "redacted", steps: [], notes: { type: "null", size: 4 } });
+    expect(got?.notes).toEqual({});
+    expect(parseRun({ run_id: 12, workflow: "w", state: "failed", payload_view: "full", steps: [], notes: { type: "Eilt" } })?.notes).toEqual({ type: "Eilt" });
+  });
+});
+
 describe("a problem without a step", () => {
   it("reads the problem of a run that failed before any step", () => {
     const got = parseRun({ run_id: 12, workflow: "w", state: "failed", payload_view: "withheld", steps: [], problem: { code: "FLOW-STEP-FAILED", attempts: 0, next: "ask_operator", step: "", reason: "FLOW-IDENTITY-SUBJECT-REFUSED" } });

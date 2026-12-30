@@ -32,6 +32,7 @@ import { evaluateWith } from "./editor/livePreview";
 import { isReal } from "./trialHandoff";
 import { TestLauncher, type LaunchRequest } from "./editor/TestLauncher";
 import type { TrialShown } from "./editor/TrialPanel";
+import { hasStep, stepOfAddress } from "./editor/openStep";
 import { testRunResult, type TrialOutcome } from "./releaseApi";
 
 // One client for every page; it calls fetch only when a request is made.
@@ -368,6 +369,8 @@ export function EditWorkflowPage({
   readonly trial?: string | null;
   readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
 }): ReactElement {
+  // `?step=` of the run view first: it takes out only its own parameter, `?trial=` the whole query.
+  const [step] = useState(stepOfAddress);
   // Read once: the address loses the parameter at once (a reload shows no stale result).
   const [trial] = useState(() => (given === undefined ? trialOfAddress() : given));
   const palette = usePalette(api, lang);
@@ -460,6 +463,7 @@ export function EditWorkflowPage({
       reload={reload}
       trial={trial}
       trialResult={trialResult}
+      step={step}
     />
   );
   return (
@@ -514,9 +518,13 @@ interface DraftEditorProps {
   readonly reload: () => void;
   readonly trial?: string | null;
   readonly trialResult?: (id: string) => Promise<TrialOutcome | null>;
+  /** The step to open from the start (`?step=` of the run view). */
+  readonly step?: string | null;
 }
 
-function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial, revision, holder, storedActive = false, palette, rename, reload, trial = null, trialResult = testRunResult }: DraftEditorProps): ReactElement {
+function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial, revision, holder, storedActive = false, palette, rename, reload, trial = null, trialResult = testRunResult, step = null }: DraftEditorProps): ReactElement {
+  // The run used a version; a step the draft no longer has is said, not opened.
+  const [openStep] = useState(() => (step !== null && hasStep(initial, step) ? step : null));
   const [shown, setShown] = useState<TrialShown | null>(null);
   // "Erneut testen" and "Bis hier testen": handed to the test launcher.
   const [launch, setLaunch] = useState<LaunchRequest | null>(null);
@@ -778,9 +786,15 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
           <Message>{status.problem === "" ? text(lang, "unreachable.text") : `${text(lang, "draft.notSaved")} ${status.problem}`}</Message>
         </Alert>
       )}
+      {step !== null && openStep === null && (
+        <Alert tone="warning">
+          <Message>{text(lang, "editor.stepGone", { step })}</Message>
+        </Alert>
+      )}
       <Editor
         lang={lang}
         initial={initial}
+        startAt={openStep}
         blocks={palette.blocks}
         hidden={palette.hidden}
         accounts={accounts}

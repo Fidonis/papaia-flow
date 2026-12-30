@@ -137,6 +137,8 @@ export interface EditorProps {
   readonly carry?: { readonly workflow: string; readonly restore: boolean };
   /** Evaluates a text over a sample context for the live preview (#63); without it the preview is local. */
   readonly evaluate?: Evaluate;
+  /** The step whose settings are open from the start (`?step=` of the run view); it must exist. */
+  readonly startAt?: string | null;
 }
 
 export interface Workflow {
@@ -227,6 +229,7 @@ export function Editor({
   carry,
   workflows = NO_WORKFLOWS,
   evaluate,
+  startAt = null,
 }: EditorProps): ReactElement {
   const [history, setHistory] = useState<History<Definition>>(() => {
     const opened = withElse(initial);
@@ -244,7 +247,9 @@ export function Editor({
   const [focus, setFocus] = useState<string | null>(null);
   // The step whose settings fill the focus view (ADR 0213), and the field to go to.
   // `seq` tells the form to go to the field again; `mount` opens the form afresh.
-  const [configuring, setConfiguring] = useState<{ id: string; field: string | null; seq?: number; mount?: number } | null>(null);
+  const [configuring, setConfiguring] = useState<{ id: string; field: string | null; seq?: number; mount?: number } | null>(() =>
+    startAt === null ? null : { id: startAt, field: null },
+  );
   const seq = useRef(0);
   // Asked before the focus view leaves a form with changes: where to, and what then.
   const [leaving, setLeaving] = useState<Leave | null>(null);

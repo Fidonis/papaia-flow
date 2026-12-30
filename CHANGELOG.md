@@ -23,6 +23,17 @@ file mirrors the published releases.
   repeat. The undo history of the draft survives the sign-in of a test run
   (kept in the session storage of the tab for that one way, at most 40
   states per side). The panel of a test run folds to its first line.
+
+- Run view for debugging: a step without a title is named by its block, as
+  on the editor's canvas. A run that failed at a step before the step began
+  names that step, says why in plain words by the class of its error and
+  shows it as an open row instead of an empty table. Every step links to its
+  place in the editor (`/workflows/<name>/edit?step=<id>` opens its
+  settings); "Mit den Daten dieses Laufs testen" stands beside the error and
+  opens the editor at the failed step, and where the person sees only the
+  outline of the values the page says why it offers no test. The head of the
+  run is one band of facts.
+
 - Links: an operation the platform catalog declares `via: rest` is called as
   REST, with its method and its path, at the address of its entry from the
   catalog (`FLOW_LINK_SERVERS` still wins). Path fields such as `{entry}` are
@@ -46,6 +57,8 @@ file mirrors the published releases.
 
 ### Fixed
 
+- Run view: the redacted view no longer shows a note "type null" for a run
+  without notes.
 - Settings: the connected services span the width as plain rows with their
   name, a quiet note and the state as a badge; the approval cards stand side
   by side below.

@@ -1,0 +1,66 @@
+/* The run view for those who debug (feedback 2026-12-30): the head in one
+   band, the ways to the editor beside the error, the failed step's reason
+   at the top of its details. Only tokens of the kit. */
+
+.flow-run-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2) var(--pk-space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--pk-space-3);
+}
+
+.flow-run-head .flow-run-head-facts {
+  display: flex;
+  flex: 1 1 32rem;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1) var(--pk-space-4);
+  margin: 0;
+}
+
+.flow-run-head-facts > div {
+  min-width: 0;
+}
+
+.flow-run-head-facts dt {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-xs);
+  line-height: var(--pk-text-xs-line-height);
+}
+
+.flow-run-head-facts dd {
+  margin: 0;
+  font-size: var(--pk-text-sm);
+  line-height: var(--pk-text-sm-line-height);
+}
+
+.flow-run-head .flow-run-refresh {
+  margin: 0;
+}
+
+.flow-run-debug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2) var(--pk-space-4);
+  align-items: baseline;
+}
+
+.flow-run-debug-note,
+.flow-run-no-steps {
+  color: var(--pk-color-text-muted);
+  font-size: var(--pk-text-sm);
+}
+
+.flow-run-inspector-lead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1) var(--pk-space-4);
+  align-items: baseline;
+  grid-column: 1 / -1;
+}
+
+.flow-run-inspector-why {
+  margin: 0;
+  font-weight: 600;
+}

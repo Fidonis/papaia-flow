@@ -1,8 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import "./editor/canvas.css";
+import { NO_NAMES, readBlockNames, type BlockNames } from "./blockNames";
 import { Confirm } from "./Confirm";
 import { Copyable, CopyButton } from "./Copy";
+import { ownStepId, stepAddress } from "./editor/openStep";
+import { FIXED_IN_EDITOR, RUN_CLASS_WORDS } from "./failureWords";
 import { text, type TextKey } from "./i18n";
 import { Alert, Dl, ErrorBlock, Loading, Message, StatePage, type ErrorParts } from "./kit";
 import { formatDuration, formatWhen } from "./labels";
@@ -47,6 +50,8 @@ export interface RunPageProps {
   readonly read?: (runId: string) => Promise<RunAnswer>;
   readonly act?: (runId: string, action: Act, csrf: string, reason: string) => Promise<ActResult>;
   readonly details?: (runId: string) => Promise<DetailsAnswer>;
+  /** The names of the blocks, for steps without a title; the catalogue by default. */
+  readonly names?: (lang: Language) => Promise<BlockNames>;
 }
 
 const STEP_STATES: Readonly<Record<string, TextKey>> = {
@@ -128,26 +133,59 @@ function PassOn({ lang, report, runId }: { readonly lang: Language; readonly rep
   );
 }
 
+/** The step the run failed at: the one of its problem, else the one flow-api names without a row. */
+function failedAt(run: Run): string {
+  const step = run.problem?.step ?? "";
+  return step !== "" ? step : (run.failedStep ?? "");
+}
+
+/** The class of the run's error in plain words, with a space before; empty for a class without words. */
+function classWords(lang: Language, run: Run): string {
+  const key = run.errorClass === null || run.errorClass === undefined ? undefined : RUN_CLASS_WORDS[run.errorClass];
+  return key === undefined ? "" : ` ${text(lang, key)}`;
+}
+
+/** What to do about a step whose own settings or data made it fail: the editor, with the run's data where the person sees them. */
+function fixInEditor(lang: Language, run: Run): string | null {
+  if (run.errorClass === null || run.errorClass === undefined || !FIXED_IN_EDITOR.has(run.errorClass)) {
+    return null;
+  }
+  return text(lang, run.payloadView === "full" ? "next.fixInEditor" : "next.fixInEditorNoData");
+}
+
 function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
   const found = run.problem;
   if (found === null) {
     return null;
   }
+  const reference = `${found.code} ${run.traceId ?? String(run.runId)}`;
   if (found.next === "ended") {
     // Stopped on purpose by an end step: its message stands below the error.
     return {
       what: found.step === "" ? text(lang, "problem.endedNowhere") : text(lang, "problem.ended", { step: named(found.step) }),
       consequence: text(lang, "consequence.ended"),
       todo: text(lang, "next.ended"),
-      reference: `${found.code} ${run.traceId ?? String(run.runId)}`,
+      reference,
     };
   }
   if (found.step === "") {
+    const at = failedAt(run);
+    const before = `${found.reason ?? found.code} ${run.traceId ?? String(run.runId)}`;
+    if (at === "") {
+      return {
+        what: text(lang, "problem.beforeSteps"),
+        consequence: text(lang, "consequence.noStepRan"),
+        todo: text(lang, "next.askOperator"),
+        reference: before,
+      };
+    }
+    // The step could not begin (a value of its settings could not be
+    // computed, say): flow-api names it beside the run, not in a row.
     return {
-      what: text(lang, "problem.beforeSteps"),
-      consequence: text(lang, "consequence.noStepRan"),
-      todo: text(lang, "next.askOperator"),
-      reference: `${found.reason ?? found.code} ${run.traceId ?? String(run.runId)}`,
+      what: text(lang, "problem.beforeStep", { step: named(at) }) + classWords(lang, run),
+      consequence: text(lang, "consequence.stoppedAt"),
+      todo: fixInEditor(lang, run) ?? text(lang, "next.askOperator"),
+      reference: before,
     };
   }
   const what =
@@ -159,7 +197,7 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
           ? text(lang, "problem.connectionWithdrawn")
           : found.code === "FLOW-STEP-UNAPPROVED"
             ? text(lang, "problem.unapproved")
-            : text(lang, "problem.failed", { step: named(found.step) });
+            : text(lang, "problem.failed", { step: named(found.step) }) + classWords(lang, run);
   const consequence =
     found.code === "FLOW-TARGET-FORBIDDEN"
       ? text(lang, "consequence.noOtherIdentity")
@@ -177,8 +215,43 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
             ? text(lang, "next.submitVersion")
             : found.next === "check_input"
               ? text(lang, "next.checkInput", { step: named(found.step) })
-              : text(lang, "next.askOperator");
-  return { what, consequence, todo, reference: `${found.code} ${run.traceId ?? String(run.runId)}` };
+              : (fixInEditor(lang, run) ?? text(lang, "next.askOperator"));
+  return { what, consequence, todo, reference };
+}
+
+/**
+ * Where a person goes from a run to fix it (feedback 2026-12-30): the step it
+ * failed at in the editor, and a test run of the workflow with this run's
+ * input. The input travels only where the person sees its values; in the
+ * redacted view it is an outline of types and sizes, which is no input to
+ * test with, so the page says why the test is not offered.
+ */
+function Debug({ lang, run, named }: { readonly lang: Language; readonly run: Run; readonly named: Named }) {
+  const at = failedAt(run);
+  const input = run.input !== null && typeof run.input === "object" && !Array.isArray(run.input);
+  const editor = at === "" ? `/workflows/${encodeURIComponent(run.workflow)}/edit` : stepAddress(run.workflow, at);
+  if (at === "" && run.payloadView === "full" && !input) {
+    return null;
+  }
+  return (
+    <p className="flow-run-debug">
+      {at !== "" && <a href={editor}>{text(lang, "run.openAtStep", { step: named(at) })}</a>}
+      {run.payloadView === "full" && input ? (
+        <a
+          href={editor}
+          onClick={(event) => {
+            if (!handOver(run.workflow, run.input)) {
+              event.preventDefault();
+            }
+          }}
+        >
+          {text(lang, "payload.tryInEditor")}
+        </a>
+      ) : (
+        run.payloadView !== "full" && <span className="flow-run-debug-note">{text(lang, "payload.tryNeedsValues")}</span>
+      )}
+    </p>
+  );
 }
 
 function Payload({ lang, run }: { readonly lang: Language; readonly run: Run }) {
@@ -209,20 +282,6 @@ function Payload({ lang, run }: { readonly lang: Language; readonly run: Run }) 
       <details>
         <summary>{text(lang, "payload.input")}</summary>
         <pre>{JSON.stringify(run.input, null, 2)}</pre>
-        {run.input !== null && typeof run.input === "object" && !Array.isArray(run.input) && (
-          <p>
-            <a
-              href={`/workflows/${run.workflow}/edit`}
-              onClick={(event) => {
-                if (!handOver(run.workflow, run.input)) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              {text(lang, "payload.tryInEditor")}
-            </a>
-          </p>
-        )}
       </details>
       {run.output !== null && (
         <details>
@@ -337,6 +396,27 @@ interface StepsProps {
   /** The step open at first: the one that failed or holds the run. */
   readonly failed: string | null;
   readonly named: Named;
+  readonly workflow: string;
+  /** Steps of the table the run never began (the one it failed at before it began). */
+  readonly notStarted: ReadonlySet<string>;
+  /** Why the failed step failed, in plain words; empty when the class has none. */
+  readonly why: string;
+}
+
+/**
+ * The rows of the step table: the steps of the run, and the step it failed
+ * at when that one never began and so has no row of its own (a value of its
+ * settings could not be computed, say). The table then shows where the run
+ * stopped instead of its head alone.
+ */
+export function stepRows(run: Run): { readonly rows: readonly RunStep[]; readonly notStarted: ReadonlySet<string> } {
+  const at = failedAt(run);
+  if (at === "" || run.state !== "failed" || run.steps.some((s) => s.id === at)) {
+    return { rows: run.steps, notStarted: new Set() };
+  }
+  const problem = run.problem === null ? null : { code: run.problem.code, attempts: run.problem.attempts, next: run.problem.next };
+  const row: RunStep = { id: at, status: "failed", attempts: 0, durationS: null, identity: null, writes: false, provider: null, problem, output: null };
+  return { rows: [...run.steps, row], notStarted: new Set([at]) };
 }
 
 /**
@@ -345,7 +425,7 @@ interface StepsProps {
  * and ended, the error with class, code and reason, and its result as JSON
  * to copy. The step that failed is open from the start.
  */
-function Steps({ lang, steps, details, payloadView, failed, named }: StepsProps) {
+function Steps({ lang, steps, details, payloadView, failed, named, workflow, notStarted, why }: StepsProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(failed === null ? [] : [failed]));
   const toggle = (id: string) =>
     setOpen((was) => {
@@ -357,6 +437,9 @@ function Steps({ lang, steps, details, payloadView, failed, named }: StepsProps)
       }
       return next;
     });
+  if (steps.length === 0) {
+    return <p className="flow-run-no-steps">{text(lang, "run.noSteps")}</p>;
+  }
   return (
     <div className={classes.tableScroll} tabIndex={0} aria-label={text(lang, "run.steps")}>
       <table className={`${classes.table} flow-run-steps`}>
@@ -397,7 +480,16 @@ function Steps({ lang, steps, details, payloadView, failed, named }: StepsProps)
                 {shown && (
                   <tr className="flow-run-step-detail">
                     <td colSpan={6} id={panel}>
-                      <StepInspector lang={lang} step={step} title={named(step.id)} detail={details?.find((d) => d.id === step.id) ?? null} payloadView={payloadView} />
+                      <StepInspector
+                        lang={lang}
+                        step={step}
+                        title={named(step.id)}
+                        detail={details?.find((d) => d.id === step.id) ?? null}
+                        payloadView={payloadView}
+                        editor={stepAddress(workflow, step.id)}
+                        notStarted={notStarted.has(step.id)}
+                        why={step.id === failed ? why : ""}
+                      />
                     </td>
                   </tr>
                 )}
@@ -416,12 +508,19 @@ function StepInspector({
   title,
   detail,
   payloadView,
+  editor,
+  notStarted,
+  why,
 }: {
   readonly lang: Language;
   readonly step: RunStep;
   readonly title: string;
   readonly detail: StepDetails | null;
   readonly payloadView: PayloadView;
+  /** The editor of the workflow, opened at this step. */
+  readonly editor: string;
+  readonly notStarted: boolean;
+  readonly why: string;
 }) {
   const time = (value: string | null): string => (value === null ? text(lang, "run.none") : formatWhen(lang, value, true));
   const items: [string, ReactNode][] = [[text(lang, "inspect.id"), <Copyable key="id" lang={lang} value={step.id} what={text(lang, "inspect.id")} />]];
@@ -452,6 +551,10 @@ function StepInspector({
   const result = step.output === null || step.output === undefined ? null : JSON.stringify(step.output, null, 2);
   return (
     <div className="flow-run-inspector">
+      <div className="flow-run-inspector-lead">
+        {why !== "" && <p className="flow-run-inspector-why">{why}</p>}
+        <a href={editor}>{text(lang, "run.openInEditor")}</a>
+      </div>
       <dl className="flow-run-facts">
         {items.map(([term, value]) => (
           <Fragment key={term}>
@@ -460,7 +563,9 @@ function StepInspector({
           </Fragment>
         ))}
       </dl>
-      {payloadView === "withheld" ? (
+      {notStarted ? (
+        <p className="flow-run-inspector-note">{text(lang, "run.notStarted")}</p>
+      ) : payloadView === "withheld" ? (
         <p className="flow-run-inspector-note">{text(lang, "payload.withheld")}</p>
       ) : result === null ? (
         <p className="flow-run-inspector-note">{text(lang, "inspect.noOutput")}</p>
@@ -673,12 +778,30 @@ function UnreachableApprovals({ lang, items, named }: { readonly lang: Language;
   );
 }
 
-export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, details = readDetails }: RunPageProps) {
+export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, details = readDetails, names = readBlockNames }: RunPageProps) {
   const [answer, setAnswer] = useState<RunAnswer | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [technical, setTechnical] = useState<RunDetails | null>(null);
+  const [blockNames, setBlockNames] = useState<BlockNames>(() => NO_NAMES);
   const pending = useRef(false);
+  // Steps without a title are named by their block, as on the editor's canvas.
+  // Read after the run, never beside the first call of the page.
+  const arrived = answer?.kind === "found";
+  useEffect(() => {
+    if (!arrived) {
+      return undefined;
+    }
+    let current = true;
+    void names(lang).then((got) => {
+      if (current) {
+        setBlockNames(() => got);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [names, lang, arrived]);
   const load = useCallback(() => {
     setAnswer(null);
     void read(runId).then(setAnswer);
@@ -733,7 +856,9 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
 
   const badge = useCallback(
     (stepId: string): ReactNode | null => {
-      const found = answer?.kind === "found" ? answer.run.steps.find((s) => s.id === stepId) : undefined;
+      const rows = answer?.kind === "found" ? stepRows(answer.run).rows : [];
+      // A step in a branch has its path in the run (`write/check`) and its own id in the tree.
+      const found = rows.find((s) => s.id === stepId) ?? rows.find((s) => ownStepId(s.id) === stepId);
       return found === undefined ? null : <StateBadge state={found.status} label={stepState(lang, found)} />;
     },
     [answer, lang],
@@ -782,41 +907,53 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
     );
   }
   const run = answer.run;
-  const titles = run.tree === null ? null : stepTitles(run.tree);
+  const titles = run.tree === null ? null : stepTitles(run.tree, blockNames);
   // A step in a branch is named by its path (`check[0]/too-high`): its own id is the last part.
   const named: Named = (stepId) => {
     const own = stepId.split("/").pop() ?? stepId;
     return titles?.get(stepId) ?? titles?.get(own) ?? own;
   };
   const problem = runProblem(lang, run, named);
+  const { rows, notStarted } = stepRows(run);
+  const facts: [string, ReactNode][] = [
+    [
+      text(lang, "run.workflow"),
+      <a key="workflow" href={`/workflows/${encodeURIComponent(run.workflow)}/versions`}>
+        {run.workflowTitle ?? run.workflow}
+      </a>,
+    ],
+    [text(lang, "run.versionLabel"), run.version === null ? text(lang, "run.none") : text(lang, "run.version", { version: run.version })],
+    [text(lang, "run.state"), <StateBadge key="state" state={run.state} label={runState(lang, run)} />],
+    [text(lang, "run.origin"), origin(lang, run)],
+    [text(lang, "run.identity"), who(lang, run.identity)],
+    [text(lang, "run.startedAt"), run.startedAt === null ? text(lang, "run.none") : formatWhen(lang, run.startedAt)],
+  ];
   return (
     <div>
-      <Dl
-        items={[
-          [
-            text(lang, "run.workflow"),
-            <a key="workflow" href={`/workflows/${encodeURIComponent(run.workflow)}/versions`}>
-              {run.workflowTitle ?? run.workflow}
-            </a>,
-          ],
-          [text(lang, "run.versionLabel"), run.version === null ? text(lang, "run.none") : text(lang, "run.version", { version: run.version })],
-          [text(lang, "run.state"), <StateBadge key="state" state={run.state} label={runState(lang, run)} />],
-          [text(lang, "run.origin"), origin(lang, run)],
-          [text(lang, "run.identity"), who(lang, run.identity)],
-          [text(lang, "run.startedAt"), run.startedAt === null ? text(lang, "run.none") : formatWhen(lang, run.startedAt)],
-        ]}
-      />
-      <div className="flow-run-refresh">
-        {live && <p>{text(lang, "run.live")}</p>}
-        <button type="button" className={classes.btn} onClick={refresh}>
-          {text(lang, "run.refresh")}
-        </button>
+      {/* The head in one band (feedback 2026-12-30): the facts side by side, "Aktualisieren" at its end. */}
+      <div className="flow-run-head">
+        <dl className={`${classes.dl} flow-run-head-facts`}>
+          {facts.map(([term, value]) => (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flow-run-refresh">
+          {live && <p>{text(lang, "run.live")}</p>}
+          <button type="button" className={classes.btn} onClick={refresh}>
+            {text(lang, "run.refresh")}
+          </button>
+        </div>
       </div>
       {problem !== null && (
         <ErrorBlock lang={lang} parts={problem}>
+          <Debug lang={lang} run={run} named={named} />
           <PassOn lang={lang} runId={run.runId} report={supportText(lang, run, problem, named, `${window.location.origin}/runs/${run.runId}`)} />
         </ErrorBlock>
       )}
+      {problem === null && <Debug lang={lang} run={run} named={named} />}
       {stopMessage(run) !== null && (
         <Alert tone="error">
           <Message>{text(lang, "run.stoppedWith", { message: stopMessage(run) ?? "" })}</Message>
@@ -847,9 +984,20 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
       ) : (
         <Actions lang={lang} run={run} named={named} busy={busy} onAct={onAct} />
       )}
-      {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} />}
+      {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} names={titles ?? undefined} />}
       <UnreachableApprovals lang={lang} items={run.unreachable ?? []} named={named} />
-      <Steps key={run.runId} lang={lang} steps={run.steps} details={technical?.steps ?? null} payloadView={run.payloadView} failed={run.problem?.step ?? null} named={named} />
+      <Steps
+        key={run.runId}
+        lang={lang}
+        steps={rows}
+        details={technical?.steps ?? null}
+        payloadView={run.payloadView}
+        failed={failedAt(run) || null}
+        named={named}
+        workflow={run.workflow}
+        notStarted={notStarted}
+        why={classWords(lang, run).trim()}
+      />
       <ToolTranscripts lang={lang} items={transcripts(run.steps, ENDED.has(run.state))} named={named} />
       <Decisions lang={lang} decisions={run.decisions ?? []} named={named} />
       <Payload lang={lang} run={run} />

@@ -576,6 +576,63 @@ class HeldRun:
         return None
 
 
+# Run 9 (debugging, feedback 2026-12-30): Anna's request run failed at its
+# second step before that step began, since a value of its settings could
+# not be computed. flow-api has no row for the step and names it beside the
+# run (`failed_step`, `error_class`); the steps of the tree have no titles.
+# Anna sees the values; flow-admin Dana sees only their outline, and the
+# outline of the absent notes (`{"type": "null", ...}`).
+BEFORE_TREE = {
+    "triggers": [{"id": "form", "type": "form@1"}],
+    "steps": [{"id": "pruefen", "type": "http/get@1"}, {"id": "done", "type": "set@1"}],
+}
+
+
+def before_run(person: str) -> dict[str, Any]:
+    full = person == "u-anna"
+    who = {"kind": "person", "subject": "u-anna", "name": display_of(None, "u-anna")}
+    return {
+        "run_id": 9,
+        "workflow": "antrag",
+        "workflow_title": "Antrag",
+        "state": "failed",
+        "version": "1",
+        "started_at": "2026-11-22T10:00:00+00:00",
+        "origin": {"trigger": "form", "module": "flow-console"},
+        "payload_view": "full" if full else "redacted",
+        "input": {"subject": "Laptop", "amount": 1200}
+        if full
+        else {"subject": {"type": "string", "size": 6}, "amount": {"type": "number", "size": 4}},
+        "output": None if full else {"type": "null", "size": 4},
+        "notes": {} if full else {"type": "null", "size": 4},
+        "identity": who,
+        "steps": [
+            {
+                "id": "pruefen",
+                "status": "succeeded",
+                "attempts": 1,
+                "duration_s": 0.3,
+                "identity": who,
+                "writes": False,
+                "problem": None,
+                "output": {"ok": True} if full else {"ok": {"type": "boolean", "size": 4}},
+            }
+        ],
+        "failed_step": "done",
+        "error_class": "expression",
+        "problem": {
+            "code": "FLOW-STEP-FAILED",
+            "attempts": 0,
+            "next": "ask_operator",
+            "step": "",
+            "reason": None,
+        },
+        "actions": [],
+        "tree": BEFORE_TREE,
+        "technical": False,
+    }
+
+
 def refusal(request: Request, code: str) -> JSONResponse:
     error = ApiError(code)
     body = problem(error, language(request.headers.get("accept-language")))
@@ -608,10 +665,12 @@ def run_routes(
         if isinstance(found, Response):
             return found
         wanted = request.path_params["run_id"]
-        if wanted == "8":
+        if wanted in {"8", "9"}:
+            # The held run 8 and run 9 (debugging) show to Anna and flow-admin only.
             if not held.visible(found.subject, found.roles):
                 return refusal(request, "FLOW-API-NOT-FOUND")
-            return JSONResponse(held.view(found.roles))
+            body = held.view(found.roles) if wanted == "8" else before_run(found.subject)
+            return JSONResponse(body)
         if wanted == str(APPROVAL["run_id"]) and any(d["sub"] == found.subject for d in decided):
             return JSONResponse(
                 {

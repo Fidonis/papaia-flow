@@ -570,6 +570,26 @@
     "kind": "text"
   },
   {
+    "key": "console.run.noSteps",
+    "text": "No step began.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.notStarted",
+    "text": "The step did not begin: the run stopped before carrying it out.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.openInEditor",
+    "text": "Open the editor at this step",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.openAtStep",
+    "text": "Open “{step}” in the editor",
+    "kind": "text"
+  },
+  {
     "key": "console.run.none",
     "text": "–",
     "kind": "text"
@@ -840,6 +860,16 @@
     "kind": "text"
   },
   {
+    "key": "console.consequence.stoppedAt",
+    "text": "The run stopped there; this step and the ones after it did not run.",
+    "kind": "text"
+  },
+  {
+    "key": "console.problem.beforeStep",
+    "text": "The step “{step}” could not begin.",
+    "kind": "text"
+  },
+  {
     "key": "console.consequence.ended",
     "text": "This is how the workflow is built; no step is broken, and a retry would end there again.",
     "kind": "text"
@@ -868,6 +898,56 @@
     "key": "console.next.askOperator",
     "text": "Ask the operators of Flow.",
     "kind": "message"
+  },
+  {
+    "key": "console.next.fixInEditor",
+    "text": "Open the step in the editor, check its values and test with the data of this run.",
+    "kind": "text"
+  },
+  {
+    "key": "console.next.fixInEditorNoData",
+    "text": "Open the step in the editor and check its values.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.invalidInput",
+    "text": "The target did not accept the values of the step.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.auth",
+    "text": "Signing in to the target failed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.forbidden",
+    "text": "The target refused access.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.notFound",
+    "text": "The target does not know what was asked for.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.timeout",
+    "text": "The target did not answer in time.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.rateLimited",
+    "text": "The target reported too many requests.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.providerUnavailable",
+    "text": "The integration cannot be reached at the moment.",
+    "kind": "text"
+  },
+  {
+    "key": "console.failure.llmBudget",
+    "text": "The budget for model calls is used up.",
+    "kind": "text"
   },
   {
     "key": "console.next.ended",
@@ -6786,7 +6866,12 @@
   },
   {
     "key": "console.payload.tryInEditor",
-    "text": "Try these data in the editor",
+    "text": "Test with the data of this run",
+    "kind": "text"
+  },
+  {
+    "key": "console.payload.tryNeedsValues",
+    "text": "Testing with the data of this run needs a view of its values; your role does not see them.",
     "kind": "text"
   },
   {
@@ -8032,6 +8117,11 @@
   {
     "key": "console.editor.guardedName",
     "text": "Guarded: {step}",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.stepGone",
+    "text": "The draft no longer has the step “{step}”; the run used an earlier version.",
     "kind": "text"
   },
   {
