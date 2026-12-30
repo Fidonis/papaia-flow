@@ -8971,12 +8971,12 @@
   },
   {
     "key": "console.finder.label",
-    "text": "Step by title, block or id",
+    "text": "Step by title, building block or id",
     "kind": "text"
   },
   {
     "key": "console.finder.placeholder",
-    "text": "Title, block or id",
+    "text": "Title, building block or id",
     "kind": "text"
   },
   {
