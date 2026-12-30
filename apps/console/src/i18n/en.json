@@ -1809,5 +1809,7 @@
   "editor.problemNext": "Next",
   "editor.problemPrevious": "Previous",
   "editor.problemNextKeys": "To the next problem (F8)",
-  "editor.problemPreviousKeys": "To the previous problem (Shift+F8)"
+  "editor.problemPreviousKeys": "To the previous problem (Shift+F8)",
+  "trial.summaryOne": "Run: 1 step. Would send: {sends}. Not reached: {open}.",
+  "trial.summaryFailedOne": "Run: 1 step. It failed."
 }

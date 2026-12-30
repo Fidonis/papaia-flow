@@ -286,7 +286,8 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
   const sends = trial.steps.filter((s) => s.state === "would_send").length;
   const lastStep = trial.steps.at(-1);
   const summary = [
-    text(lang, failed > 0 ? "trial.summaryFailed" : "trial.summary", {
+    // One step reads "1 Schritt", not "1 Schritte".
+    text(lang, failed > 0 ? (trial.steps.length === 1 ? "trial.summaryFailedOne" : "trial.summaryFailed") : trial.steps.length === 1 ? "trial.summaryOne" : "trial.summary", {
       n: String(trial.steps.length),
       sends: String(sends),
       open: String(trial.notReached.length),

@@ -108,6 +108,19 @@ describe("folded lanes", () => {
     expect(shut.frames.find((f) => f.fold?.key === branchKey)?.fold?.folded).toBe(true);
   });
 
+  it("keeps the frame of a folded lane to its one line", () => {
+    const shut = layout(fiveSteps(), false, new Set([branchKey]));
+    const folded = shut.nodes.find((n) => n.kind === "folded");
+    const frame = shut.frames.find((f) => f.fold?.key === branchKey);
+    if (folded === undefined || frame === undefined) {
+      throw new Error("no folded lane");
+    }
+    // The frame holds the line and no more than its padding around it.
+    expect(frame.y).toBeLessThanOrEqual(folded.y);
+    expect(frame.y + frame.height).toBeGreaterThanOrEqual(folded.y + folded.height);
+    expect(frame.height - folded.height).toBeLessThanOrEqual(2 * (folded.y - frame.y));
+  });
+
   it("gives no fold to an empty lane", () => {
     const shut = layout(fiveSteps(), false, new Set(["both/branches/1/steps"]));
     expect(shut.nodes.some((n) => n.kind === "folded")).toBe(false);

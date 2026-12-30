@@ -334,14 +334,16 @@ function placed(definition: Definition): Layout {
           placedColumns.push({ at: column.at, items: column.items, left, width: column.width, key: column.key, folded: column.folded });
           left += column.width + spacing.gapX;
         });
-        // Every lane gets a frame of the same height, so the lanes read as one row.
+        // Every open lane gets a frame of the same height, so the lanes read
+        // as one row; a folded lane's frame keeps to its one line, so it does
+        // not stand empty beside long neighbours (feedback 2026-12-30).
         for (const column of placedColumns) {
           frames.push({
             key: `frame:${column.at}`,
             x: Math.round(column.left - LANE_PAD),
             y: y - LANE_PAD,
             width: Math.round(column.width + 2 * LANE_PAD),
-            height: bottom - spacing.gapY - y + 2 * LANE_PAD,
+            height: column.folded ? spacing.stepH + 2 * LANE_PAD : bottom - spacing.gapY - y + 2 * LANE_PAD,
             name: lanePlaced(item, `${list}/${index}`, column.at, column.items),
             ...(column.items.length > 0 ? { fold: { key: column.key, folded: column.folded } } : {}),
           });

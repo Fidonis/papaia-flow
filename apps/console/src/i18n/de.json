@@ -1809,5 +1809,7 @@
   "editor.problemNext": "Nächstes",
   "editor.problemPrevious": "Voriges",
   "editor.problemNextKeys": "Zum nächsten Problem (F8)",
-  "editor.problemPreviousKeys": "Zum vorigen Problem (Umschalt+F8)"
+  "editor.problemPreviousKeys": "Zum vorigen Problem (Umschalt+F8)",
+  "trial.summaryOne": "Durchlaufen: 1 Schritt. Würde senden: {sends}. Nicht erreicht: {open}.",
+  "trial.summaryFailedOne": "Durchlaufen: 1 Schritt. Er ist fehlgeschlagen."
 }

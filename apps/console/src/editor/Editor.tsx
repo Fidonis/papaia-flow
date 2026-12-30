@@ -1429,7 +1429,7 @@ export function Editor({
               onClick={() => travelAsking(true)}
             >
               <Icon name="undo-2" size="sm" />
-              <span className="flow-editor-tool-label">{text(lang, "editor.undo")}</span>
+              <span className="flow-editor-tool-label" data-symbol-only="">{text(lang, "editor.undo")}</span>
             </button>
             <button
               type="button"
@@ -1443,7 +1443,7 @@ export function Editor({
               <span className="flow-editor-redo-icon">
                 <Icon name="undo-2" size="sm" />
               </span>
-              <span className="flow-editor-tool-label">{text(lang, "editor.redo")}</span>
+              <span className="flow-editor-tool-label" data-symbol-only="">{text(lang, "editor.redo")}</span>
             </button>
           </>
         )}

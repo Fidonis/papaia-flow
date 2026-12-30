@@ -67,9 +67,29 @@
   position: relative;
 }
 
-/* The tools of the head: on a head narrower than its words, symbols with
-   their names as tooltip and accessible name. */
-@container flow-head (max-width: 84rem) {
+/* The tools of the head: with room they keep their words (feedback
+   2026-12-30), so the head stays one line at 1600 px undo and redo are
+   symbols there; on a narrower head all are symbols, with their names as
+   tooltip and accessible name. */
+.flow-editor:not(.flow-editor-narrow) .flow-editor-tool-label[data-symbol-only] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.flow-editor:not(.flow-editor-narrow) .flow-editor-tool:has(.flow-editor-tool-label[data-symbol-only]) {
+  min-width: 2.5rem;
+  padding-inline: var(--pk-space-2);
+}
+
+.flow-editor:not(.flow-editor-narrow) .flow-editor-tool:has(.flow-editor-tool-label[data-symbol-only]) .pk-icon {
+  margin: 0;
+}
+
+@container flow-head (max-width: 76rem) {
   .flow-editor-tool-label {
     position: absolute;
     width: 1px;
