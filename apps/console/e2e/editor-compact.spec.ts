@@ -53,7 +53,7 @@ test("the compact editor draws slim lines and puts the labels beside the fields"
   await expect(form).toBeVisible();
   // The label stands left of its field, on the same line.
   const field = form.locator(".flow-focus-main .pk-field").filter({ has: page.locator("input, select, textarea") }).first();
-  const label = (await field.locator("> label").boundingBox())!;
+  const label = (await field.locator("label").first().boundingBox())!;
   const control = (await field.locator("input, select, textarea").first().boundingBox())!;
   expect(label.x + label.width, "label left of the field").toBeLessThanOrEqual(control.x + 1);
   expect(Math.abs(label.y - control.y), "label on the line of the field").toBeLessThan(control.height);
