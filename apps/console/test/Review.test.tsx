@@ -48,6 +48,117 @@ function shown(r: Release, send = vi.fn(), turnOn = vi.fn()) {
   return { read, send, turnOn };
 }
 
+function evaluated(extra: Record<string, unknown> = {}): Release {
+  return release({
+    submitter_name: "Anna Albrecht",
+    evaluation: { state: "missing", code: "FLOW-RELEASE-LLM-EVALUATION-REQUIRED", open: false, finished_at: null, cases: 2, failed: [], may_start: true, ...extra },
+  });
+}
+
+const APPROVE = { name: "Freigeben" };
+
+describe("the test-set run of a version with a model step (#262)", () => {
+  it("is not shown for a version without one", async () => {
+    shown(release());
+    expect(((await screen.findByRole("button", APPROVE)) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText("Prüfsatz-Lauf des Modells")).toBeNull();
+  });
+
+  it("says before the click why Freigeben is shut, and keeps Ablehnen", async () => {
+    shown(evaluated());
+    const button = (await screen.findByRole("button", APPROVE)) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    const why = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(why?.textContent).toContain("Freigeben geht erst, wenn der Prüfsatz-Lauf des Modells bestanden ist.");
+    // A rejection needs a reason, never the run.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Passt nicht." } });
+    expect((screen.getByRole("button", { name: "Ablehnen" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("starts the run once and follows it until it passed", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async (): Promise<Result<Release>> => ({ kind: "ok", value: evaluated() }));
+      const test = vi.fn(async () => ({ kind: "ok" as const, value: null }));
+      render(<ReviewPage lang="de" csrf="c" releaseId="12" slot="reviewer" read={read} test={test} />);
+      await act(async () => {});
+      read.mockResolvedValue({ kind: "ok", value: evaluated({ state: "queued" }) });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Prüfsatz-Lauf starten" }));
+      });
+      expect(test).toHaveBeenCalledTimes(1);
+      expect(test).toHaveBeenCalledWith(12, "c");
+      expect(screen.getByText(/wartet darauf/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Prüfsatz-Lauf/ })).toBeNull();
+      // A read that fails in between leaves the page as it is.
+      read.mockResolvedValueOnce({ kind: "refused", status: 0, code: "" });
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.getByText(/wartet darauf/)).toBeTruthy();
+      read.mockResolvedValue({ kind: "ok", value: evaluated({ state: "passed", code: null, open: true, finished_at: "2026-12-30T10:00:00Z" }) });
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.getByText(/^Bestanden am/)).toBeTruthy();
+      expect((screen.getByRole("button", APPROVE) as HTMLButtonElement).disabled).toBe(false);
+      const reads = read.mock.calls.length;
+      await act(async () => vi.advanceTimersByTimeAsync(9000));
+      expect(read.mock.calls.length).toBe(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists the failed cases by name and check", async () => {
+    shown(
+      evaluated({
+        state: "failed",
+        finished_at: "2026-12-30T10:00:00Z",
+        failed: [
+          { step: "Anfrage einordnen", case: 1, name: "angebot", check: "contains" },
+          { step: "Anfrage einordnen", case: 2, name: "", check: "call:timeout" },
+        ],
+      }),
+    );
+    expect(await screen.findByText("Anfrage einordnen, Fall 1: angebot")).toBeTruthy();
+    expect(screen.getByText("Ein verlangter Text fehlt in der Antwort.")).toBeTruthy();
+    expect(screen.getByText("Anfrage einordnen, Fall 2")).toBeTruthy();
+    expect(screen.getByText("Das Modell hat nicht geantwortet (timeout).")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Prüfsatz-Lauf noch einmal starten" })).toBeTruthy();
+  });
+
+  it("names who can start it to a reviewer who may not edit the workflow", async () => {
+    shown(evaluated({ may_start: false }));
+    expect(await screen.findByText(/wer den Ablauf bearbeiten darf, zum Beispiel Anna Albrecht\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Prüfsatz-Lauf/ })).toBeNull();
+  });
+
+  it.each([
+    ["FLOW-RELEASE-LLM-ROUTE-UNKNOWN", /keine Modellroute hinterlegt/],
+    ["FLOW-RELEASE-LLM-PROMPT-DYNAMIC", /liest Lauf-Daten/],
+    ["FLOW-RELEASE-LLM-TESTSET-MISSING", /hat keinen Prüfsatz/],
+  ])("offers no run that cannot help (%s)", async (code, words) => {
+    shown(evaluated({ state: "impossible", code }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Prüfsatz-Lauf/ })).toBeNull();
+  });
+
+  it("warns of a stand-in result but leaves the decision to flow-control", async () => {
+    shown(evaluated({ state: "passed", code: "FLOW-RELEASE-LLM-EVALUATION-STANDIN", open: true }));
+    expect(await screen.findByText(/gegen einen Platzhalter statt des Modells/)).toBeTruthy();
+    expect((screen.getByRole("button", APPROVE) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("shows the text and the next step of a refusal", async () => {
+    const test = vi.fn(async (): Promise<Result<null>> => ({ kind: "refused", status: 403, code: "FLOW-ACCESS-NO-ROLE", title: "Dafür fehlt die Rolle.", next: "Bitten Sie die Autorin." }));
+    const read = async (): Promise<Result<Release>> => ({ kind: "ok", value: evaluated() });
+    render(<ReviewPage lang="de" csrf="c" releaseId="12" slot="reviewer" read={read} test={test} />);
+    const start = await screen.findByRole("button", { name: "Prüfsatz-Lauf starten" });
+    await act(async () => {
+      fireEvent.click(start);
+    });
+    expect(screen.getByText(/Dafür fehlt die Rolle\./)).toBeTruthy();
+    expect(screen.getByText(/Bitten Sie die Autorin\./)).toBeTruthy();
+  });
+});
+
 describe("ReviewPage", () => {
   it("shows what changes in plain words and as a text compare", async () => {
     shown(release());

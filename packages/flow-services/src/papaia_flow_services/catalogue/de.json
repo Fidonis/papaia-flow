@@ -802,7 +802,7 @@
  "FLOW-RELEASE-LLM-EVALUATION-REQUIRED": {
   "text": "Für dieses Release liegt kein bestandener Prüfsatz-Lauf vor.",
   "cause": "Prompt, Modellroute und Prüfsatz sind im Lock-File gepinnt; nur ein bestandener Lauf gegen genau diese Pins erlaubt die Freigabe.",
-  "next": "Starten Sie den Prüfsatz-Lauf und warten Sie auf sein Ergebnis."
+  "next": "Öffnen Sie die Prüfseite der Version, im Editor über „Zur Prüfseite“ oder unter „Meine Aufgaben“, und wählen Sie dort „Prüfsatz-Lauf starten“; auf der Kommandozeile geht es mit „flow release evaluate“. Freigeben geht, sobald der Lauf bestanden ist."
  },
  "FLOW-RELEASE-LLM-EVALUATION-STANDIN": {
   "text": "Der Prüfsatz-Lauf lief gegen einen Platzhalter, nicht gegen das Modell.",

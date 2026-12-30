@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
+
 from papaia_flow_definition.strict_yaml import load
+from papaia_flow_definition.walk import iter_steps
 from papaia_flow_services import review_view
 
 V1 = """\
@@ -172,3 +177,92 @@ def test_the_outline_names_triggers_and_steps_in_order_with_their_block() -> Non
         "de": "files/write_file",
         "en": "files/write_file",
     }
+
+
+TESTED = """\
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: classify, folder: demo}
+spec:
+  data_class: internal
+  run_as: {mode: caller}
+  triggers:
+    - {id: start, type: manual@1}
+  steps:
+    - id: ask
+      title: Anfrage einordnen
+      type: llm@1
+      model: local-small
+      prompt: Answer offer or question.
+      tests:
+        cases:
+          - {name: chairs, input: {text: a}, expect: {contains: [offer]}}
+          - {input: {text: b}, expect: {contains: [question]}}
+"""
+
+
+def _lock(**pins: Any) -> dict[str, Any]:
+    entry = {"model": "local-small", "route": {"alias": "local-small"}, "tests": "sha256:1"} | pins
+    pointer = next(ref.pointer for ref in iter_steps(load(TESTED).data))
+    return {"environment": "dev", "workflow": "classify", "llm": {"steps": {pointer: entry}}}
+
+
+def _run(state: str, *failed: str, **more: Any) -> dict[str, Any]:
+    pointer = next(iter(_lock()["llm"]["steps"]))
+    results = [{"step": pointer, "case": i, "failed": f} for i, f in enumerate(failed)]
+    return {"state": state, "standin": False, "results": results or None} | more
+
+
+def test_a_version_without_a_model_step_needs_no_test_set_run() -> None:
+    assert review_view.evaluation(TESTED, None, None, None) is None
+    assert review_view.evaluation(TESTED, {"llm": {}}, None, None) is None
+
+
+def test_the_review_says_which_test_set_run_is_missing_and_what_failed() -> None:
+    """#262: every state of the run, the failed cases by name and the gate."""
+    required = "FLOW-RELEASE-LLM-EVALUATION-REQUIRED"
+
+    def seen(newest: Any, finished: Any) -> dict[str, Any]:
+        shown = review_view.evaluation(TESTED, _lock(), newest, finished)
+        assert shown is not None
+        return shown
+
+    missing = seen(None, None)
+    assert (missing["state"], missing["code"], missing["open"]) == ("missing", required, False)
+    assert (missing["cases"], missing["failed"]) == (2, [])
+    for state in ("queued", "running"):
+        assert (seen(_run(state), None)["state"], seen(_run(state), None)["open"]) == (state, False)
+    failed = _run("failed", "contains", "call:timeout", finished_at="2026-12-30T10:00:00+00:00")
+    after = seen(failed, failed)
+    assert (after["state"], after["code"], after["open"]) == ("failed", required, False)
+    assert after["finished_at"] == "2026-12-30T10:00:00+00:00"
+    assert after["failed"] == [
+        {"step": "Anfrage einordnen", "case": 1, "name": "chairs", "check": "contains"},
+        {"step": "Anfrage einordnen", "case": 2, "name": "", "check": "call:timeout"},
+    ]
+    good = _run("passed", "", "")
+    assert (seen(good, good)["code"], seen(good, good)["open"]) == (None, True)
+    # A run that is still open does not withdraw the pass before it.
+    again = seen(_run("running"), good)
+    assert (again["state"], again["open"]) == ("running", True)
+
+
+def test_a_stand_in_result_is_named_and_left_to_flow_control() -> None:
+    standin = _run("passed", "", "", standin=True)
+    shown = review_view.evaluation(TESTED, _lock(), standin, standin)
+    assert shown is not None
+    assert (shown["code"], shown["open"]) == ("FLOW-RELEASE-LLM-EVALUATION-STANDIN", True)
+
+
+@pytest.mark.parametrize(
+    ("pins", "code"),
+    [
+        ({"route": None}, "FLOW-RELEASE-LLM-ROUTE-UNKNOWN"),
+        ({"dynamic": True}, "FLOW-RELEASE-LLM-PROMPT-DYNAMIC"),
+        ({"tests": None}, "FLOW-RELEASE-LLM-TESTSET-MISSING"),
+    ],
+)
+def test_a_run_that_cannot_help_is_not_offered(pins: dict[str, Any], code: str) -> None:
+    shown = review_view.evaluation(TESTED, _lock(**pins), None, None)
+    assert shown is not None
+    assert (shown["state"], shown["code"], shown["open"]) == ("impossible", code, False)

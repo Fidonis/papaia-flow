@@ -11,6 +11,13 @@ at a time per workflow. ``POST /releases`` keeps the release in memory; Ben
 finds the reviewer slot in his tasks, and the review page of the release
 shows Anna the fixed text of her own version. The database tests of flow-api
 prove the real rules (``test_submission_preview.py``).
+
+A third draft of Anna, ``einordnung``, has a model step with a test set
+(#262). It is not in the library of the stand-in, so the other specs see the
+rows they know. Its test-set run goes from queued to running to its result
+with each reading of the release: the first run fails one case, the second
+passes. What the page shows comes from ``review_view.evaluation``, and a
+decision or activation is refused by the release gate's own rule.
 """
 
 from __future__ import annotations
@@ -28,7 +35,10 @@ from starlette.routing import Route
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_release.environment import ConnectionBinding, Environment
+from papaia_flow_release.evaluation import llm_steps
+from papaia_flow_release.evaluation import refusal as gate
 from papaia_flow_release.risk import classify
+from papaia_flow_release.routes import policy_from
 from papaia_flow_services import inventory, review_view, service_accounts, workflows
 from papaia_flow_services import tasks as flow_tasks
 from papaia_flow_services.oidc import Principal
@@ -38,6 +48,13 @@ EDITORS = frozenset({"u-anna", "u-dana"})
 ENVIRONMENT = Environment(
     "dev",
     connections={"dev-files": ConnectionBinding("dev-files", "files@1", "provider-files.internal")},
+    model_routes=policy_from(
+        {
+            "models": [
+                {"alias": "papaia-chat", "location": "local", "max_class": "professional_secret"}
+            ]
+        }
+    ),
 )
 MELDUNG = {
     "apiVersion": "flow.papaia/v1beta1",
@@ -66,6 +83,41 @@ ABLAGE = load(
     .replace("svc-flow-demo", "svc-flow-office")
 ).data
 DRAFTS = {"meldung": MELDUNG, "ablage": ABLAGE}
+EINORDNUNG = {
+    "apiVersion": "flow.papaia/v1beta1",
+    "kind": "Workflow",
+    "metadata": {"name": "einordnung", "folder": "personal", "title": "Einordnung"},
+    "spec": {
+        "data_class": "internal",
+        "compliance": {"ai_act": "minimal"},
+        "run_as": {"mode": "caller"},
+        "triggers": [{"id": "start", "type": "manual@1", "title": "Von Hand"}],
+        "steps": [
+            {
+                "id": "einordnen",
+                "title": "Anfrage einordnen",
+                "type": "llm@1",
+                "model": "papaia-chat",
+                "system": "Answer offer or question.",
+                "input": {"text": "${trigger.data.text}"},
+                "tests": {
+                    "cases": [
+                        {
+                            "name": "angebot",
+                            "input": {"text": "Offer for chairs"},
+                            "expect": {"contains": ["offer"]},
+                        },
+                        {
+                            "name": "frage",
+                            "input": {"text": "When do you open?"},
+                            "expect": {"contains": ["question"]},
+                        },
+                    ]
+                },
+            }
+        ],
+    },
+}
 
 Person = Callable[[Request], Awaitable[Principal | JSONResponse]]
 Refusal = Callable[[Request, str], JSONResponse]
@@ -95,6 +147,8 @@ class Submissions:
         self.releases: dict[int, dict[str, Any]] = {}
         self.deputies: dict[str, str] = {}
         self.next = 100
+        # The test-set runs of a release, oldest first (#262).
+        self.runs: dict[int, list[dict[str, Any]]] = {}
 
     def pending(self, workflow: str) -> bool:
         return any(
@@ -190,15 +244,86 @@ class Submissions:
             "decisions": [],
             "definition": str(text),
         }
+        found = self._planned(str(text))
+        release["lock"] = None if found is None else found[1]["lock"]
         self.releases[release_id] = release
         return _shown(release)
+
+    def _finished(self, release_id: int) -> dict[str, Any] | None:
+        done = [r for r in self.runs.get(release_id, []) if r["state"] in {"passed", "failed"}]
+        return done[-1] if done else None
+
+    def evaluate(self, release_id: int) -> dict[str, Any]:
+        """Queue a test-set run; an open one is returned instead of a second."""
+        runs = self.runs.setdefault(release_id, [])
+        if not runs or runs[-1]["state"] in {"passed", "failed"}:
+            runs.append({"state": "queued", "standin": False, "results": None, "finished_at": None})
+        return runs[-1]
+
+    def _work(self, release_id: int) -> None:
+        """One step of the worker: queued, running, then the result."""
+        runs = self.runs.get(release_id, [])
+        if not runs or runs[-1]["state"] in {"passed", "failed"}:
+            return
+        run = runs[-1]
+        if run["state"] == "queued":
+            run["state"] = "running"
+            return
+        (pointer,) = llm_steps(self.releases[release_id]["lock"])
+        failed = ["", "contains"] if len(runs) == 1 else ["", ""]
+        run["state"] = "failed" if any(failed) else "passed"
+        run["results"] = [
+            {"step": pointer, "case": i, "failed": check} for i, check in enumerate(failed)
+        ]
+        run["finished_at"] = dt.datetime.now(dt.UTC).isoformat()
+
+    def decide(self, release_id: int, person: str, body: dict[str, Any]) -> dict[str, Any] | str:
+        release = self.releases[release_id]
+        approve = body.get("decision") == "approve"
+        if person == release["submitter"]:
+            return "FLOW-REVIEW-SELF"
+        code = gate(release["lock"], self._finished(release_id)) if approve else ""
+        if code:
+            return code
+        release["decisions"].append(
+            {
+                "slot": str(body.get("slot")),
+                "person": person,
+                "decision": "approve" if approve else "reject",
+                "reason": body.get("reason"),
+                "decided_at": dt.datetime.now(dt.UTC).isoformat(),
+            }
+        )
+        slots = {d["slot"] for d in release["decisions"]}
+        if not approve:
+            release["state"] = "rejected"
+        elif set(release["slots"]) <= slots:
+            release["state"] = "approved"
+        return _shown(release)
+
+    def activate(self, release_id: int) -> str:
+        """The refusal code, or "" once the version is active."""
+        release = self.releases[release_id]
+        code = gate(release["lock"], self._finished(release_id))
+        if code or release["state"] != "approved":
+            return code or "FLOW-API-CONFLICT"
+        release |= {"state": "active", "activated_at": dt.datetime.now(dt.UTC).isoformat()}
+        return ""
 
     def view(self, release_id: int, subject: str) -> dict[str, Any] | None:
         release = self.releases.get(release_id)
         if release is None:
             return None
         text = release["definition"]
+        runs = self.runs.get(release_id, [])
+        evaluation = review_view.evaluation(
+            text, release["lock"], runs[-1] if runs else None, self._finished(release_id)
+        )
+        if evaluation is not None:
+            evaluation["may_start"] = subject in EDITORS
+        self._work(release_id)
         return _shown(release) | {
+            "evaluation": evaluation,
             "review": {
                 "changes": review_view.changes(None, load(text).data),
                 "compare": review_view.compare(None, text),
@@ -218,7 +343,7 @@ class Submissions:
 
 
 def _shown(release: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in release.items() if k != "definition"}
+    return {k: v for k, v in release.items() if k not in {"definition", "lock"}}
 
 
 def routes(person: Person, refusal: Refusal, submissions: Submissions) -> list[Route]:
@@ -248,7 +373,32 @@ def routes(person: Person, refusal: Refusal, submissions: Submissions) -> list[R
             return refusal(request, done)
         return JSONResponse(done, status_code=201)
 
+    async def evaluate(request: Request) -> Response:
+        found = await person(request)
+        if isinstance(found, Response):
+            return found
+        if found.subject not in EDITORS:
+            return refusal(request, "FLOW-ACCESS-NO-ROLE")
+        return JSONResponse(submissions.evaluate(request.path_params["id"]), status_code=201)
+
+    async def decide(request: Request) -> Response:
+        found = await person(request)
+        if isinstance(found, Response):
+            return found
+        done = submissions.decide(request.path_params["id"], found.subject, await request.json())
+        return refusal(request, done) if isinstance(done, str) else JSONResponse(done)
+
+    async def activate(request: Request) -> Response:
+        found = await person(request)
+        if isinstance(found, Response):
+            return found
+        code = submissions.activate(request.path_params["id"])
+        return refusal(request, code) if code else JSONResponse({"version": "1.0"}, status_code=201)
+
     return [
+        Route("/api/v1/releases/{id:int}/evaluation", evaluate, methods=["POST"]),
+        Route("/api/v1/releases/{id:int}/decision", decide, methods=["POST"]),
+        Route("/api/v1/releases/{id:int}/activate", activate, methods=["POST"]),
         Route("/api/v1/workflows/plan", plan, methods=["POST"]),
         Route("/api/v1/releases", releases, methods=["GET", "POST"]),
     ]
@@ -275,4 +425,5 @@ def library_rows(submissions: Submissions, subject: str) -> list[dict[str, Any]]
 
 def seeded() -> dict[str, Any]:
     """The drafts as the stand-in's store holds them (JSON round trip)."""
-    return {name: json.loads(json.dumps(doc)) for name, doc in DRAFTS.items()}
+    drafts = DRAFTS | {"einordnung": EINORDNUNG}
+    return {name: json.loads(json.dumps(doc)) for name, doc in drafts.items()}

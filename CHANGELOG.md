@@ -10,6 +10,15 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- The review page of a version with a model step shows its test-set run:
+  missing, waiting, running, passed or not passed, with the test cases that
+  failed. Whoever may edit the workflow starts the run there; until now only the
+  command line could. "Freigeben" and "Jetzt aktivieren" stay shut and say why
+  until the run passed, the editor links the page of a submitted version, and
+  the refusal names the place (#262).
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and
