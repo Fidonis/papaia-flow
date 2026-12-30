@@ -7,7 +7,10 @@ small form; a second authorization with the issuer's session cookie needs no
 form (single sign-on). The client may ask for ``aud-flow`` and, while
 ``decision_scope`` is set (``flow-console`` among the decision clients), for
 ``flow:approval.decide``; any other scope is refused with ``invalid_scope``,
-as Keycloak does. The access token carries the scope asked for. Ending the
+as Keycloak does. The access token carries the scope asked for. A refresh
+token is good for one use, as in a realm with ``revokeRefreshToken`` and reuse
+0: a second use is refused and ends the session of the client, so the tokens
+of the first use renew nothing any more. Ending the
 session at ``/logout`` (in the browser, or from the client's server with its
 refresh token and client authentication) sends a logout token to the client's
 back-channel address through ``deliver``.
@@ -22,6 +25,7 @@ revocations.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -105,6 +109,8 @@ class ConsoleIssuer:
     lifetime: int = 300
     # Idle time of the issuer session: ``refresh_expires_in`` of every answer.
     idle: int = 1800
+    # Seconds a renewal takes, so that requests at the same time overlap.
+    renewal_s: float = 0.0
     # False: the end-session endpoint refuses a sign-out from the server.
     server_logout: bool = True
     # False: flow-console is not among the decision clients of the realm.
@@ -129,6 +135,8 @@ class ConsoleIssuer:
     server_logouts: list[dict[str, str]] = field(default_factory=list)
     _codes: dict[str, Grant] = field(default_factory=dict)
     _refresh: dict[str, Grant] = field(default_factory=dict)
+    # Refresh tokens already used, with the session they belong to.
+    _used: dict[str, str] = field(default_factory=dict)
     _sso: dict[str, tuple[Person, str]] = field(default_factory=dict)
     _seen_assertions: set[str] = field(default_factory=set)
 
@@ -405,7 +413,16 @@ class ConsoleIssuer:
                 return JSONResponse(self._engine_tokens(grant))
             return JSONResponse(self._tokens(grant, with_id=True))
         if form.get("grant_type") == "refresh_token":
-            grant = self._refresh.pop(form.get("refresh_token", ""), None)
+            token = form.get("refresh_token", "")
+            grant = self._refresh.pop(token, None)
+            if grant is not None:
+                self._used[token] = grant.sid
+            await asyncio.sleep(self.renewal_s)
+            if grant is None and token in self._used:
+                # Keycloak: "Maximum allowed refresh token reuse exceeded"; the
+                # client leaves the session, whatever tokens it holds.
+                sid = self._used[token]
+                self._refresh = {r: g for r, g in self._refresh.items() if g.sid != sid}
             alive = grant is not None and any(sid == grant.sid for _, sid in self._sso.values())
             if grant is None or not alive:
                 return JSONResponse({"error": "invalid_grant"}, status_code=400)

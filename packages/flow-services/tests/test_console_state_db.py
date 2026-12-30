@@ -16,6 +16,7 @@ import asyncpg
 from api_support import reset_api
 from engine_support import dsn  # noqa: F401
 from test_console import Rig, rig
+from test_console_replicas import renew_in_parallel
 
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_services import console_state
@@ -199,5 +200,34 @@ def test_two_replicas_on_the_database_share_one_sign_in(
         assert r.browser.cookies[SESSION_COOKIE]
         await r.issuer.end_session(r.issuer.session_of("anna"), "u-anna")
         assert (await r.browser.get("/api/v1/me")).status_code == 401  # noqa: PLR2004
+
+    asyncio.run(main())
+
+
+def test_parallel_requests_on_the_database_renew_the_session_once(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    """#266 with the rows of the database. The pool is smaller than the number
+    of requests: a waiting request holds no connection the renewal needs."""
+    now = [time.time()]
+
+    async def main() -> None:
+        await reset_api(dsn)
+        p = await engine_pool.create_pool(dsn, min_size=1, max_size=2)
+        try:
+            state = ConsoleState(PgRows(p), clock=lambda: now[0])
+            async with rig(
+                tmp_path,
+                replicas=2,
+                state=state,
+                clock=lambda: now[0],
+                lifetime=60,
+                idle=7200,
+                renewal_s=0.1,
+            ) as r:
+                await renew_in_parallel(r, now)
+        finally:
+            await p.close()
 
     asyncio.run(main())

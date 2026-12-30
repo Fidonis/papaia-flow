@@ -10,6 +10,15 @@ file mirrors the published releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- Console: a person who works stays signed in. When several requests of a page
+  arrived while the access token was about to end, each of them renewed the
+  session with the same refresh token; a realm that takes a refresh token only
+  once then ended the session some minutes later. Now one request renews, and
+  the others wait for its result, also with more than one replica of flow-api
+  (#266, ADR 0178 addendum 1).
+
 ## [0.3.0] - 2026-12-29
 
 Version 0.2.0 was never published: this is the first release after 0.1.0 and

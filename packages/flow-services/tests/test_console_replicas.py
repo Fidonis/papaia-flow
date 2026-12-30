@@ -154,6 +154,84 @@ def test_a_renewal_on_one_replica_is_used_by_the_other(tmp_path: Path) -> None:
     run(tmp_path, scenario, replicas=2, clock=lambda: now[0], lifetime=60, idle=7200)
 
 
+def _renewals(r: Rig) -> list[str]:
+    """The refresh tokens the issuer was sent, in order."""
+    return [
+        t["refresh_token"] for t in r.issuer.token_requests if t["grant_type"] == "refresh_token"
+    ]
+
+
+async def renew_in_parallel(r: Rig, now: list[float]) -> None:
+    """Twice the access token is about to end while a page sends eight
+    requests at once, spread over the replicas: one renewal each time."""
+    await r.sign_in()
+    for done in (1, 2):
+        now[0] += 50  # 10 s are left of the 60 s
+        answers = await asyncio.gather(*(r.browser.get("/api/v1/me") for _ in range(8)))
+        assert [a.status_code for a in answers] == [200] * 8
+        sent = _renewals(r)
+        assert len(sent) == done
+        assert len(set(sent)) == done  # none sent twice
+    session = await r.console.sessions.get(r.browser.cookies[SESSION_COOKIE])
+    assert session is not None and session.renewing == 0
+
+
+@pytest.mark.parametrize("replicas", [1, 2])
+def test_parallel_requests_renew_the_session_once(tmp_path: Path, replicas: int) -> None:
+    """#266: the issuer takes a refresh token once and ends the session of the
+    client when it sees one again, as Keycloak does."""
+    now = [time.time()]
+    run(
+        tmp_path,
+        lambda r: renew_in_parallel(r, now),
+        replicas=replicas,
+        clock=lambda: now[0],
+        lifetime=60,
+        idle=7200,
+        renewal_s=0.1,
+    )
+
+
+def test_a_refused_renewal_ends_the_session_for_every_waiting_request(tmp_path: Path) -> None:
+    now = [time.time()]
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in()
+        r.issuer.deliver = None
+        await r.issuer.end_session(r.issuer.session_of("anna"), "u-anna")
+        now[0] += 50
+        answers = await asyncio.gather(*(r.browser.get("/api/v1/me") for _ in range(4)))
+        assert [a.status_code for a in answers] == [401] * 4
+        assert len(_renewals(r)) == 1
+
+    run(tmp_path, scenario, replicas=2, clock=lambda: now[0], lifetime=60, idle=7200, renewal_s=0.1)
+
+
+def test_a_renewal_that_never_came_back_is_not_sent_again(tmp_path: Path) -> None:
+    """The replica that renews ends in the middle: the others wait as long as a
+    renewal may take, then the person signs in again. Nobody can know whether
+    the refresh token was used, so it is not sent a second time."""
+    now = [time.time()]
+
+    async def scenario(r: Rig) -> None:
+        await r.sign_in()
+        cookie = r.browser.cookies[SESSION_COOKIE]
+        now[0] += 50
+        session = await r.console.sessions.get(cookie)
+        assert session is not None
+        until = now[0] + console.RENEW_LEASE_S
+        assert await r.console.sessions.claim_renewal(cookie, session, until)
+        waiting = asyncio.create_task(r.browser.get("/api/v1/me"))
+        await asyncio.sleep(3 * console.RENEW_POLL_S)
+        assert not waiting.done()
+        now[0] = until
+        assert (await waiting).status_code == 401  # noqa: PLR2004
+        assert _renewals(r) == []
+        assert (await r.browser.get("/auth/session")).status_code == 401  # noqa: PLR2004
+
+    run(tmp_path, scenario, replicas=2, clock=lambda: now[0], lifetime=60, idle=7200)
+
+
 @pytest.mark.parametrize("kind", ["unknown", ""])
 def test_the_store_knows_only_its_kinds(kind: str) -> None:
     state = ConsoleState()
@@ -213,6 +291,39 @@ def test_a_page_never_takes_back_a_refresh_token_another_replica_rotated() -> No
         await store.drop(cookie)
         assert not await store.save(cookie, page, FRAME_FIELDS)
         assert await store.get(cookie) is None
+
+    asyncio.run(main())
+
+
+def test_one_copy_of_a_session_gets_the_renewal() -> None:
+    """Two replicas read the session before either renews it: the row names the
+    renewal of one; a page that stores its values meanwhile keeps the mark, and
+    the renewed session carries none. A session at rest does not carry the
+    field at all, so release 0.3.0 reads it."""
+    now = [1290.0]
+    store = console.Sessions(ConsoleState(clock=lambda: now[0]))
+
+    async def main() -> None:
+        cookie = await store.create(_session())
+        first, second, page = [await store.get(cookie) for _ in range(3)]
+        assert first is not None and second is not None and page is not None
+        assert "renewing" not in first.payload()
+        assert await store.claim_renewal(cookie, first, 1320.0)
+        assert not await store.claim_renewal(cookie, second, 1320.0)
+        page.locale = "de"
+        assert await store.save(cookie, page, FRAME_FIELDS)
+        marked = await store.get(cookie)
+        assert marked is not None and (marked.renewing, marked.locale) == (1320.0, "de")
+        first.access_token, first.refresh_token, first.expires = "t2", "r2", 1600.0
+        first.renewing = 0.0
+        assert await store.save(cookie, first, TOKEN_FIELDS)
+        # The page copy still carries the mark; its next save does not bring it back.
+        assert page.renewing == 1320.0  # noqa: PLR2004
+        page.locale = "en"
+        assert await store.save(cookie, page, FRAME_FIELDS)
+        stored = await store.get(cookie)
+        assert stored is not None
+        assert (stored.refresh_token, stored.renewing, stored.locale) == ("r2", 0.0, "en")
 
     asyncio.run(main())
 
