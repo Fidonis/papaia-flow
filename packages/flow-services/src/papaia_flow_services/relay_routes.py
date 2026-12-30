@@ -7,7 +7,7 @@ relay cannot drift apart (FLO-36-A3).
 
 Every module follows the same rule (FLO-36-A6): a route names the clients
 (``azp``) that may call it, nothing else differs between Studio, the
-assistant and the personal area. flow-api still verifies every token and
+assistant, the personal area and any other module. flow-api still verifies every token and
 applies the person's own rights; the relay only refuses earlier.
 
 One route is no route of the REST API and names no clients: ``POST /mcp/use``,
@@ -29,6 +29,7 @@ PREFIX = "/api/v1"
 STUDIO = "papaia-studio-gateway"
 ASSISTANT = "assist-gate"
 ME = "papaia-me"
+MESSENGER = "papaia-messenger-gate"
 
 # "Studio / <App>" (FL-22): the origin of a run or a decision, sent by a
 # registered module client. One line, no control characters.
@@ -58,6 +59,8 @@ class RelayRoute:
 
 _ALL = frozenset({STUDIO, ASSISTANT, ME})
 _STARTERS = frozenset({STUDIO, ASSISTANT})
+# A client that starts runs and calls no other route (ADR 0232).
+_RUN_STARTERS = _STARTERS | {MESSENGER}
 _STUDIO = frozenset({STUDIO})
 
 
@@ -86,7 +89,7 @@ ROUTES: tuple[RelayRoute, ...] = (
         ),
     ),
     RelayRoute("GET", "/workflows/{name}/input-schema", _STARTERS),
-    RelayRoute("POST", "/runs", _STARTERS),
+    RelayRoute("POST", "/runs", _RUN_STARTERS),
     RelayRoute("POST", "/workflows/{name}/signals", _STUDIO),
     RelayRoute("GET", "/runs/{run_id}", _STARTERS),
     MCP_USE,

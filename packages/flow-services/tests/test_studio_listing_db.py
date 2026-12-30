@@ -15,19 +15,19 @@ from test_oidc import token
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_services.api import PREFIX
-from papaia_flow_services.relay_routes import STUDIO
+from papaia_flow_services.relay_routes import MESSENGER, STUDIO
 
 LISTING = f"{PREFIX}/workflows?startable=true&channel=studio"
 
 
-def _anna() -> dict[str, str]:
-    """Anna's token as Studio's gateway presents it through the relay."""
+def _anna(azp: str = STUDIO) -> dict[str, str]:
+    """Anna's token as the gateway ``azp`` presents it through the relay."""
     return {
         "Authorization": "Bearer "
         + token(
             sub="anna",
             person_id="P-anna",
-            azp=STUDIO,
+            azp=azp,
             realm_access={"roles": ["flow-user"]},
             kc_groups=[],
         )
@@ -75,6 +75,32 @@ def test_studio_lists_only_the_workflows_anna_may_start(dsn: str) -> None:  # no
                 headers=_anna() | {"Idempotency-Key": "k-studio-1"},
             )
             assert started.status_code == 201, started.text  # noqa: PLR2004
+
+    run(body())
+
+
+def test_the_messenger_starts_only_what_the_person_may_start(dsn: str) -> None:  # noqa: F811
+    """ADR 0232: her rights decide as for every start; the run keeps the
+    client as the module that started it for her."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _setup(r)
+            headers = _anna(MESSENGER)
+            started = await r.http.post(
+                f"{PREFIX}/runs",
+                json={"workflow": "z-report", "input": {}},
+                headers=headers | {"Idempotency-Key": "k-messenger-1"},
+            )
+            assert started.status_code == 201, started.text  # noqa: PLR2004
+            shown = await r.http.get(f"{PREFIX}/runs/{started.json()['run_id']}", headers=headers)
+            assert shown.json()["origin"] == {"trigger": "module", "module": MESSENGER}
+            refused = await r.http.post(
+                f"{PREFIX}/runs",
+                json={"workflow": "y-salary", "input": {}},
+                headers=headers | {"Idempotency-Key": "k-messenger-2"},
+            )
+            assert refused.status_code == 404, refused.text  # noqa: PLR2004
 
     run(body())
 

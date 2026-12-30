@@ -57,7 +57,7 @@ routes:
   - method: POST
     path: /api/v1/runs
     purpose: start a run as the person (Idempotency-Key required)
-    callers: [papaia-studio-gateway, assist-gate]
+    callers: [papaia-studio-gateway, assist-gate, papaia-messenger-gate]
   - method: POST
     path: /api/v1/workflows/{name}/signals
     purpose: signal to waiting runs of a workflow

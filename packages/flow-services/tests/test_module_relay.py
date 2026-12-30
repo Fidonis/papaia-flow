@@ -16,7 +16,7 @@ import yaml
 
 from papaia_flow_services import mcp, names, relay_routes, security_profile
 from papaia_flow_services.module_relay import MAX_BODY, MCP_MAX_BODY, ModuleRelay, listener_tls
-from papaia_flow_services.relay_routes import ASSISTANT, ME, STUDIO
+from papaia_flow_services.relay_routes import ASSISTANT, ME, MESSENGER, STUDIO
 
 UPSTREAM = "https://flow-api:8444"
 ROOT = Path(__file__).resolve().parents[3]
@@ -275,9 +275,42 @@ def test_the_contract_lists_exactly_the_routes_of_the_relay() -> None:
 def test_the_allowlist_names_every_caller_of_the_contract_and_no_other() -> None:
     allow = json.loads((ROOT / "security/azp-allowlist.json").read_text())
     assert allow["format"] == "papaia.flow.azp-allowlist/1"
-    assert set(allow["relay"]) == relay_routes.clients() == {STUDIO, ASSISTANT, ME}
+    assert set(allow["relay"]) == relay_routes.clients() == {STUDIO, ASSISTANT, ME, MESSENGER}
     named = {c for r in _contract()["routes"] for c in r.get("callers") or ()}
     assert named == set(allow["relay"])
+
+
+def test_the_messenger_is_named_for_the_start_of_a_run_only() -> None:
+    """ADR 0232."""
+    named = {(r.method, r.path) for r in relay_routes.ROUTES if MESSENGER in r.callers}
+    assert named == {("POST", "/runs")}
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/v1/workflows?channel=conversation&startable=true"),
+        ("GET", "/api/v1/workflows?channel=studio&startable=true"),
+        ("GET", "/api/v1/workflows/leave/input-schema"),
+        ("GET", "/api/v1/runs/7"),
+        ("GET", "/api/v1/me/tasks"),
+        ("GET", "/api/v1/me/tasks/summary"),
+        ("GET", "/api/v1/tasks/12"),
+        ("POST", "/api/v1/tasks/12/decision"),
+        ("POST", "/api/v1/tasks/12/form"),
+        ("POST", "/api/v1/workflows/leave/signals"),
+    ],
+)
+@_sync
+async def test_the_messenger_is_refused_on_every_other_route(method: str, path: str) -> None:
+    """ADR 0232: written out, so that a route added to its callers shows here.
+    The same client reaches flow-api with the start of a run."""
+    headers = bearer(MESSENGER)
+    answer, upstream = await _call(method, path, headers=headers)
+    assert (answer.status_code, answer.json()["code"]) == (403, "FLOW-RELAY-CLIENT-REFUSED")
+    assert upstream.seen == []
+    started, upstream = await _call("POST", "/api/v1/runs", json={}, headers=headers)
+    assert (started.status_code, len(upstream.seen)) == (201, 1)
 
 
 def _example(path: str) -> str:
@@ -357,12 +390,26 @@ async def test_a_client_not_listed_or_a_service_account_is_refused(token: dict[s
     assert upstream.seen == []
 
 
+@pytest.mark.parametrize(
+    "claims", [{"sid": None}, {"sid": ""}, {"sid": None, "client_id": MESSENGER}]
+)
 @_sync
-async def test_the_assistant_starts_a_run_by_the_same_rule_as_studio() -> None:
-    """FLO-36-A6: no module-specific path in Flow; the assistant's start is
+async def test_the_messenger_starts_only_with_the_session_of_a_person(
+    claims: dict[str, Any],
+) -> None:
+    """ADR 0232: a token exchanged from an offline session names it."""
+    path = "/api/v1/runs"
+    answer, upstream = await _call("POST", path, json={}, headers=bearer(MESSENGER, **claims))
+    assert (answer.status_code, answer.json()["code"]) == (403, "FLOW-RELAY-PERSON-ONLY")
+    assert upstream.seen == []
+
+
+@_sync
+async def test_every_starter_starts_a_run_by_the_same_rule() -> None:
+    """FLO-36-A6: no module-specific path in Flow; every start is
     forwarded exactly like Studio's."""
     body = {"workflow": "leave-request", "input": {"days": 2}}
-    for caller in (STUDIO, ASSISTANT):
+    for caller in (STUDIO, ASSISTANT, MESSENGER):
         answer, upstream = await _call("POST", "/api/v1/runs", json=body, headers=bearer(caller))
         assert answer.status_code == 201  # noqa: PLR2004
         assert upstream.seen[0].url.path == "/api/v1/runs"

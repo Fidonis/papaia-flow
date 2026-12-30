@@ -120,7 +120,10 @@ def test_a_setting_that_does_not_fit_stops_the_start(value: str) -> None:
 
 
 @pytest.mark.parametrize("op", sorted(PATHS))
-@pytest.mark.parametrize("azp", [None, "librechat", relay_routes.ASSISTANT, relay_routes.ME])
+@pytest.mark.parametrize(
+    "azp",
+    [None, "librechat", relay_routes.ASSISTANT, relay_routes.ME, relay_routes.MESSENGER],
+)
 def test_an_unlisted_client_never_decides_even_with_the_scope(op: str, azp: str | None) -> None:
     _refused_for_the_client(_decide(op, scope=DECIDE, azp=azp))
     # Without the scope just the same.

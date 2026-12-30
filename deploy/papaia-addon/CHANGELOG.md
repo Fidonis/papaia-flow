@@ -14,6 +14,11 @@ All notable changes to the papaia Flow add-on bundle.
 - `provider-link` calls flow-ingress directly (`NO_PROXY`), as every other
   provider does. Its requests went to flow-egress, which opens no way there,
   so the key of a connection could not be redeemed.
+### Added
+
+- Another module client of the relay: it may call `POST /api/v1/runs` as the
+  person and no other route. It needs the pairing with the audience `flow` (w)
+  that an operator confirms (ADR 0232).
 
 ## [0.3.0] - 2026-12-29
 
