@@ -108,7 +108,7 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
   // From the library, as an author starts a new workflow.
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill(title);
+  await page.getByLabel("Titel", { exact: true }).fill(title);
   await page.getByLabel("Ordner", { exact: true }).selectOption("/finanzen");
   // Under a service account, as flow-api asks of a workflow of several steps (P-05).
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
@@ -132,7 +132,7 @@ async function pdfBranch(page: Page, title: string): Promise<void> {
   await expect(lanes.filter({ hasText: /^Sonst: weiter$/ })).toBeVisible();
   const settings = page.locator(".flow-editor-side");
   await settings.getByRole("button", { name: "Als Text bearbeiten" }).click();
-  await settings.getByLabel("Bedingung als Text").fill(PDF);
+  await settings.getByLabel("Bedingung als Text", { exact: true }).fill(PDF);
   let saved = savedWith(page, (s) => (s[0]?.cases as { when: string }[] | undefined)?.[0]?.when === PDF);
   await settings.getByRole("button", { name: "Übernehmen" }).click();
   await saved;
@@ -335,7 +335,7 @@ test("Anna lets the PDF lane of an if/else rejoin later by drag and drop", async
   await insertAt(page, "Schritt nach Benachrichtigen einfügen", "Zwischenergebnis ablegen");
   await saved;
   await configure(page, "Benachrichtigen", async (form) => {
-    await form.getByLabel("Art von „Empfänger“").selectOption({ label: "Gruppe" });
+    await form.getByLabel("Art von „Empfänger“", { exact: true }).selectOption({ label: "Gruppe" });
     await form.getByRole("combobox", { name: "Empfänger", exact: true }).fill("office");
     await form.getByRole("textbox", { name: "Nachricht" }).fill("Ein PDF ist da.");
   });
@@ -406,7 +406,7 @@ test("Anna rejoins by keyboard and takes it back, guards a step and takes that b
   await page.getByRole("button", { name: "Aktionen für PDF-Text lesen" }).click();
   await page.getByRole("menuitem", { name: "Bei Fehler absichern …" }).click();
   const guard = page.getByRole("dialog", { name: "„PDF-Text lesen“ bei Fehler absichern?" });
-  await expect(guard.getByLabel("Ablauf mit Fehler beenden")).toBeChecked();
+  await expect(guard.getByLabel("Ablauf mit Fehler beenden", { exact: true })).toBeChecked();
   saved = savedWith(page, (s) => ((s[0]?.cases as { steps: Steps }[] | undefined)?.[0]?.steps[0]?.type ?? "") === "try@1");
   await guard.getByRole("button", { name: "Absichern" }).click();
   // Stored without an empty list ("Benachrichtigen" still lacks its settings).

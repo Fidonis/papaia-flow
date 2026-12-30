@@ -51,7 +51,7 @@ test("Ben approves with a comment in the console; the decision token is used for
   await page.getByRole("button", { name: "Ablehnen" }).click();
   await expect(page.getByText("Bitte begründen Sie die Ablehnung im Kommentar.")).toBeVisible();
   expect(asked).toHaveLength(1);
-  await page.getByLabel("Kommentar (Pflicht bei Ablehnung)").fill("Passt so, bitte bestellen.");
+  await page.getByLabel("Kommentar (Pflicht bei Ablehnung)", { exact: true }).fill("Passt so, bitte bestellen.");
   await page.getByRole("button", { name: "Genehmigen" }).click();
   await expect(page.getByText("Erledigt. Der Lauf geht weiter.")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/tasks/approvals/7");

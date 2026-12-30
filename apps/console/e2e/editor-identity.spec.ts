@@ -22,7 +22,7 @@ async function signIn(page: Page, path: string): Promise<void> {
 test("Anna names the identity of a workflow in the editor", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, "/workflows/new");
-  await page.getByLabel("Titel").fill("Rechnungseingang");
+  await page.getByLabel("Titel", { exact: true }).fill("Rechnungseingang");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/finanzen");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await page.getByRole("button", { name: "Auslöser einfügen" }).click();
@@ -31,7 +31,7 @@ test("Anna names the identity of a workflow in the editor", async ({ page }) => 
   await closeSettings(page);
 
   await page.getByText("Weitere Einstellungen").click();
-  const identity = page.getByLabel("Identität");
+  const identity = page.getByLabel("Identität", { exact: true });
   await expect(identity).toHaveValue("caller");
   await expect(identity.getByRole("option")).toHaveText([
     "Person, die den Lauf startet",
@@ -47,5 +47,5 @@ test("Anna names the identity of a workflow in the editor", async ({ page }) => 
 
   await page.reload();
   await page.getByText("Weitere Einstellungen").click();
-  await expect(page.getByLabel("Identität")).toHaveValue("svc-flow-forms");
+  await expect(page.getByLabel("Identität", { exact: true })).toHaveValue("svc-flow-forms");
 });

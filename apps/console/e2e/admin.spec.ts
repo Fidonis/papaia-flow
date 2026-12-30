@@ -48,20 +48,20 @@ test("FLO-12-A1: Dana creates a connection with a secret and shares it; Anna cho
   const dana = await personPage(browser, "/admin/connections", "Dana Dietrich");
   await expect(dana.page.getByRole("heading", { level: 1, name: "Verbindungen" })).toBeVisible();
   await dana.page.locator("#c-name").fill("crm-read");
-  await dana.page.getByLabel("Anbieter").fill("http");
+  await dana.page.getByLabel("Anbieter", { exact: true }).fill("http");
   await dana.page.getByLabel("Vertrag", { exact: true }).fill("http@1");
-  await dana.page.getByLabel("Ziele").fill("crm.example.org:443");
+  await dana.page.getByLabel("Ziele", { exact: true }).fill("crm.example.org:443");
   await dana.page.locator("#c-folder").fill("/personal");
   await dana.page.getByRole("button", { name: "Anlegen" }).click();
   await expect(dana.page.getByRole("cell", { name: "crm-read" })).toBeVisible();
 
-  await dana.page.getByLabel("Teilen mit").selectOption("person");
-  await dana.page.getByLabel("Gruppe oder Person").fill("u-anna");
+  await dana.page.getByLabel("Teilen mit", { exact: true }).selectOption("person");
+  await dana.page.getByLabel("Gruppe oder Person", { exact: true }).fill("u-anna");
   await dana.page.getByRole("button", { name: "Teilen" }).click();
   await expect(dana.page.getByRole("cell", { name: "u-anna" })).toBeVisible();
 
-  await dana.page.getByLabel("Name des Geheimnisses").fill("token");
-  const value = dana.page.getByLabel("Wert");
+  await dana.page.getByLabel("Name des Geheimnisses", { exact: true }).fill("token");
+  const value = dana.page.getByLabel("Wert", { exact: true });
   await expect(value).toHaveAttribute("type", "password");
   await value.fill(SECRET);
   await dana.page.getByRole("button", { name: "Geheimnis speichern" }).click();
@@ -71,7 +71,7 @@ test("FLO-12-A1: Dana creates a connection with a secret and shares it; Anna cho
   await expect(dana.page.getByRole("cell", { name: "crm-read" })).toBeVisible();
 
   const anna = await personPage(browser, "/workflows/new", "Anna Albrecht");
-  await anna.page.getByLabel("Titel").fill("Kundenabgleich");
+  await anna.page.getByLabel("Titel", { exact: true }).fill("Kundenabgleich");
   await anna.page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await anna.page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await anna.page.getByRole("button", { name: "Auslöser einfügen" }).click();

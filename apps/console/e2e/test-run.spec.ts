@@ -18,7 +18,7 @@ async function seen(page: Page): Promise<{ calls: { action: string; sub?: string
 
 test("a reading step of the test run is read in Anna's name and nothing is filed", async ({ page }) => {
   await signIn(page, "Anna Albrecht", "/workflows/antrag-probe/test");
-  await page.getByLabel("Beispieleingabe (JSON-Objekt)").fill('{"nummer": "R-7"}');
+  await page.getByLabel("Beispieleingabe (JSON-Objekt)", { exact: true }).fill('{"nummer": "R-7"}');
   await page.getByRole("button", { name: "Probelauf starten" }).click();
   const table = page.getByRole("table");
   await expect(table).toBeVisible();
@@ -35,7 +35,7 @@ test("a reading step of the test run is read in Anna's name and nothing is filed
 
 test("a failed read names the reason in plain words and stops the test run", async ({ page }) => {
   await signIn(page, "Anna Albrecht", "/workflows/antrag-probe/test");
-  await page.getByLabel("Beispieleingabe (JSON-Objekt)").fill('{"nummer": "R-0"}');
+  await page.getByLabel("Beispieleingabe (JSON-Objekt)", { exact: true }).fill('{"nummer": "R-0"}');
   await page.getByRole("button", { name: "Probelauf starten" }).click();
   const lesen = page.getByRole("table").getByRole("row").filter({ hasText: "lesen" });
   await expect(lesen).toContainText("Das Zielsystem hat keine Daten geliefert.");

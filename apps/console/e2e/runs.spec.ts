@@ -37,12 +37,12 @@ test("the filters by state, workflow and start narrow the list and stay in the a
   await signIn(page, "/runs");
   await expect(runLinks(page)).toHaveCount(3);
 
-  await page.getByLabel("Zustand").selectOption("failed");
+  await page.getByLabel("Zustand", { exact: true }).selectOption("failed");
   await page.getByRole("button", { name: "Filter anwenden" }).click();
   await expect(page).toHaveURL(/\/runs\?state=failed$/);
   await expect(runLinks(page)).toHaveCount(2);
 
-  await page.getByLabel("Ablauf").selectOption("invoice-check");
+  await page.getByLabel("Ablauf", { exact: true }).selectOption("invoice-check");
   await page.getByRole("button", { name: "Filter anwenden" }).click();
   await expect(page).toHaveURL(/\/runs\?state=failed&workflow=invoice-check$/);
   await expect(runLinks(page)).toHaveCount(1);
@@ -50,14 +50,14 @@ test("the filters by state, workflow and start narrow the list and stay in the a
 
   await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
   await expect(runLinks(page)).toHaveCount(3);
-  await page.getByLabel("Gestartet ab").fill("2026-11-01");
-  await page.getByLabel("Gestartet bis").fill("2026-11-05");
+  await page.getByLabel("Gestartet ab", { exact: true }).fill("2026-11-01");
+  await page.getByLabel("Gestartet bis", { exact: true }).fill("2026-11-05");
   await page.getByRole("button", { name: "Filter anwenden" }).click();
   await expect(page).toHaveURL(/\/runs\?from=2026-11-01&to=2026-11-05$/);
   await expect(runLinks(page)).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Rechnungsprüfung" })).toHaveAttribute("href", "/runs/3");
 
-  await page.getByLabel("Zustand").selectOption("succeeded");
+  await page.getByLabel("Zustand", { exact: true }).selectOption("succeeded");
   await page.getByRole("button", { name: "Filter anwenden" }).click();
   await expect(page.getByText("Kein Lauf passt zu den Filtern.")).toBeVisible();
 });

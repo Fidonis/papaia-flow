@@ -60,7 +60,7 @@ test("Anna submits from the editor, Ben reviews, the library row submits too", a
     await expect(anna.getByRole("button", ACTION)).toBeFocused();
     await anna.goto("/workflows/ablage/edit");
     await anna.getByRole("button", ACTION).click();
-    const deputy = anna.getByRole("dialog").getByLabel("Vertretung (Personenkennung)");
+    const deputy = anna.getByRole("dialog").getByLabel("Vertretung (Personenkennung)", { exact: true });
     await expect(deputy).toBeVisible();
     await shoot(anna, `dialog-level-h-deputy-${theme}`);
     await anna.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
@@ -75,7 +75,7 @@ test("Anna submits from the editor, Ben reviews, the library row submits too", a
   const anna = await signIn(browser, "Anna Albrecht", "/workflows/ablage/edit");
   await anna.getByRole("button", { name: "Aktionen für Ende" }).click();
   await anna.getByRole("menuitem", { name: "Einstellungen …" }).click();
-  await anna.getByLabel("Bezeichnung").fill("Datei ablegen");
+  await anna.getByLabel("Bezeichnung", { exact: true }).fill("Datei ablegen");
   await anna.getByRole("button", { name: "Übernehmen" }).click();
   const saved = anna.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/workflows/ablage/draft"));
   await anna.getByRole("button", ACTION).click();
@@ -87,8 +87,8 @@ test("Anna submits from the editor, Ben reviews, the library row submits too", a
   const posted = anna.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/v1/releases"));
   await dialog.getByRole("button", { name: "Einreichen" }).click();
   await expect(dialog.getByText(/Nennen Sie eine Vertretung/)).toBeVisible();
-  await dialog.getByLabel("Vertretung (Personenkennung)").fill("u-dana");
-  await dialog.getByLabel("Änderungsnotiz (freiwillig)").fill("Ablage benannt");
+  await dialog.getByLabel("Vertretung (Personenkennung)", { exact: true }).fill("u-dana");
+  await dialog.getByLabel("Änderungsnotiz (freiwillig)", { exact: true }).fill("Ablage benannt");
   await dialog.getByRole("button", { name: "Einreichen" }).click();
   const body = JSON.parse((await posted).postData() ?? "{}") as Record<string, string>;
   expect(Object.keys(body).sort()).toEqual(["change_note", "definition", "deputy"]);

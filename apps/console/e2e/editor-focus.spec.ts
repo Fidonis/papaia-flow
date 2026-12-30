@@ -53,7 +53,7 @@ for (const size of [
     await page.setViewportSize(size);
     await signIn(page, "/workflows");
     await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-    await page.getByLabel("Titel").fill(`Fokus ${size.width}`);
+    await page.getByLabel("Titel", { exact: true }).fill(`Fokus ${size.width}`);
     await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
     await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
     // The list appears only when more than one account is usable.
@@ -124,7 +124,7 @@ test("a start field's checkbox stands on one line with its label", async ({ page
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill("Fokus Startfeld");
+  await page.getByLabel("Titel", { exact: true }).fill("Fokus Startfeld");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
   const accounts = page.getByLabel("Dienstkonto", { exact: true });
@@ -152,7 +152,7 @@ test("Escape with changes asks first, and the person's own view comes back after
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill("Fokus zurück");
+  await page.getByLabel("Titel", { exact: true }).fill("Fokus zurück");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("radio", { name: /Ein Dienstkonto/ }).check();
   // The list appears only when more than one account is usable.
@@ -196,7 +196,7 @@ test("the note of a step opens over its settings and is kept", async ({ page }) 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, "/workflows");
   await page.getByRole("link", { name: "Neuer Ablauf" }).click();
-  await page.getByLabel("Titel").fill("Notiz im Fokus");
+  await page.getByLabel("Titel", { exact: true }).fill("Notiz im Fokus");
   await page.getByLabel("Ordner", { exact: true }).selectOption("/personal");
   await page.getByRole("button", { name: "Ablauf anlegen" }).click();
   await insert(page, "Auslöser einfügen", "Formular");
