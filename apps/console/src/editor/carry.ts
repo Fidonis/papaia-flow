@@ -40,6 +40,7 @@ export function carryOut(workflow: string, history: History<Definition>): boolea
   if (!WORKFLOW.test(workflow)) {
     return false;
   }
+  taken.delete(workflow);
   try {
     const kept = {
       past: history.past.slice(-CARRY_LIMIT),
@@ -53,25 +54,47 @@ export function carryOut(workflow: string, history: History<Definition>): boolea
   }
 }
 
-/** The history written before the test run, taken out; null when there is
- * none or it does not lead to the draft the page opened with. */
+interface Kept {
+  readonly past: unknown[];
+  readonly present: string;
+  readonly future: unknown[];
+}
+
+// What came back with the page: taken out of the storage once, kept for the
+// life of the page, since the editor may be mounted again while it opens.
+const taken = new Map<string, Kept>();
+
+function takeOut(workflow: string): Kept | null {
+  try {
+    const raw = window.sessionStorage.getItem(KEY + workflow);
+    if (raw !== null) {
+      window.sessionStorage.removeItem(KEY + workflow);
+      const value = JSON.parse(raw) as { past?: unknown; present?: unknown; future?: unknown };
+      if (Array.isArray(value.past) && Array.isArray(value.future) && typeof value.present === "string") {
+        taken.set(workflow, { past: value.past, present: value.present, future: value.future });
+      }
+    }
+  } catch {
+    // Without storage nothing came back.
+  }
+  return taken.get(workflow) ?? null;
+}
+
+/** The history written before the test run; null when there is none or it
+ * does not lead to the draft the page opened with. */
 export function carryIn(workflow: string, present: Definition): History<Definition> | null {
   if (!WORKFLOW.test(workflow)) {
     return null;
   }
-  try {
-    const raw = window.sessionStorage.getItem(KEY + workflow);
-    if (raw === null) {
-      return null;
-    }
-    window.sessionStorage.removeItem(KEY + workflow);
-    const value = JSON.parse(raw) as { past?: unknown; present?: unknown; future?: unknown };
-    if (!Array.isArray(value.past) || !Array.isArray(value.future) || value.present !== canonical(forStorage(present))) {
-      return null;
-    }
-    const plain = (list: unknown[]) => list.filter((d): d is Definition => d !== null && typeof d === "object" && !Array.isArray(d));
-    return { past: plain(value.past), present, future: plain(value.future), limit: HISTORY_LIMIT };
-  } catch {
+  const kept = takeOut(workflow);
+  if (kept === null || kept.present !== canonical(forStorage(present))) {
     return null;
   }
+  const plain = (list: unknown[]) => list.filter((d): d is Definition => d !== null && typeof d === "object" && !Array.isArray(d));
+  return { past: plain(kept.past), present, future: plain(kept.future), limit: HISTORY_LIMIT };
+}
+
+/** Forgets what came back: for tests, and when the page leaves for another test run. */
+export function carryForget(workflow: string): void {
+  taken.delete(workflow);
 }

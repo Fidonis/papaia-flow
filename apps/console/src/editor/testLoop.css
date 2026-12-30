@@ -13,3 +13,8 @@
 .flow-trial-panel[data-folded] .flow-trial-note {
   display: none;
 }
+
+/* The body keeps its own display otherwise; folded it is gone. */
+.flow-trial-body[hidden] {
+  display: none;
+}

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "../../src/editor/Editor";
 import { TestLauncher, type LaunchRequest } from "../../src/editor/TestLauncher";
 import { TrialPanel, type TrialShown } from "../../src/editor/TrialPanel";
-import { armCarry, canonical, carryArmed, carryIn, carryOut } from "../../src/editor/carry";
+import { armCarry, canonical, carryArmed, carryForget, carryIn, carryOut } from "../../src/editor/carry";
 import { asksRerun } from "../../src/editor/trialKeys";
 import { begin, record } from "../../src/editor/history";
 import type { Result, Trial, TrialRequest, TrialSample } from "../../src/releaseApi";
@@ -18,6 +18,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();
   armCarry("");
+  carryForget("purchase");
 });
 
 const TRIAL: Trial = {
@@ -227,7 +228,9 @@ describe("the undo history across the sign-in of a test run", () => {
     const back = carryIn("purchase", reloaded);
     expect(back?.past).toHaveLength(1);
     expect(back?.present).toBe(reloaded);
-    expect(carryIn("purchase", reloaded)).toBeNull();
+    // An editor mounted again while the page opens gets it as well.
+    expect(window.sessionStorage.getItem("flow-editor-history:purchase")).toBeNull();
+    expect(carryIn("purchase", reloaded)?.past).toHaveLength(1);
   });
 
   it("is dropped when the draft changed meanwhile", () => {
