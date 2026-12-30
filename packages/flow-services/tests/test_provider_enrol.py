@@ -12,6 +12,7 @@ provider of an add-on needs, and nothing else.
 from __future__ import annotations
 
 import datetime as dt
+import fcntl
 import json
 import os
 import ssl
@@ -59,12 +60,20 @@ def place(tmp_path: Path) -> pe.Place:
     return place
 
 
+def _tree(place: pe.Place) -> dict[str, tuple[int, bytes]]:
+    """Mode and content of everything below the target."""
+    return {
+        str(p.relative_to(place.out)): (p.lstat().st_mode, p.read_bytes() if p.is_file() else b"")
+        for p in sorted(place.out.rglob("*"))
+    }
+
+
 def _mounts(
-    place: pe.Place, source: str, ca: str = f"{VOLUMES}/papaia-flow_flow-pki/_data/ca"
+    place: pe.Place, source: str, volume: str = f"{VOLUMES}/papaia-flow_flow-pki/_data"
 ) -> None:
     place.mounts.write_text(
         "21 20 0:50 / / ro - overlay overlay ro\n"
-        f"30 21 8:1 {ca} {place.ca} ro,relatime - ext4 /dev/sda1 rw\n"
+        f"30 21 8:1 {volume}/ca/provider-ca.pem {place.ca}/provider-ca.pem ro - ext4 /dev/sda1 rw\n"
         f"31 21 8:1 {source} {place.out} rw,relatime - ext4 /dev/sda1 rw\n"
     )
 
@@ -162,6 +171,7 @@ def test_other_names_are_refused_before_anything_is_written(
         VOLUMES,
         "/var/lib/docker",
         "/",
+        "/srv/papaia/config/addons",
         "/srv/papaia/config/addons/papaia-flow",
         "/srv/papaia/config/addons/papaia-flow/providers",
     ],
@@ -171,6 +181,55 @@ def test_a_directory_of_flow_is_refused(place: pe.Place, source: str) -> None:
     with pytest.raises(pe.EnrolError, match="directory of its own"):
         pe.enrol(["meter"], place)
     assert list(place.out.iterdir()) == []
+
+
+@pytest.mark.parametrize("source", ["/srv/flow-ca", "/srv/flow-ca/ca", "/srv/flow-ca/x", "/srv"])
+def test_the_volume_of_the_ca_is_known_wherever_it_lies(place: pe.Place, source: str) -> None:
+    """A volume with ``driver_opts: device=/srv/flow-ca`` has no ``_data``."""
+    _mounts(place, source, volume="/srv/flow-ca")
+    with pytest.raises(pe.EnrolError, match="directory of its own"):
+        pe.enrol(["meter"], place)
+    _mounts(place, "/srv/flow-ca-providers", volume="/srv/flow-ca")
+    assert pe.enrol(["meter"], place)
+
+
+def test_the_root_of_a_file_system_is_refused_on_any_device(place: pe.Place) -> None:
+    _mounts(place, "/")
+    place.mounts.write_text(place.mounts.read_text().replace("31 21 8:1", "31 21 8:2"))
+    with pytest.raises(pe.EnrolError, match="directory of its own"):
+        pe.enrol(["meter"], place)
+
+
+def test_a_folder_with_other_files_is_left_as_it_is(place: pe.Place) -> None:
+    """The folder of an add-on that bears the provider's name, say."""
+    folder = place.out / "meter"
+    folder.mkdir(mode=0o755)
+    (folder / ".env").write_text("SECRET=x")
+    (folder / ".env").chmod(0o640)
+    before = _tree(place)
+    with pytest.raises(pe.EnrolError, match=r"holds other files"):
+        pe.enrol(["my_scale", "meter"], place)
+    assert _tree(place) == before  # nor is the first name begun
+
+
+def test_what_a_broken_run_left_is_taken_over(place: pe.Place) -> None:
+    folder = place.out / "meter"
+    folder.mkdir()
+    (folder / ".provider.key.new").write_bytes(b"half")
+    pe.enrol(["meter"], place)
+    assert {p.name for p in folder.iterdir()} == FILES
+
+
+def test_a_second_run_at_the_same_time_is_refused(place: pe.Place) -> None:
+    fd = os.open(place.out, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        with pytest.raises(pe.EnrolError, match="another run"):
+            pe.enrol(["meter"], place)
+        assert list(place.out.iterdir()) == []
+    finally:
+        os.close(fd)
+    assert pe.enrol(["meter"], place)
 
 
 def test_the_directory_must_be_a_mount(place: pe.Place) -> None:
@@ -204,20 +263,26 @@ def test_links_are_never_followed(place: pe.Place, tmp_path: Path) -> None:
     assert victim.read_bytes() == b"untouched"
     assert not (place.out / "meter" / "provider.key").is_symlink()
     (place.out / "meter" / "signing.key").unlink()
-    (place.out / "meter" / "signing.key").symlink_to(victim)
+    # A link to a valid key is not followed either.
+    key = tmp_path / "other.key"
+    key.write_bytes(pki_cli._ed25519_pem())
+    (place.out / "meter" / "signing.key").symlink_to(key)
+    before = _tree(place)
     with pytest.raises(pe.EnrolError, match=r"signing\.key"):
         pe.enrol(["meter"], place)
+    assert _tree(place) == before
 
 
 @pytest.mark.parametrize("content", [b"", b"no key", b"ec"])
 def test_a_foreign_signing_key_is_refused_not_replaced(place: pe.Place, content: bytes) -> None:
-    (place.out / "meter").mkdir()
+    (place.out / "meter").mkdir(mode=0o755)
     body = pki_cli._p256_pem() if content == b"ec" else content
     (place.out / "meter" / "signing.key").write_bytes(body)
     with pytest.raises(pe.EnrolError, match=r"signing\.key"):
         pe.enrol(["meter"], place)
     assert (place.out / "meter" / "signing.key").read_bytes() == body
-    assert not (place.out / "meter" / "provider.key").exists()
+    assert {p.name for p in (place.out / "meter").iterdir()} == {"signing.key"}
+    assert _mode(place.out / "meter") == 0o755  # refused, so not taken over
 
 
 def test_the_command_names_the_next_step(
@@ -233,6 +298,9 @@ def test_the_command_names_the_next_step(
     key = serialization.load_pem_private_key(signing, None)
     assert f"--signing-key {public_key_text(key)}\n" in out  # type: ignore[arg-type]
     assert "PRIVATE KEY" not in out
+    # What `flow-pki revoke` takes, should the certificate be withdrawn.
+    cert = x509.load_pem_x509_certificate((place.out / "meter" / "provider.pem").read_bytes())
+    assert f"serial {cert.serial_number:X}" in out
 
 
 @pytest.mark.parametrize(

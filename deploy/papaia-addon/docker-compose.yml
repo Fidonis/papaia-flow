@@ -1527,7 +1527,7 @@ services:
       de.fidonis.module: papaia-flow
 
   # Certificate and signing key of a provider another add-on brings (ADR 0231):
-  # the action enrol-provider. No network. It reads the certificate authority,
+  # the action enrol-provider. No network. It reads one key of the authority,
   # writes one directory per provider below the one the operator names, and
   # never writes to the volume. Root as flow-pki-init: the key of the CA is
   # root's, and the files go to uid 10001 in a directory of the operator.
@@ -1536,7 +1536,7 @@ services:
   # read by nobody: the command stops before it opens it.
   flow-provider-enrol:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:e06beaa83df3632e300eb38db43793af6b7a18313a1ad409ecf3811fbcd0bcf6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:dbea430aa0afd41e69fc7668c4d9a2b8f1f672c4eaf7031f1af2d725e616d5e0}
     profiles: [actions]
     restart: "no"
     depends_on:
@@ -1551,7 +1551,12 @@ services:
       FLOW_ENROL_DIR: ${PAPAIA_FLOW_PROVIDER_DIR:-}
       FLOW_LINK_ADDON: ${PAPAIA_FLOW_LINK_ADDON:-}
     volumes:
-      - {type: volume, source: flow-pki, target: /run/flow-ca, read_only: true, volume: {subpath: ca}}
+      # One key of the authority, the one of the provider intermediate, and
+      # three certificates; not the root key nor those for workers and services.
+      - {type: volume, source: flow-pki, target: /run/flow-ca/keys/provider-ca, read_only: true, volume: {subpath: ca/keys/provider-ca}}
+      - {type: volume, source: flow-pki, target: /run/flow-ca/provider-ca.pem, read_only: true, volume: {subpath: ca/provider-ca.pem}}
+      - {type: volume, source: flow-pki, target: /run/flow-ca/worker-ca.pem, read_only: true, volume: {subpath: ca/worker-ca.pem}}
+      - {type: volume, source: flow-pki, target: /run/flow-ca/service-ca.pem, read_only: true, volume: {subpath: ca/service-ca.pem}}
       - type: bind
         source: ${PAPAIA_FLOW_PROVIDER_DIR:-./integration}
         target: /run/flow-providers

@@ -147,8 +147,11 @@ SECOND_NETWORKS = {
     "hooks": ("webhook", "hook-edge"),
 }
 IPV6_ROUTE_FIELDS = 10
+# One call of docker; a file in a container may be a pipe that never answers.
+DOCKER_TIMEOUT_S = 30
 # The certificate of an add-on's provider (ADR 0231).
 CERT_VARIABLE = "FLOW_PROVIDER_CERT"
+CERT_MAX = 65536
 CERT_WARN = dt.timedelta(days=14)
 # A certificate begins five minutes before it was issued (pki.Authority).
 CERT_LEAD = dt.timedelta(minutes=5)
@@ -161,6 +164,7 @@ def docker(*args: str) -> str:  # pragma: no cover - needs a Docker host
         check=True,
         capture_output=True,
         text=True,
+        timeout=DOCKER_TIMEOUT_S,
     ).stdout
 
 
@@ -341,9 +345,9 @@ def _certificate(run: Docker, container: dict[str, Any], now: dt.datetime) -> li
     if not path.startswith("/"):
         return unread
     try:
-        text = run("exec", container["Name"].lstrip("/"), "cat", path)
+        text = run("exec", container["Name"].lstrip("/"), "head", "-c", str(CERT_MAX), path)
         cert = x509.load_pem_x509_certificate(text.encode("utf-8"))
-    except (subprocess.CalledProcessError, ValueError):
+    except (subprocess.SubprocessError, ValueError):
         return unread
     ends = cert.not_valid_after_utc
     warnings = []
@@ -383,7 +387,7 @@ def check(project: str, run: Docker = docker, now: dt.datetime | None = None) ->
     for _ in range(2):
         try:
             return _look(project, run, now or dt.datetime.now(dt.UTC))
-        except (subprocess.CalledProcessError, KeyError, ValueError) as exc:
+        except (subprocess.SubprocessError, KeyError, ValueError) as exc:
             detail = str(getattr(exc, "stderr", None) or "").strip().splitlines()
             failure = detail[0] if detail else f"{type(exc).__name__}: {exc}"
     return Report(egress=[f"Docker could not be read, nothing is checked: {failure}"])

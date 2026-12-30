@@ -1,5 +1,5 @@
-"""The action enrol-provider of the add-on bundle (ADR 0231): it sees the
-certificate authority read-only and one directory of the operator, nothing
+"""The action enrol-provider of the add-on bundle (ADR 0231): it sees one
+key of the certificate authority, read-only, and one directory of the operator, nothing
 else of Flow, and has no network."""
 
 from __future__ import annotations
@@ -31,15 +31,22 @@ def test_it_has_no_network_and_two_capabilities() -> None:
     assert SERVICE["read_only"] is True
 
 
-def test_it_mounts_the_authority_read_only_and_one_directory_to_write() -> None:
+def test_it_mounts_what_it_needs_of_the_authority_and_one_directory_to_write() -> None:
     mounts = {m["target"]: m for m in SERVICE["volumes"]}
-    assert set(mounts) == {
-        "/run/flow-ca",
+    # One key, the one of the provider intermediate: never the root key, nor
+    # those that issue workers and services.
+    volume = {t: m["volume"]["subpath"] for t, m in mounts.items() if m["type"] == "volume"}
+    assert volume == {
+        "/run/flow-ca/keys/provider-ca": "ca/keys/provider-ca",
+        "/run/flow-ca/provider-ca.pem": "ca/provider-ca.pem",
+        "/run/flow-ca/worker-ca.pem": "ca/worker-ca.pem",
+        "/run/flow-ca/service-ca.pem": "ca/service-ca.pem",
+    }
+    assert set(mounts) - set(volume) == {
         "/run/flow-providers",
         "/etc/flow/providers/egress.json",
         "/etc/flow/egress.json",
     }
-    assert mounts["/run/flow-ca"]["volume"] == {"subpath": "ca"}
     assert [t for t, m in mounts.items() if not m.get("read_only")] == ["/run/flow-providers"]
     # A missing directory is never made by Docker, for root and open to others.
     assert mounts["/run/flow-providers"]["bind"] == {"create_host_path": False}

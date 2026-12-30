@@ -452,9 +452,12 @@ prints the public key) before the first enrolment: a key that is there is kept.
    eyes are on, ADR 0205). Registration by file only ever creates
    `proposed` (OP-108).
 7. **Renew.** The certificate lives 90 days; `flow-doctor` warns 14 days
-   before it ends. Run the action of step 5 again, then stop and start your
-   add-on, since a provider reads its certificate at the start. The signing
-   key stays, so nothing is registered again.
+   before it ends. Run the action of step 5 again. It renews every name on
+   the list, so stop and start the add-ons of all of them: a provider reads
+   its certificate at the start. The signing keys stay, so nothing is
+   registered again. A name taken off the list withdraws nothing; the operator
+   revokes a certificate with `flow-pki revoke` and the serial the action
+   printed.
 8. **New image, same capabilities.** Sign the new image as in step 2. A
    flow-admin then runs
    `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`,

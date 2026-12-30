@@ -43,22 +43,30 @@ the `.env` of the add-on.
    template reads: `provider.pem`, `provider.key`, `worker-ca.pem`,
    `service-ca.pem`, `signing.key`. The directory has mode 0700, the keys 0600,
    all for uid 10001.
-2. **The CA key stays.** The container mounts the directory `ca` of the volume
-   read-only and has no network. It reads the key of the provider
-   intermediate and writes no key but those of the provider.
+2. **The CA key stays.** The container mounts four files of the volume
+   read-only, the key of the provider intermediate and three certificates, and
+   has no network. The root key and the keys that issue workers and services
+   are not in it. It writes no key but those of the provider.
 3. **Refusals, before anything is written:**
    - a provider Flow ships, or the one of the link bridge;
    - a name that is not in the list `flow-provider-networks` wrote: no network
      of its own, no certificate;
-   - a target in a Docker volume, above the volumes, or in the configuration
-     folder of papaia-flow, which Flow's services mount and could read. The
-     source of the mount is taken from the kernel (`mountinfo`), so a link on
-     the host does not hide it;
+   - a target in or above a Docker volume, the root of a file system, the
+     folder with the configuration of the add-ons, or that of papaia-flow,
+     which Flow's services mount and could read. The source of the mount is
+     taken from the kernel (`mountinfo`), so a link on the host does not hide
+     it, and the volume of the CA is known by its own mount, also when its
+     driver options put it elsewhere;
+   - a folder of the provider's name that holds anything but the files of an
+     earlier run, or a signing key that is none. It is handed to another user,
+     so it is looked at before owner or mode change;
    - a target its group or others may write. It is refused and not tightened,
      since it is the operator's; the folder of the provider in it is
      tightened.
-   Links below the target are never followed; files are replaced by rename.
-4. **A run renews.** Every run issues a new certificate and key. The signing
+   Links below the target are never followed; files are replaced by rename. A
+   lock on the target lets one run write at a time.
+4. **A run renews.** Every run issues a new certificate and key for every name
+   on the list and prints the serial. The signing
    key is made once and kept, so a renewal needs no new registration, and a
    vendor may bring a key of their own.
 5. **Root with two capabilities.** The CA key is root's, the target belongs to
@@ -83,13 +91,15 @@ the `.env` of the add-on.
   `keygen` first.
 - uid 10001 is also the user of Flow's services. What keeps the key from them
   is that none of them mounts the directory; hence the refusals of point 3.
-- A certificate renewed before its end stays valid until then. One that got
-  lost must still be revoked with `flow-pki revoke`.
+- Every provider on the list has to be started again after a run. Taking a
+  name off the list withdraws nothing: a certificate stays valid until its end
+  or until `flow-pki revoke`, also the one before a renewal.
 - Provider add-ons made from an earlier template keep their service name; they
   add the settings and keep the endpoint they registered.
 - Open: secrets of connections are handed only to providers in the egress
-  configuration flow-control reads, which is the one of the bundle; the
-  certificates of the shipped services have no renewal of their own.
+  configuration flow-control reads, which is the one of the bundle
+  (Fidonis/papaia-flow#254); the certificates of the shipped services have no
+  renewal of their own (Fidonis/papaia-flow#253).
 
 ## Alternatives considered
 

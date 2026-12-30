@@ -462,10 +462,13 @@ den öffentlichen Schlüssel aus): Ein vorhandener Schlüssel bleibt erhalten.
    Eine Registrierung per
    Datei erzeugt immer nur `proposed` (OP-108).
 7. **Erneuern.** Das Zertifikat gilt 90 Tage; `flow-doctor` warnt 14 Tage vor
-   dem Ablauf. Führen Sie die Aktion aus Schritt 5 erneut aus und stoppen und
-   starten Sie dann Ihr Add-on, denn ein Anbieter liest sein Zertifikat beim
-   Start. Der Signaturschlüssel bleibt, eine neue Registrierung ist nicht
-   nötig.
+   dem Ablauf. Führen Sie die Aktion aus Schritt 5 erneut aus. Sie erneuert
+   alle Namen der Liste. Stoppen und starten Sie danach die Add-ons aller
+   dieser Anbieter, denn ein Anbieter liest sein Zertifikat beim Start. Die
+   Signaturschlüssel bleiben, eine neue Registrierung ist nicht nötig. Ein
+   Name, den Sie aus der Liste nehmen, entzieht nichts: Der Betrieb widerruft
+   ein Zertifikat mit `flow-pki revoke` und der Seriennummer, die die Aktion
+   ausgegeben hat.
 8. **Neues Image, gleiche Fähigkeiten.** Signieren Sie das neue Image wie in
    Schritt 2. Ein flow-admin führt dann
    `flow provider maintain integration/flow/providers/meter.yaml --image-digest sha256:... --signature sig.json`

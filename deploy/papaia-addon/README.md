@@ -931,12 +931,19 @@ papaia-ctl addon run papaia-flow enrol-provider
   `flow provider register`. It has no network; the key of the CA stays in the
   volume flow-pki.
 - It refuses the providers Flow ships, a provider without a network of its
-  own, and a directory in a volume, in the configuration of this add-on or
-  open to others. "bind source path does not exist" names a directory that is
+  own, and a directory in a volume, `$PAPAIA_CONFIG_DIR/addons` or the
+  configuration of this add-on, the root of a file system, and a directory
+  others may write. "bind source path does not exist" names a directory that is
   missing, or `egress.json` when `flow-provider-networks` has not run yet.
 - The certificate lives 90 days. `flow-doctor` warns 14 days before the end;
-  run the action again, then stop and start the provider's add-on. The signing
-  key stays. The certificates renewed before stay valid until their own end.
+  run the action again. Every run renews all the names on the list: stop and
+  start the add-on of each of these providers afterwards. The signing keys
+  stay. The certificates before stay valid until their own end.
+- A name taken off the list withdraws nothing. To withdraw a certificate,
+  revoke the serial the action printed (`flow-pki revoke <serial>` on the
+  directory `ca` of the volume flow-pki) and start papaia-flow again.
+- A folder with the name of a provider that holds anything but the files of an
+  earlier run is refused and left as it is.
 
 ## Four eyes
 

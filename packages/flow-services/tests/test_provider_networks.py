@@ -789,6 +789,7 @@ def _certificate_warnings(
     *,
     path: str = "/run/flow/provider.pem",
     own: bool = False,
+    failure: Exception | None = None,
 ) -> list[str]:
     provider = _meter("platform" if own else "operator")
     provider["Config"]["Env"] = [f"FLOW_PROVIDER_CERT={path}"]
@@ -801,9 +802,9 @@ def _certificate_warnings(
     )
 
     def run_docker(*args: str) -> str:
-        if args == ("exec", "meter", "cat", path):
+        if args == ("exec", "meter", "head", "-c", "65536", path):
             if issued is None:
-                raise subprocess.CalledProcessError(1, "cat")
+                raise failure or subprocess.CalledProcessError(1, "head")
             return AUTHORITY.issue_provider("meter", now=issued).cert_pem.decode()
         return str(base(*args))
 
@@ -835,6 +836,9 @@ def test_doctor_names_a_provider_that_serves_the_certificate_before() -> None:
 
 def test_doctor_names_a_certificate_it_cannot_read() -> None:
     (warning,) = _certificate_warnings(None)
+    assert "cannot be read" in warning
+    # A file that never answers (a pipe) ends with the time limit.
+    (warning,) = _certificate_warnings(None, failure=subprocess.TimeoutExpired("docker", 30))
     assert "cannot be read" in warning
     # A relative name would be an option or a file of the working directory.
     (warning,) = _certificate_warnings(NOW, path="--help")
