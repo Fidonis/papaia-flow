@@ -94,7 +94,11 @@ async def read(data: ReadInput, call: Call) -> Reading:
   works-council view, so be honest.
 - **`retry`**: `safe` (Flow may repeat it), `idempotent` (repeat with the same
   idempotency key has no second effect) or `at_most_once`.
-  - Within one process the SDK answers a repeated key from memory.
+  - Within one process the SDK answers a repeated key from memory. Flow sends
+    every attempt of a step with the same key, so the first answer stands. When
+    your function stops before it sent anything to the target system, say so:
+    `ActionFailure("retryable", "...", nothing_sent=True)`. That answer is not
+    kept, and the next attempt runs your function again.
   - Across restarts your code must keep the key, usually in the target
     system: `call["idempotency_key"]`.
 - **Errors**: raise `ActionFailure(error_class, message)`. The classes are
