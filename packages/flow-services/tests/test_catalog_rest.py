@@ -126,9 +126,7 @@ def _handover(found: dict[str, Any], call: Call, address: str | None) -> tuple[C
         assert (provider, capability) == ("apps_api", "assign_entry")
         return found
 
-    rig = types.SimpleNamespace(
-        link_handover=handover, link_address=lambda provider: {"apps_api": address}.get(provider)
-    )
+    rig = types.SimpleNamespace(link_handover=handover, link_address={"apps_api": address}.get)
     plan = StepPlan(id="assign", provider="apps_api", capability="assign_entry")
     return asyncio.run(
         WorkerProtocol._rest_handover(rig, plan, "apps_api/assign_entry@1", call)  # type: ignore[arg-type]  # noqa: SLF001

@@ -318,14 +318,15 @@ class WorkerProtocol:
         )
 
     async def _rest_handover(
-        self, plan: StepPlan, step_type: str, call: Call
+        self, plan: StepPlan, step_type: str, call: Call, *, sent: bool = True
     ) -> tuple[Call, str | None]:
         """A REST action of a catalog link (ADR 0227): the class of the run
         written into the body where the action asks for it, over whatever
         the input holds, and the address of the entry, which the bridge
         calls unless the operator named one. Only the handed call carries
-        both; the stored call stays as planned."""
-        if self.link_handover is None or plan.provider is None or "/" not in step_type:
+        both; the stored call stays as planned. Nothing for a step that is
+        not ``sent`` (refused, or without a target)."""
+        if not sent or self.link_handover is None or plan.provider is None or "/" not in step_type:
             return call, None
         capability = step_type.split("/", 1)[1].split("@", maxsplit=1)[0]
         found = await self.link_handover(plan.provider, capability)
@@ -749,9 +750,9 @@ class WorkerProtocol:
                     config=call.config,
                 )
                 handed = dataclasses.replace(call, config=config)
-            address = None
-            if not refused and target is not None:
-                handed, address = await self._rest_handover(claim.plan, step_type, handed)
+            handed, address = await self._rest_handover(
+                claim.plan, step_type, handed, sent=not refused and target is not None
+            )
             if refused:
                 target = None
                 if len(self._denied) > INFLIGHT_MAX:

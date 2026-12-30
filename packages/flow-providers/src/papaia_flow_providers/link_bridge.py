@@ -249,22 +249,29 @@ def _rest_address(
     return url
 
 
+def _route(action: Mapping[str, Any], data: Any, run: Mapping[str, Any]) -> tuple[str, Any]:
+    """The path with its fields filled and the rest of the input together
+    with the fields Flow filled from the run (ADR 0227)."""
+    try:
+        path, rest = link.fill_path(str(action["path"]), data)
+    except ValueError as exc:
+        raise ActionFailure("invalid_input", str(exc)) from exc
+    return path, ({**rest, **run} if run else rest)
+
+
 async def _rest(  # noqa: PLR0913 - the parts of one call
     http: httpx.AsyncClient,
     action: Mapping[str, Any],
     data: Any,
     bearer: str,
     call: Mapping[str, Any],
+    *,
     base: str | None = None,
-    run: Mapping[str, Any] | None = None,
+    path: str | None = None,
 ) -> Any:
     method = str(action["method"])
-    try:
-        path, data = link.fill_path(str(action["path"]), data)
-    except ValueError as exc:
-        raise ActionFailure("invalid_input", str(exc)) from exc
-    if run:
-        data = {**data, **run}
+    base = base if base is not None else str(action["base_url"])
+    path = path if path is not None else str(action["path"])
     reads = action["effect"] == "read"
     lost = "retryable" if reads else "unknown_outcome"
     request: dict[str, Any] = {}
@@ -286,12 +293,12 @@ async def _rest(  # noqa: PLR0913 - the parts of one call
         status, content, encoding = await _answer(
             http,
             method,
-            (base if base is not None else str(action["base_url"])) + path,
+            base + path,
             request | {"headers": headers},
         )
     except httpx.ConnectError as exc:
         if _untrusted(exc):
-            raise _tls_refused(base if base is not None else str(action["base_url"])) from exc
+            raise _tls_refused(base) from exc
         raise ActionFailure("retryable", "not connected") from exc
     except httpx.HTTPError as exc:
         raise ActionFailure(lost, type(exc).__name__) from exc
@@ -373,8 +380,11 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
             data, filled = _run_fields(action, data)
             _check_input(action, data)
             base = _rest_address(action, call, servers, every=every)
+            path, data = _route(action, data, filled)
             through = client(base)
-            return await _rest(through, action, data, _bearer(action, call), call, base, filled)
+            return await _rest(
+                through, action, data, _bearer(action, call), call, base=base, path=path
+            )
 
         return run
 

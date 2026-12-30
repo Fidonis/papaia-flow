@@ -150,9 +150,7 @@ def test_the_operation_is_called_at_the_address_of_its_entry_with_the_path_fille
 def test_the_address_the_operator_names_comes_first() -> None:
     rest = Rest()
     servers = {"apps-api": "https://apps-gateway-tls:8443"}
-    answer = _assign(
-        {**GIVEN, "data_class": "internal"}, rest, address=ADDRESS, servers=servers
-    )
+    answer = _assign({**GIVEN, "data_class": "internal"}, rest, address=ADDRESS, servers=servers)
     assert answer["status"] == "succeeded", answer
     assert rest.requests[0].url.host == "apps-gateway-tls"
 
