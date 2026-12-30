@@ -65,6 +65,15 @@ file mirrors the published releases.
   about 3 MiB). The editor offers the files of earlier steps for such a
   field; add-ons change nothing (ADR 0228). An example files the invoices of
   a mailbox (`docs/examples/file-invoice.workflow.yaml`).
+- Provider contract: a provider can declare in its manifest that it needs
+  the context of the run (`spec.run_context: true`). Every action call to it
+  then names the workflow and its version, whom the run acts as, the run and
+  the first run of its chain, the event that started it, and whether it is a
+  test run. Flow states these from its own records; a definition or an input
+  cannot. The declaration needs an approval like every change of a
+  registration; other providers get the call as before, and no released
+  workflow halts. The SDK offers `run_context(call)`, and the conformance
+  suite checks a provider that declares it (ADR 0230).
 - Links: an operation the platform catalog declares `via: rest` is called as
   REST, with its method and its path, at the address of its entry from the
   catalog (`FLOW_LINK_SERVERS` still wins). Path fields such as `{entry}` are

@@ -17,6 +17,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from papaia_flow_contract_core import spec
+
 # violation -> the check that has to find it
 VIOLATIONS: dict[str, str] = {
     "manifest": "manifest_valid",
@@ -27,6 +29,8 @@ VIOLATIONS: dict[str, str] = {
     "error_class": "error_classes",
     "cancel": "cancel",
     "secret": "no_secrets",
+    "run_context_ignored": "run_context_required",
+    "run_context_refused": "run_context_accepted",
     "invalid_event": "poll_events_valid",
     "unstable_ids": "poll_stable_ids",
     "page_limit": "poll_limit",
@@ -89,11 +93,13 @@ def create_app(  # noqa: PLR0915 - one closure per route
     polls = itertools.count(1)
 
     async def manifest(request: Request) -> Response:
+        # It declares the context of the run (ADR 0230), so that the suite
+        # checks it; MANIFEST itself stays the plain example.
+        shown = json.loads(json.dumps(MANIFEST))
+        shown["spec"]["run_context"] = True
         if on("manifest"):
-            broken = json.loads(json.dumps(MANIFEST))
-            broken["spec"]["actions"][0]["errors"] = ["whatever"]
-            return JSONResponse(broken)
-        return JSONResponse(MANIFEST)
+            shown["spec"]["actions"][0]["errors"] = ["whatever"]
+        return JSONResponse(shown)
 
     async def health(request: Request) -> Response:
         if on("health"):
@@ -113,8 +119,15 @@ def create_app(  # noqa: PLR0915 - one closure per route
         deadline = dt.datetime.fromisoformat(call["deadline"])
         data = call.get("input")
         secret = str((call.get("connection") or {}).get("secrets", {}).get("password", ""))
+        block = call.get("run_context")
+        valid = spec.run_context_valid(block)
+        refused = not valid and not on("run_context_ignored")
+        if valid and on("run_context_refused"):
+            refused = block["identity"]["kind"] == "person"
         if deadline < dt.datetime.now(dt.UTC) and not on("deadline"):
             answer: dict[str, Any] = {"status": "failed", "error": {"class": "retryable"}}
+        elif refused:
+            answer = {"status": "failed", "error": {"class": "auth"}}
         elif not isinstance(data, dict) or "value" not in data:
             cls = "bad_input" if on("error_class") else "invalid_input"
             answer = {"status": "failed", "error": {"class": cls}}

@@ -255,6 +255,10 @@ class ProviderCaller:
         # channel (ADR 0120), the address of a catalog entry for a REST
         # action of its link (ADR 0227).
         body |= {k: step[k] for k in ("internal_target", "address") if isinstance(step.get(k), str)}
+        if isinstance(step.get("run_context"), dict):
+            # The context of the run, for a provider that declares it: stated
+            # by flow-control beside the call, never read from it (ADR 0230).
+            body["run_context"] = step["run_context"]
         callback_id = None
         if names[1] in target.get("async_actions", []):
             cb = await self.control.post("callbacks", {"proof": proof})

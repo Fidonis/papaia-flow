@@ -66,7 +66,7 @@ from papaia_flow_contract.registry import Registry, Target
 from papaia_flow_definition.mcp import effective_type, mcp_refused
 from papaia_flow_engine.interface import LEASE_S, SYNC_STEP_MAX_S
 from papaia_flow_engine.run_identity import is_service_account
-from papaia_flow_services import governance, platform_audit
+from papaia_flow_services import governance, platform_audit, run_context
 from papaia_flow_services.exchange import StepAuth
 from papaia_flow_services.problems import ApiError
 from papaia_flow_services.trial_sign_in import TRIAL_ID
@@ -632,6 +632,12 @@ class TrialReads:
             "connection": connection,
             "token": credentials.token,
             "context": credentials.context,
+            # Only for a provider that declares it, marked as a test (ADR 0230).
+            **(
+                {"run_context": run_context.of_trial(read.workflow, read.digest, read.identity)}
+                if target.run_context
+                else {}
+            ),
         }
 
     async def _rest_handover(self, read: _Read) -> dict[str, Any]:

@@ -53,7 +53,9 @@ from papaia_flow_sdk.event_ids import STRATEGIES
 
 Call = dict[str, Any]
 """The call envelope of an action (AR-57): ``idempotency_key``, ``deadline``,
-``execution_id``, ``connection`` (with redeemed ``secrets``), ``context``."""
+``execution_id``, ``connection`` (with redeemed ``secrets``), ``context``, and
+``run_context`` for a provider that declares it
+(:func:`papaia_flow_sdk.runs.run_context`)."""
 
 _TIMEOUT = r"^[0-9]+(ms|s|m)$"
 
@@ -153,6 +155,7 @@ class Provider:
         connection: Any = None,
         secrets: list[str] | None = None,
         auth: tuple[str, ...] = ("mtls",),
+        run_context: bool = False,
     ) -> None:
         self.name = name
         self.vendor = vendor
@@ -161,6 +164,9 @@ class Provider:
         self.connection = connection
         self.secrets = secrets or []
         self.auth = auth
+        # Every call then names the run it belongs to (ADR 0230); a second
+        # person approves the declaration with the registration.
+        self.run_context = run_context
         self.actions: dict[str, _Action] = {}
         self.triggers: dict[str, TriggerSpec] = {}
         self._check: Callable[[dict[str, Any]], Awaitable[None]] | None = None
@@ -367,6 +373,8 @@ class Provider:
             if self.secrets:
                 conn["secrets"] = list(self.secrets)
             body["connection"] = conn
+        if self.run_context:
+            body["run_context"] = True
         if self.triggers:
             body["triggers"] = [t.entry for t in self.triggers.values()]
         if self.actions:

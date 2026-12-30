@@ -2003,6 +2003,8 @@ class PgExecutionLayer:
             correlation_id=row["correlation_id"],
             hold_cause=row["hold_cause"],
             held=row["held_reason"] is not None,
+            trigger_event=row["trigger_event"],
+            start_key=row["start_key"],
         )
 
     async def figures(self, workflow: str, since: dt.datetime) -> list[ops.StateFigures]:

@@ -5,7 +5,11 @@ check with its result. Levels in this version:
 
 * ``core``: manifest valid; health; ``connections:check``; same answer for a
   repeated idempotency key; deadline; error classes; cancel; no secrets in
-  answers.
+  answers. A provider whose manifest declares ``run_context`` (ADR 0230) gets
+  the context of a run with every call of the suite (``--run-context`` changes
+  its values) and is checked in addition: a call without a context, with a
+  broken one or with one in the input only fails, and a call of a run as a
+  person, of a continued run and of a run an event started is answered.
 * ``context`` (for a provider that is an OIDC resource, ADR 0056): with a
   test key the provider trusts, every call carries a bearer token and a
   context assertion; a call without assertion, with an assertion bound to
@@ -48,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -86,6 +91,20 @@ class Target:
     wait_s: float = 10.0  # how long the Flow-side levels wait for the provider
     context: ContextAssertions | None = None  # test signer the provider trusts
     context_audience: str = ""
+    # Values of the run context the suite sends to a provider that declares it
+    # (ADR 0230), over those of RUN_CONTEXT.
+    run_context: dict[str, Any] = field(default_factory=dict)
+
+
+# The context of a run for a provider that declares it (ADR 0230): synthetic.
+RUN_CONTEXT: dict[str, Any] = {
+    "workflow": "conformance",
+    "version": "sha256:" + "0" * 64,
+    "identity": {"kind": "service", "subject": "svc-flow-conformance"},
+    "run": 1,
+    "first_run": 1,
+    "test": False,
+}
 
 
 @dataclass(frozen=True)
@@ -149,6 +168,7 @@ class Suite:
         self.secret = "conformance-" + secrets.token_hex(12)
         self.answers: list[str] = []
         self._async: tuple[str, str, int, dict[str, Any]] | None = None
+        self.wants_run = False
 
     # -- helpers -------------------------------------------------------------------
 
@@ -168,7 +188,18 @@ class Suite:
             "deadline": self._deadline(deadline_s),
             "input": data,
             "connection": self._connection(),
+            **({"run_context": self._run()} if self.wants_run else {}),
         }
+
+    def _run(self) -> dict[str, Any]:
+        return {**RUN_CONTEXT, **self.target.run_context}
+
+    async def learn(self) -> None:
+        """Whether the manifest declares the context of the run. A manifest
+        that cannot be read is a finding of ``manifest_valid``."""
+        with contextlib.suppress(httpx.HTTPError, ValueError):
+            r = await self.http.get("/v1/manifest")
+            self.wants_run = spec.declares_run_context(r.json())
 
     async def _call(
         self,
@@ -277,6 +308,38 @@ class Suite:
         _ensure(body["status"] == "failed", "invalid input did not fail")
         cls = body["error"]["class"]
         _ensure(cls == "invalid_input", f"invalid input gave class {cls!r}")
+
+    async def run_context_required(self) -> None:
+        """ADR 0230: no answer without the context Flow states beside the input."""
+        valid = self._valid_input()
+        cases: list[tuple[str, Any, Any]] = [
+            ("no run context", valid, None),
+            ("a run context without identity", valid, {**self._run(), "identity": None}),
+        ]
+        if isinstance(valid, dict):
+            cases.append(
+                ("a run context in the input only", {**valid, "run_context": self._run()}, None)
+            )
+        for case, data, block in cases:
+            _, body = await self._call(data, extra={"run_context": block})
+            self._answer_ok(body)
+            _ensure(body["status"] == "failed", f"{case}: the call did not fail")
+
+    async def run_context_accepted(self) -> None:
+        """Every form of the block the contract knows for a run is taken."""
+        person = {"kind": "person", "subject": "00000000-0000-4000-8000-000000000230"}
+        event = {"subscription": "conformance/start", "id": "conformance-event"}
+        forms: list[tuple[str, dict[str, Any]]] = [
+            ("a run as a person", {"identity": person}),
+            ("a continued run", {"run": 2}),
+            ("a run an event started", {"event": event}),
+        ]
+        for case, values in forms:
+            # A value the caller of the suite set stays: the provider may know it.
+            block = {**self._run(), **values, **self.target.run_context}
+            _, body = await self._call(self._valid_input(), extra={"run_context": block})
+            self._answer_ok(body)
+            _ensure(body["status"] == "succeeded", f"{case}: gave {body['status']}")
 
     async def cancel(self) -> None:
         key = "conf-cancel-" + secrets.token_hex(8)
@@ -504,6 +567,11 @@ class Suite:
                     ("core", "error_classes", self.error_classes),
                     ("core", "cancel", self.cancel),
                 ]
+            if self.target.action and self.wants_run:
+                out += [
+                    ("core", "run_context_required", self.run_context_required),
+                    ("core", "run_context_accepted", self.run_context_accepted),
+                ]
         if "context" in levels and self.target.action:
             out += [
                 ("context", "context_missing", self.context_missing),
@@ -543,6 +611,7 @@ class Suite:
 
     async def run(self, levels: list[str]) -> Report:
         results = []
+        await self.learn()
         for level, name, check in self.checks(levels):
             try:
                 await check()
@@ -597,6 +666,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--context-audience", default="")
     parser.add_argument("--context-kid", default="conformance")
     parser.add_argument("--context-jwks-out", help="write the public JWKS of the test key")
+    parser.add_argument(
+        "--run-context",
+        type=json.loads,
+        default={},
+        help="values of the run context (JSON object) for a provider that declares it",
+    )
     args = parser.parse_args(argv)
     levels = args.level or ["core"]
     if FLOW_LEVELS & set(levels) and not args.flow_listen:
@@ -614,6 +689,7 @@ def main(argv: list[str] | None = None) -> int:
         wait_s=args.wait_s,
         context=signer,
         context_audience=args.context_audience,
+        run_context=args.run_context,
     )
 
     async def go() -> Report:

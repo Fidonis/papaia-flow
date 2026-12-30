@@ -129,6 +129,12 @@ class Target:
     # A pending registration changes the trust level: every capability halts.
     trust_pending: bool = False
 
+    @property
+    def run_context(self) -> bool:
+        """The approved registration declares that the provider needs the
+        context of the run (ADR 0230); a pending one changes nothing."""
+        return spec.declares_run_context(self.approved_manifest)
+
     def effect(self, action: str) -> str:
         """Effect class of ``action``; an undeclared one counts as ``write`` (SE-70)."""
         return dict(self.effects).get(action, "write")
@@ -400,6 +406,18 @@ class Registry:
             manifest=row["manifest"],
             trust_pending=approved is not None and trust != row["trust"],
         )
+
+    async def starting_event(self, run_id: int, seq: int | None) -> tuple[str, str] | None:
+        """Subscription and id of the accepted event ``seq``, or of the event
+        whose replay started ``run_id`` when no ``seq`` is known; None when
+        there is none (ADR 0230)."""
+        row = await self.pool.fetchrow(
+            "SELECT subscription, event_id FROM flow_providers.events WHERE seq = coalesce("
+            "$2::bigint, (SELECT seq FROM flow_providers.replays WHERE run_id = $1))",
+            run_id,
+            seq,
+        )
+        return None if row is None else (row["subscription"], row["event_id"])
 
     async def set_state(self, provider: str, state: str) -> None:
         await self.pool.execute(

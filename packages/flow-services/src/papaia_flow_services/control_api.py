@@ -81,7 +81,7 @@ from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.executors import Call, CompensationRenderer, Result, build_call
 from papaia_flow_interpreter.planner import Interpreter, Workflow, base_type
 from papaia_flow_release.environment import ConnectionBinding
-from papaia_flow_services import governance, platform_audit, platform_halt
+from papaia_flow_services import governance, platform_audit, platform_halt, run_context
 from papaia_flow_services.batches import Batches, is_batch_start
 from papaia_flow_services.broker import SubjectVault
 from papaia_flow_services.capability_approval import unapproved
@@ -227,6 +227,10 @@ class WorkerProtocol:
     halt: platform_halt.HaltWatch | None = None
     # Reading steps of test runs (FLO-06, ADR 0180); None: no worker gets one.
     trial_reads: TrialReads | None = None
+    # Who may continue a run as the caller: the last receiver of a hand-over,
+    # else the person given (SE-08, G4-14; ``AccessStore.run_holder``). None: no
+    # context of such a run is stated (ADR 0230).
+    run_holder: Callable[[int, str], Awaitable[str]] | None = None
     # Told when the IdP no longer accepts the service account of a run that
     # halted for it (FLO-28-A5, ADR 0169): ``(run_id, account)``.
     account_locked: Callable[[int, str], Awaitable[object]] | None = None
@@ -483,6 +487,28 @@ class WorkerProtocol:
             return None, use.secrets
         return use.reason, use.secrets
 
+    async def _run_context(
+        self, target: Target | None, call: Call, view: Any, refused: str = ""
+    ) -> tuple[dict[str, Any] | None, str]:
+        """The context of the run for a provider that declares it (ADR 0230),
+        or the class of the refusal: a context that is not settled gives no
+        call. ``(None, refused)`` for every other provider and for a step
+        that is ``refused`` already."""
+        if refused or target is None or not target.run_context:
+            return None, refused
+        try:
+            block = await run_context.of_run(view, call.run_as, self.layer, self.registry)
+        except run_context.UnsettledError as exc:
+            return None, exc.reason
+        subject = block["identity"]["subject"]
+        if view.run_mode == "caller" and (
+            self.run_holder is None or await self.run_holder(view.run_id, subject) != subject
+        ):
+            # Handed over (SE-08): another person continues the run than its
+            # record names, so neither of the two would be right.
+            return None, run_context.IDENTITY
+        return block, ""
+
     async def _connection(
         self, claim: Claim, target: Target | None, refused: str, secrets: bool | None = None
     ) -> dict[str, Any] | None:
@@ -737,6 +763,7 @@ class WorkerProtocol:
                 refused = credentials.refused or ""
             if not refused and await self._executed_here(claim, call, workflow, view):
                 continue
+            context, refused = await self._run_context(target, call, view, refused)
             handed = call
             if not refused and target is not None and self.ingress is not None:
                 # ADR 0096: artifacts of the run named in the input get a fetch
@@ -780,6 +807,8 @@ class WorkerProtocol:
                     # Named by flow-control from the platform catalog, never
                     # by the step or its input (ADR 0227).
                     **({"address": address} if address else {}),
+                    # Only for a provider that declares it (ADR 0230).
+                    **({"run_context": context} if context else {}),
                 }
             )
         return JSONResponse({"claims": out})
@@ -901,7 +930,11 @@ class WorkerProtocol:
 
     async def _delivery_refused(self, connection: str, target: Target, identity: str) -> str:
         """The connection of a delivery must be in force, bound to its
-        provider (SE-58) and shared with the service identity (ADR 0158)."""
+        provider (SE-58) and shared with the service identity (ADR 0158). A
+        message goes as that identity and not as the run, so there is no
+        context of a run for a provider that declares it (ADR 0230)."""
+        if target.run_context:
+            return run_context.UNSETTLED
         if self.connections is not None:
             binding = (await self.connections()).get(connection)
             if binding is None or binding.provider_name() != target.provider:
@@ -1165,13 +1198,18 @@ class WorkerProtocol:
         nxt = await renderer.next(claim, outputs)
         target = await self._target(nxt.plan)
         credentials = StepCredentials()
+        context: dict[str, Any] | None = None
         if nxt.call is not None and target is not None:
             view = await self.layer.run(claim.run_id)
             credentials = await self._credentials(
                 target, claim.run_id, claim.lease_until, nxt.call, view
             )
-            if credentials.refused:
-                # No token, no call: the compensation fails closed (ADR 0056).
+            context, refused = await self._run_context(
+                target, nxt.call, view, credentials.refused or ""
+            )
+            if refused:
+                # No token, no call: the compensation fails closed (ADR 0056);
+                # the same without a settled context of the run (ADR 0230).
                 target = None
         return JSONResponse(
             {
@@ -1184,6 +1222,7 @@ class WorkerProtocol:
                 "target": self._target_json(target),
                 "token": credentials.token,
                 "context": credentials.context,
+                **({"run_context": context} if context else {}),
             }
         )
 

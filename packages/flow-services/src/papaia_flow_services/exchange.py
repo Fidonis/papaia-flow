@@ -712,7 +712,7 @@ class StepAuth:
             raise ExchangeError(reason, exc.reason) from exc
 
     @staticmethod
-    def _matches(run_as: dict[str, Any], identity: tuple[str, str] | None) -> bool:
+    def acts_as(run_as: dict[str, Any], identity: tuple[str, str] | None) -> bool:
         """The run record decides (FL-14, D-06): a person run takes person
         steps, a service run the steps of exactly its declared account."""
         if identity is None:
@@ -764,7 +764,7 @@ class StepAuth:
             return StepCredentials()
         if run_as.get("mode") != "service" and trust == "external":
             return StepCredentials(refused="identity")  # SE-93
-        if not self._matches(run_as, identity):
+        if not self.acts_as(run_as, identity):
             return StepCredentials(refused="identity")
         account = run_as.get("identity") if run_as.get("mode") == "service" else None
         if self.declared is not None and account not in (None, *self.declared.accounts):

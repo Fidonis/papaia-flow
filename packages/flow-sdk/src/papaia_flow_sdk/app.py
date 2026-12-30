@@ -75,6 +75,9 @@ CheckHandler = Callable[[dict[str, Any]], Awaitable[None]]
 
 # Reason codes of a refused redemption (the ``message`` of the answer).
 NO_REDEEMER = "secret_unredeemable"
+# A provider that declares the context of the run got a call without a valid
+# one (ADR 0230): as long as the declaration is not approved, Flow sends none.
+RUN_CONTEXT_MISSING = "run_context_missing"
 REDEMPTION_REFUSED = "redemption_refused"
 REDEMPTION_UNAVAILABLE = "redemption_unavailable"
 REDEMPTION_UNREACHABLE = "redemption_unreachable"
@@ -256,6 +259,17 @@ async def _traced(
     return answer, keep
 
 
+def _asker(call: dict[str, Any]) -> str:
+    """Workflow and identity of a call with a run context, for the memory of
+    answers: another workflow that names the same idempotency key is not
+    answered with what this one got (ADR 0230)."""
+    block = call.get("run_context")
+    if not isinstance(block, dict):
+        return ""
+    identity = block["identity"]
+    return json.dumps([block["workflow"], identity["kind"], identity["subject"]])
+
+
 def provider_app(  # noqa: PLR0915 - one closure per route
     manifest: dict[str, Any],
     *,
@@ -296,6 +310,13 @@ def provider_app(  # noqa: PLR0915 - one closure per route
     says so, ADR 0180) is answered only for an action the manifest declares
     as ``read``; any other is refused with ``forbidden`` before a handler runs.
 
+    A manifest with ``run_context: true`` (ADR 0230) gets the context of the
+    run with every call; a call without a valid one is refused with ``auth``
+    and ``run_context_missing`` before a handler runs. The handler reads it with
+    :func:`papaia_flow_sdk.runs.run_context`. The answers kept for a
+    repeated idempotency key are then kept per workflow and identity. A
+    provider that does not declare it never sees one.
+
     ``forward_bearer`` hands the bearer token of the call to the handler as
     ``call["bearer"]``, for a provider that acts at its target system with the
     run's identity (the MCP bridge, ADR 0075). Like a secret it is redacted
@@ -312,6 +333,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
     reading = {a["name"] for a in manifest["spec"].get("actions", []) if a.get("effect") == "read"}
     if set(actions) != declared:
         raise ValueError(f"handlers {sorted(actions)} differ from the manifest {sorted(declared)}")
+    wants_run = spec.declares_run_context(manifest)
     executions: dict[str, _Execution] = {}
     by_key: dict[str, str] = {}
     draining = False
@@ -369,7 +391,11 @@ def provider_app(  # noqa: PLR0915 - one closure per route
         ):
             # A test run never writes, sends or deletes (FLO-06-A1, ADR 0180).
             return _refused(name, "forbidden", "test_run", "test run", 403)
-        scoped = name + "\x00" + key
+        if not wants_run:
+            call.pop("run_context", None)
+        elif not spec.run_context_valid(call.get("run_context")):
+            return _refused(name, "auth", RUN_CONTEXT_MISSING)
+        scoped = "\x00".join((name, key, _asker(call)))
         if scoped in by_key:
             return JSONResponse(executions[by_key[scoped]].answer)
         if draining:

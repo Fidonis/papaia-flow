@@ -7,12 +7,16 @@ contract package. Writes are audited in ``flow_providers.audit``:
   epoch, so the current lease holder delivers into a stale lease (AR-63) and
   the next holder starts from the new marker;
 * ``replay_start`` builds the start of a new run for an accepted event; it
-  carries no event sequence, so the engine does not return the first run.
+  carries no event sequence, so the engine does not return the first run. Its
+  start key names the event (:func:`replayed_event`), so that the run knows it
+  from its first step on (ADR 0230).
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import re
+import secrets
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +28,14 @@ from papaia_flow_engine.interface import RunStart
 
 LIST_MAX = 500
 POSITION_MAX_BYTES = 4096
+_REPLAY_KEY = re.compile(r"replay:([1-9][0-9]{0,18}):[0-9a-f]{16}")
+
+
+def replayed_event(start_key: str | None) -> int | None:
+    """The sequence of the event a replay started a run for, from the start
+    key of the run; None for every other run."""
+    found = _REPLAY_KEY.fullmatch(start_key or "")
+    return int(found.group(1)) if found else None
 
 
 class NotFoundError(LookupError):
@@ -268,6 +280,8 @@ class Catalog:
             identity=identity,
             run_mode="owner" if owner else "service",
             started_by=identity.subject if owner and identity is not None else "",
+            # New for every replay: it names the event and deduplicates nothing.
+            start_key=f"replay:{seq}:{secrets.token_hex(8)}",
         )
 
     async def record_replay(self, seq: int, run_id: int) -> None:

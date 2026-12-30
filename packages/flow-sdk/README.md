@@ -7,6 +7,7 @@ for provider authors is [docs/providers/handbook.md](../../docs/providers/handbo
 |---|---|
 | `provider`, `schema` | Decorator API; manifest schemas from type annotations |
 | `app` | Provider side of the contract (`/v1`) |
+| `runs` | The run a call belongs to, for a provider that declares it (ADR 0230) |
 | `client` | Flow side client: sessions, subscriptions, delivery, back channel, artifacts |
 | `stream`, `buffer`, `event_ids`, `compaction` | Stream bridge, GW-56 buffers, AR-64 ids, filters |
 | `backchannel` | Action calls fetched from flow-ingress |

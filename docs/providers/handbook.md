@@ -107,7 +107,8 @@ async def read(data: ReadInput, call: Call) -> Reading:
   may or may not have happened). Flow decides retries from the class. Never
   put secrets or personal data in the message.
 - **`call`** carries `execution_id`, `idempotency_key`, `deadline` and
-  `connection` (`config` and, after redemption, `secrets`).
+  `connection` (`config` and, after redemption, `secrets`), and
+  `run_context` when your manifest declares it (see below).
 
 ### Connections and secrets
 
@@ -161,6 +162,65 @@ call refused: action=write_file class=auth reason=secret_unredeemable
 A refusal by your own function with the class `auth` or `forbidden` is
 logged the same way with `reason=action`. The run page shows the reason
 next to the error class.
+
+### The run a call belongs to
+
+A provider that holds data of one event, for example the sender of a
+message, may need to check that the calling run may have it. A reference in
+the input does not show that: every active subscription gets the event, and
+another workflow can name the same reference. Declare that you need the
+context of the run (ADR 0230):
+
+```python
+from papaia_flow_sdk import run_context
+
+provider = Provider("desk", vendor="...", run_context=True)
+
+
+@provider.action(effect="send", retry="idempotent")
+async def reply(data: Reply, call: Call) -> Sent:
+    run = run_context(call)
+    message = await store.get(data.reference)
+    if run.event is None or run.event.id != message.event_id:
+        raise ActionFailure("forbidden", "not the event of this run")
+    ...
+```
+
+The manifest then has `spec.run_context: true`, and every action call has:
+
+```json
+"run_context": {
+  "workflow": "inbox-reply",
+  "version": "sha256:5e8c...",
+  "identity": {"kind": "service", "subject": "svc-flow-events"},
+  "run": 4711,
+  "first_run": 4702,
+  "event": {"subscription": "inbox-reply.incoming", "id": "m-2026-118"},
+  "test": false
+}
+```
+
+- Flow fills it from its own records. A definition or an input cannot set
+  it; a field `run_context` in the input is input.
+- `identity.kind` is `person` or `service`. The subject of a person is
+  **personal data**: do not log it, do not put it into an error message, and
+  keep it only as long as you need it. Declare the need only if you have it.
+- `first_run` differs from `run` when a person continued a failed run at its
+  failed step. Such a run keeps the event of its first run. A run repeated
+  from the start is a new run without an event.
+- `event` is absent when no event of a subscription started the run: a start
+  by hand, a form, a subflow, a chunk of a batch.
+- `test` is true for a reading step of a test run. `run`, `first_run` and
+  `event` are then absent.
+- The SDK refuses a call without a valid context with `auth` and
+  `run_context_missing` before your action runs. Flow sends none until the
+  declaration is approved: adding it to a registered provider is a change
+  that needs an approval, also with a signed new image (section 8). Install
+  the new image after the approval, or expect refused calls until then.
+- For a repeated idempotency key the SDK keeps answers per workflow and
+  identity. If your code keeps keys itself, do the same.
+- A provider in another language checks the object against `RunContext` in
+  `provider-side.v1alpha.yaml`.
 
 ## 4. Triggers
 
@@ -276,12 +336,15 @@ flow-provider-test https://provider:8443 --level core --action read \
 
 | Level | Checks |
 |---|---|
-| `core` | Manifest valid, health, connection check, idempotency, deadline, error classes (invalid input fails), cancel, no secrets in answers |
+| `core` | Manifest valid, health, connection check, idempotency, deadline, error classes (invalid input fails), cancel, no secrets in answers; with `run_context` in the manifest also: a call without a context fails, the contexts of a person, a continued run and an event are accepted |
 | `context` | Context assertion of Flow (only for OIDC resources) |
 | `pull` | Positions, pages, repeat from a position, invalid configuration |
 | `async` | Long-running actions with callbacks |
 | `back_channel` | Jobs over the back channel |
 | `stream` | Session, lease, batches, buffer, restart from the marker, `stale_lease` |
+
+If your action accepts only an event or a workflow it knows, name them with
+`--run-context '{"event": {"subscription": "s.start", "id": "known"}}'`.
 
 The suite brings a Flow stand-in for the levels that need the Flow side.
 `badprovider` is a deliberately faulty provider. Use it to see what a
