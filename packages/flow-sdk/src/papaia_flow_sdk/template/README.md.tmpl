@@ -28,6 +28,13 @@ make image
 2. Give the public key to Flow's operators for the trust store.
 3. Ship `deploy/papaia-addon/` as an add-on, or the image through
    `extraProviders` in Flow's chart.
-4. A flow-admin registers the provider from the registration file
-   (`flow provider register integration/flow/providers/@@NAME@@.yaml
-   --endpoint https://...:8443`); a second person approves it.
+4. The operator of papaia Flow enrols the provider: `flow-provider-networks
+   --provider @@NAME@@=<subnet>`, then `papaia-ctl addon run papaia-flow
+   enrol-provider` with `@@NAME@@` in `PAPAIA_FLOW_ENROL_PROVIDERS`. Set
+   `PROVIDER_@@ENV@@_PKI_DIR` to the folder it names and start this add-on.
+5. A flow-admin registers the provider from the registration file with the
+   signing key the action printed (`flow provider register
+   integration/flow/providers/@@NAME@@.yaml --endpoint https://@@HOST@@:8443
+   --trust operator --signing-key <key>`); it becomes active once approved.
+6. The certificate lives 90 days; `flow-doctor` warns 14 days before. Run the
+   action again, then stop and start this add-on. The signing key stays.

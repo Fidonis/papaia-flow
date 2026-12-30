@@ -41,7 +41,7 @@ import inspect
 import typing
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from starlette.applications import Starlette
 
@@ -50,6 +50,9 @@ from papaia_flow_sdk import schema as sch
 from papaia_flow_sdk.app import ActionFailure, provider_app
 from papaia_flow_sdk.compaction import FILTER_SCHEMA
 from papaia_flow_sdk.event_ids import STRATEGIES
+
+if TYPE_CHECKING:
+    from papaia_flow_sdk.client import FlowClient
 
 Call = dict[str, Any]
 """The call envelope of an action (AR-57): ``idempotency_key``, ``deadline``,
@@ -170,6 +173,10 @@ class Provider:
         self.actions: dict[str, _Action] = {}
         self.triggers: dict[str, TriggerSpec] = {}
         self._check: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+        # The client of flow-ingress, set by the runtime when FLOW_INGRESS_URL
+        # is: what an action hands to upload_artifact, export_rows and
+        # fetch_input. None in process tests and without the setting.
+        self.flow: FlowClient | None = None
 
     # -- declarations ---------------------------------------------------------------
 

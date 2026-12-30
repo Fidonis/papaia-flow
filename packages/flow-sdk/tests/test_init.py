@@ -4,6 +4,7 @@ rules; the runtime serves only over mTLS."""
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import os
@@ -103,7 +104,10 @@ def test_yaml_follows_the_repository_rules(generated: Path) -> None:
     assert component["image_var"] == "PROVIDER_METER_IMAGE"
     assert component["source"] == "https://git.example.com/meter"
     compose = yaml.safe_load((generated / "deploy/papaia-addon/docker-compose.yml").read_text())
-    service = compose["services"]["provider"]
+    # A name of its own per provider (ADR 0231): the worker stands on the
+    # networks of all of them.
+    assert list(compose["services"]) == ["provider-meter"]
+    service = compose["services"]["provider-meter"]
     assert service["read_only"] is True and service["cap_drop"] == ["ALL"]
     # The network belongs to papaia-flow (OP-108, ADR 0101).
     assert compose["networks"]["provider"] == {
@@ -111,6 +115,22 @@ def test_yaml_follows_the_repository_rules(generated: Path) -> None:
         "external": True,
     }
     assert service["networks"] == ["provider"]
+    env = service["environment"]
+    assert env["FLOW_INGRESS_URL"] == "https://flow-ingress:8443"
+    assert env["NO_PROXY"] == "flow-ingress"
+    # The files the action enrol-provider writes, all below the one mount.
+    files = ("CERT", "KEY", "WORKER_CA", "SERVICE_CA", "SIGNING_KEY")
+    read = {v for k, v in env.items() if k.endswith(files)}
+    assert read == {
+        f"/run/flow/{name}"
+        for name in (
+            "provider.pem",
+            "provider.key",
+            "worker-ca.pem",
+            "service-ca.pem",
+            "signing.key",
+        )
+    }
     assert app["requires"] == {"addon_api": 4, "addons": ["papaia-flow"]}
 
 
@@ -251,3 +271,29 @@ def test_runtime_prints_the_manifest() -> None:
     with redirect_stdout(out):
         assert runtime.main(provider, ["manifest"]) == 0
     assert json.loads(out.getvalue()) == provider.manifest()
+
+
+def test_an_action_reaches_flow_ingress_through_the_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0231: the runtime hands the client to the provider, so an action can
+    upload an artifact without a runtime of its own."""
+    provider = Provider("m", vendor="v")
+    assert provider.flow is None
+    client = object()
+    monkeypatch.setattr(runtime, "flow_client", lambda _p, _s: client)
+    monkeypatch.setattr(runtime, "redeemer", lambda *_: None)
+    monkeypatch.setattr(runtime, "server_config", lambda *_: None)
+
+    class Server:
+        should_exit = False
+
+        def __init__(self, _config: object) -> None: ...
+
+        async def serve(self) -> None: ...
+
+    monkeypatch.setattr("papaia_flow_sdk.runtime.uvicorn.Server", Server)
+    stop = asyncio.Event()
+    stop.set()
+    asyncio.run(runtime.run(provider, runtime.Settings.from_env(BASE), stop))
+    assert provider.flow is client

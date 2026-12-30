@@ -179,7 +179,7 @@ def server_config(app: Any, settings: Settings) -> uvicorn.Config:
 
 async def run(provider: Provider, settings: Settings, stop: asyncio.Event) -> None:
     """Listener and, for stream triggers, the stream bridge until ``stop``."""
-    flow = flow_client(provider, settings)
+    flow = provider.flow = flow_client(provider, settings)
     app = provider.app(redeem=redeemer(provider, flow, settings))
     server = uvicorn.Server(server_config(app, settings))
     tasks = [asyncio.create_task(server.serve())]

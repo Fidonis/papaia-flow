@@ -914,6 +914,52 @@ and of the Flow image.
 - Run the command again with every `--provider` to add or remove one;
   without any, it removes the override.
 
+Then enrol the provider (ADR 0231). Make a directory only its owner may write,
+outside `$PAPAIA_CONFIG_DIR/addons/papaia-flow`, and name it and the providers
+in the `.env` of this add-on:
+
+```sh
+install -d -m 0750 /srv/papaia/providers
+# PAPAIA_FLOW_PROVIDER_DIR=/srv/papaia/providers
+# PAPAIA_FLOW_ENROL_PROVIDERS=meter
+papaia-ctl addon run papaia-flow enrol-provider
+```
+
+- The action writes the certificate, its key, the CA certificates and the
+  signing key of each provider into `<directory>/<name>`, readable by uid
+  10001 only, and prints the endpoint and the public signing key for
+  `flow provider register`. It has no network; the key of the CA stays in the
+  volume flow-pki.
+- It refuses the providers Flow ships, a provider without a network of its
+  own, and a directory in a volume, `$PAPAIA_CONFIG_DIR/addons` or the
+  configuration of this add-on, the root of a file system, and a directory
+  others may write. A disk mounted directly at the directory counts as such a
+  root: name a folder on it. "bind source path does not exist" names a directory that is
+  missing, or `egress.json` when `flow-provider-networks` has not run yet.
+- The certificate lives 90 days. `flow-doctor` warns 14 days before the end;
+  run the action again. Every run renews all the names on the list: stop and
+  start the add-on of each of these providers afterwards. The signing keys
+  stay. The certificates before stay valid until their own end.
+- A name taken off the list withdraws nothing. To withdraw a certificate,
+  revoke the serial the action printed, on the host:
+
+  ```sh
+  image="$(docker inspect -f '{{.Config.Image}}' papaia-flow-flow-control-1)"
+  docker run --rm --network none --user 0:0 --cap-drop ALL \
+    -v papaia-flow_flow-pki:/pki --entrypoint flow-pki "$image" \
+    revoke <serial> --dir /pki/ca
+  papaia-ctl addon start papaia-flow
+  ```
+
+  The start runs flow-pki-init, which hands the list to the services;
+  flow-ingress and flow-control read it within a second and need no restart.
+  They then refuse the provider: no events, artifacts or secrets. flow-worker
+  does not read the list and still calls the provider, so stop its add-on as
+  well. `papaia-flow` is the compose project of this add-on; use yours if it
+  has another name.
+- A folder with the name of a provider that holds anything but the files of an
+  earlier run is refused and left as it is.
+
 ## Four eyes
 
 Flow keeps no four-eyes setting of its own. Every approval of Flow follows

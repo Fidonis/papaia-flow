@@ -55,7 +55,10 @@ call without a valid context assertion (ADR 0056); the default is
 is reached, directly or over further networks of the add-on, that also stands
 on a network outside: one that misses a rule of the second network or that
 other projects share. It could pass calls of the provider on, so the report
-then says "network rules met" instead of "egress enforced" (ADR 0229).
+then says "network rules met" instead of "egress enforced" (ADR 0229). The
+certificate of an add-on's provider ends within 14 days or has ended, cannot
+be read, or was renewed after the provider started, which still serves the
+old one (ADR 0231).
 
 ``--activate <provider>`` is the activation gate: a provider of trust level
 ``external`` is refused (exit 2) while any error concerns it or egress.
@@ -95,6 +98,7 @@ folder, without any credential (``--admin-token-file`` is refused there).
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import subprocess
@@ -103,6 +107,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from cryptography import x509
 
 from papaia_flow_services import (
     bundle_doctor,
@@ -141,6 +147,15 @@ SECOND_NETWORKS = {
     "hooks": ("webhook", "hook-edge"),
 }
 IPV6_ROUTE_FIELDS = 10
+# One call of docker; a file in a container may be a pipe that never answers.
+DOCKER_TIMEOUT_S = 30
+# The certificate of an add-on's provider (ADR 0231).
+CERT_VARIABLE = "FLOW_PROVIDER_CERT"
+CERT_MAX = 65536
+CERT_WARN = dt.timedelta(days=14)
+# A certificate begins five minutes before it was issued (pki.Authority).
+CERT_LEAD = dt.timedelta(minutes=5)
+RENEW = "papaia-ctl addon run papaia-flow enrol-provider"
 
 
 def docker(*args: str) -> str:  # pragma: no cover - needs a Docker host
@@ -149,6 +164,7 @@ def docker(*args: str) -> str:  # pragma: no cover - needs a Docker host
         check=True,
         capture_output=True,
         text=True,
+        timeout=DOCKER_TIMEOUT_S,
     ).stdout
 
 
@@ -315,6 +331,43 @@ def _closed(net: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _environment(container: dict[str, Any]) -> dict[str, str]:
+    return dict(e.split("=", 1) for e in container["Config"].get("Env") or [] if "=" in e)
+
+
+def _certificate(run: Docker, container: dict[str, Any], now: dt.datetime) -> list[str]:
+    """Warnings about the certificate of an add-on's provider (ADR 0231). The
+    file is read in its container; Flow's own providers are not looked at."""
+    path = _environment(container).get(CERT_VARIABLE, "")
+    if not path:
+        return []
+    unread = [f"its certificate {path} cannot be read; issue it with `{RENEW}`"]
+    if not path.startswith("/"):
+        return unread
+    try:
+        text = run("exec", container["Name"].lstrip("/"), "head", "-c", str(CERT_MAX), path)
+        cert = x509.load_pem_x509_certificate(text.encode("utf-8"))
+    except (subprocess.SubprocessError, ValueError):
+        return unread
+    ends = cert.not_valid_after_utc
+    warnings = []
+    if ends <= now:
+        warnings.append(f"its certificate ended on {ends:%Y-%m-%d}; renew it with `{RENEW}`")
+    elif ends - now <= CERT_WARN:
+        warnings.append(f"its certificate ends on {ends:%Y-%m-%d}; renew it with `{RENEW}`")
+    try:
+        # Docker writes nanoseconds; seconds are enough here.
+        started = dt.datetime.fromisoformat(container["State"].get("StartedAt", "")[:19] + "+00:00")
+    except ValueError:
+        return warnings
+    if cert.not_valid_before_utc + CERT_LEAD > started:
+        warnings.append(
+            "its certificate is newer than the running provider, which still serves the one"
+            " before; stop and start its add-on"
+        )
+    return warnings
+
+
 def _platform_projects(
     project: str, containers: list[dict[str, Any]], provider: str, nets: list[str]
 ) -> set[str]:
@@ -327,20 +380,20 @@ def _platform_projects(
     return {project} | found | {n.removesuffix(first) for n in nets if n.endswith(first)}
 
 
-def check(project: str, run: Docker = docker) -> Report:
+def check(project: str, run: Docker = docker, now: dt.datetime | None = None) -> Report:
     """The report; when a container or network vanishes while it is read, one
     second look, then an error instead of a report on half of what runs."""
     failure = ""
     for _ in range(2):
         try:
-            return _look(project, run)
-        except (subprocess.CalledProcessError, KeyError, ValueError) as exc:
+            return _look(project, run, now or dt.datetime.now(dt.UTC))
+        except (subprocess.SubprocessError, KeyError, ValueError) as exc:
             detail = str(getattr(exc, "stderr", None) or "").strip().splitlines()
             failure = detail[0] if detail else f"{type(exc).__name__}: {exc}"
     return Report(egress=[f"Docker could not be read, nothing is checked: {failure}"])
 
 
-def _look(project: str, run: Docker) -> Report:
+def _look(project: str, run: Docker, now: dt.datetime) -> Report:
     ids = run("ps", "-q", "--filter", f"label=com.docker.compose.project={project}").split()
     containers = _inspect(run, "container", ids)
     own = {c["Id"] for c in containers}
@@ -423,8 +476,8 @@ def _look(project: str, run: Docker) -> Report:
             for neighbour, leg in report.outside.get(provider, [])
         )
         errors.extend(_default_routes(run, cname))
-        env = dict(e.split("=", 1) for e in c["Config"].get("Env") or [] if "=" in e)
-        mode = env.get("FLOW_CONTEXT_MODE", "enforce")
+        report.warnings[provider] += _certificate(run, c, now) if addon else []
+        mode = _environment(c).get("FLOW_CONTEXT_MODE", "enforce")
         if mode != "enforce":
             report.warnings.setdefault(provider, []).append(
                 f"FLOW_CONTEXT_MODE={mode}: context assertion not enforced; "

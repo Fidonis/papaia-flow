@@ -87,6 +87,19 @@ rule = "capabilities"
 capabilities = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
 reason = "CHOWN, DAC_OVERRIDE and FOWNER to hand the key directories to uid 10001; all others are dropped"
 
+[[deviation]]
+compose = "deploy/papaia-addon/docker-compose.yml"
+service = "flow-provider-enrol"
+rule = "root"
+reason = "one-shot action without a network: reads the key of the certificate authority, which is root's, writes the files of one provider into a directory of the operator, then exits"
+
+[[deviation]]
+compose = "deploy/papaia-addon/docker-compose.yml"
+service = "flow-provider-enrol"
+rule = "capabilities"
+capabilities = ["CHOWN", "DAC_OVERRIDE"]
+reason = "DAC_OVERRIDE to write below a directory of the operator, CHOWN to hand the files to uid 10001; all others are dropped"
+
 # Standalone delivery: the same two deviations as the add-on bundle.
 [[deviation]]
 compose = "editions/standalone/docker-compose.yml"

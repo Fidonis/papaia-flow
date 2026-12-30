@@ -69,6 +69,7 @@ def values(
         "PACKAGE": f"{name}_provider",
         "DIST": f"{name.replace('_', '-')}-provider",
         "ENV": name.upper(),
+        "HOST": f"provider-{name.replace('_', '-')}",
         "VENDOR": vendor,
         "TITLE": title,
         "LICENSE": license_id,

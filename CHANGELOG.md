@@ -51,6 +51,12 @@ file mirrors the published releases.
   opens the editor at the failed step, and where the person sees only the
   outline of the values the page says why it offers no test. The head of the
   run is one band of facts.
+- Providers of add-ons: the action `enrol-provider` of the add-on bundle
+  issues and renews the certificate of such a provider and writes the files
+  the template reads into a directory of the operator. The template carries
+  the settings for flow-ingress and a service name of its own per provider,
+  an action reaches flow-ingress through `provider.flow`, and `flow-doctor`
+  warns 14 days before the certificate ends (ADR 0231).
 - `flow-doctor`: a provider that an add-on brings may have one second network
   to services of its own add-on, such as a database. The network carries the
   label `de.fidonis.flow.network` with the name of the provider, is internal
