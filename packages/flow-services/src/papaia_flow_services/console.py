@@ -60,7 +60,10 @@ refuses that does the browser go to the end-session endpoint itself, with
 (PLT-29-A2). A back-channel logout of the identity provider ends every
 console session of the signed-out session. Every renewal of the access token
 moves the end of the session by the idle time the identity provider names,
-never past :data:`SESSION_MAX_S` after the sign-in.
+never past :data:`SESSION_MAX_S` after the sign-in. One request at a time
+renews a session, whichever replica it reached; the others wait for its result,
+because an identity provider that takes a refresh token only once ends the
+session when it sees it again (ADR 0178, addendum 1).
 
 Sessions, sign-ins and decisions waiting for their callback, the answers to
 decisions and used logout tokens live in the database, sealed with a key
@@ -101,8 +104,9 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
+from dataclasses import fields as fields_of
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, NoReturn, Protocol
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 import asyncpg
@@ -215,9 +219,14 @@ SESSION_LIMIT = 10_000
 # The longest a session lives, whatever the identity provider allows.
 SESSION_MAX_S = 12 * 3600
 RENEW_MARGIN_S = 30
+# The longest a renewal may take, and how long the other requests of the
+# session wait for it before they give the session up (longer than the first).
+RENEW_TIMEOUT_S = 20.0
+RENEW_LEASE_S = 30.0
+RENEW_POLL_S = 0.05
 # Fields of a session one request changes together. A save lays only its own
 # group onto the newest row when another replica saved first (ADR 0178).
-TOKEN_FIELDS = ("access_token", "refresh_token", "expires", "ends", "roles")
+TOKEN_FIELDS = ("access_token", "refresh_token", "expires", "ends", "roles", "renewing")
 FRAME_FIELDS = ("locale", "appearance", "prefs", "prefs_retry")
 # Added to the page a frame form returns to when prefs did not store the choice.
 FRAME_UNSAVED = "pk_notice=frame-unsaved"
@@ -478,13 +487,25 @@ class Session:
     # The account name of the token (``preferred_username``); ``name`` is
     # the display name. The smoke test tells its check accounts by it.
     user: str = ""
+    # Until when the request that renews the tokens may take; 0 while none does.
+    renewing: float = 0.0
     # The version of the stored row this copy was read from; not stored.
     version: int = field(default=0, repr=False, compare=False)
 
     def payload(self) -> dict[str, Any]:
         values = asdict(self)
         del values["version"]
+        if not self.renewing:
+            # Release 0.3.0 does not know the field: a session at rest stays
+            # readable for it during an upgrade and after a way back.
+            del values["renewing"]
         return values
+
+    def take(self, other: Session, keep: frozenset[str] = frozenset()) -> None:
+        """Take the values of ``other``, a newer copy, except the fields ``keep``."""
+        for item in fields_of(self):
+            if item.name not in keep:
+                setattr(self, item.name, getattr(other, item.name))
 
     @classmethod
     def from_payload(cls, data: Mapping[str, Any], version: int = 0) -> Session:
@@ -549,12 +570,26 @@ class Sessions:
             keep = set(fields)
             if keep & set(TOKEN_FIELDS) and current.expires > session.expires:
                 keep -= set(TOKEN_FIELDS)
-            for name in current.payload():
-                if name not in keep:
-                    setattr(session, name, getattr(current, name))
-            session.version = current.version
+            session.take(current, frozenset(keep))
         log.warning("console session not saved: changed by %d requests at once", SAVE_ATTEMPTS)
         return False
+
+    async def claim_renewal(self, cookie: str, session: Session, until: float) -> bool:
+        """Mark ``session`` as being renewed until ``until``. Only the request
+        that holds the newest row gets the mark, on whichever replica; for
+        every other one the answer is False and the stored row the truth."""
+        session.renewing = until
+        if not await self.state.save(
+            "session",
+            cookie,
+            cookie,
+            session.payload(),
+            ends=session.ends,
+            expect=session.version,
+        ):
+            return False
+        session.version += 1
+        return True
 
     async def drop(self, cookie: str) -> None:
         await self.state.drop("session", cookie)
@@ -690,6 +725,8 @@ class Console:
         self._trial_results: dict[str, _TrialResult] = {}
         # Test runs that walk while their page follows them (ADR 0226).
         self._trial_tasks: set[asyncio.Task[None]] = set()
+        # Renewals under way, kept while no request waits for them any more.
+        self._renewals: set[asyncio.Task[None]] = set()
         self._signer = ContextAssertions(config.key, config.kid, config.client_id, "")
         self._entry: console_shell.ConsoleBundle | None = None
         self._catalog: tuple[Path, ServicesReader] | None = None
@@ -1971,35 +2008,61 @@ class Console:
     # -- the API with the session -----------------------------------------------------
 
     async def _renew(self, cookie: str, session: Session) -> None:
-        if session.expires - self.clock() > RENEW_MARGIN_S:
-            return
-        if not session.refresh_token:
-            await self.sessions.drop(cookie)
-            raise RefusalError("FLOW-API-UNAUTHENTICATED", "session expired")
-        try:
-            tokens = await self._token_request(
-                {"grant_type": "refresh_token", "refresh_token": session.refresh_token}
-            )
-            principal = await self._person(tokens["access_token"])
-            if principal.subject != session.subject:
-                raise TokenError("renewed token of another person")
-        except (RefusalError, TokenError) as exc:
-            # Another request, perhaps on another replica, may have renewed
-            # the session with the same refresh token a moment before.
+        """Renew the tokens of ``session`` when they are due, one request at a
+        time: a refresh token is good for one use, and a second use makes the
+        identity provider end the session. The request that marks the stored
+        row renews; every other one, on any replica, waits and takes its result."""
+        while session.expires - self.clock() <= RENEW_MARGIN_S:
+            if not session.refresh_token:
+                await self._ended(cookie, "session expired")
+            if not session.renewing:
+                until = self.clock() + RENEW_LEASE_S
+                if await self.sessions.claim_renewal(cookie, session, until):
+                    # The refresh token is used once it is sent: a request that
+                    # is cancelled meanwhile does not take the renewal with it.
+                    task = asyncio.create_task(self._renew_claimed(cookie, session))
+                    self._renewals.add(task)
+                    task.add_done_callback(self._renewals.discard)
+                    await asyncio.shield(task)
+                    return
+            elif session.renewing <= self.clock():
+                # The renewal never came back (its process ended). Whether its
+                # refresh token was used is unknown, so it is not sent again.
+                await self._ended(cookie, "renewal not finished")
+            else:
+                await asyncio.sleep(RENEW_POLL_S)
             current = await self.sessions.get(cookie)
-            if current is not None and current.expires - self.clock() > RENEW_MARGIN_S:
-                for name in ("access_token", "refresh_token", "expires", "ends", "roles"):
-                    setattr(session, name, getattr(current, name))
-                return
-            await self.sessions.drop(cookie)
-            log.info("console session ended: renewal refused")
-            raise RefusalError("FLOW-API-UNAUTHENTICATED", "session ended") from exc
+            if current is None:
+                raise RefusalError("FLOW-API-UNAUTHENTICATED", "session ended")
+            session.take(current)
+
+    async def _ended(self, cookie: str, reason: str) -> NoReturn:
+        await self.sessions.drop(cookie)
+        log.info("console session ended: %s", reason)
+        raise RefusalError("FLOW-API-UNAUTHENTICATED", reason)
+
+    async def _renew_claimed(self, cookie: str, session: Session) -> None:
+        try:
+            async with asyncio.timeout(RENEW_TIMEOUT_S):
+                tokens = await self._token_request(
+                    {"grant_type": "refresh_token", "refresh_token": session.refresh_token}
+                )
+                principal = await self._person(tokens["access_token"])
+                if principal.subject != session.subject:
+                    raise TokenError("renewed token of another person")
+                roles = await self._roles(principal)
+        except (RefusalError, TokenError, TimeoutError):
+            await self._ended(cookie, "renewal refused")
+        except Exception:  # the waiting requests must not wait for the lease
+            log.exception("console session not renewed")
+            await self._ended(cookie, "renewal failed")
         session.access_token = tokens["access_token"]
         session.refresh_token = str(tokens.get("refresh_token") or session.refresh_token)
         session.expires = principal.expires
         # An active session lives on as long as the issuer session does.
         session.ends = _ends(self.clock(), session.started, tokens, principal)
-        session.roles = await self._roles(principal)
+        session.roles = roles
+        session.renewing = 0.0
         await self.sessions.save(cookie, session, TOKEN_FIELDS)
 
     async def bearer(self, scope: Scope) -> Scope:
