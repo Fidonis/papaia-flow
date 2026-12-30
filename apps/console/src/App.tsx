@@ -47,6 +47,7 @@ function Page({
   search,
   csrf,
   name,
+  user,
   roles,
   contact = null,
 }: {
@@ -55,6 +56,7 @@ function Page({
   search: string;
   csrf: string;
   name: string;
+  user: string;
   roles: readonly string[];
   contact?: string | null;
 }) {
@@ -130,7 +132,7 @@ function Page({
   }
   const form = FORM.exec(path)?.[1];
   if (form !== undefined) {
-    return <FormPage lang={lang} name={form} csrf={csrf} />;
+    return <FormPage lang={lang} name={form} csrf={csrf} person={user} />;
   }
   const runId = runIdOf(path);
   if (runId !== null) {
@@ -204,7 +206,7 @@ export function App({
     <>
       <FrameNotice lang={lang} search={search} />
       <Suspense fallback={<Loading lang={lang} />}>
-        <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} roles={state.roles} contact={state.contact ?? null} />
+        <Page lang={lang} path={path} search={search} csrf={state.csrf} name={state.name} user={state.user ?? state.name} roles={state.roles} contact={state.contact ?? null} />
       </Suspense>
     </>
   );

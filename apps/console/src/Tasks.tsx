@@ -754,14 +754,16 @@ export interface ReauthPageProps {
 
 export function ReauthPage({ lang, runId, csrf, fetcher, go = (a) => window.location.assign(a) }: ReauthPageProps) {
   const [state, setState] = useState<"ready" | "sending" | "done" | "refused">("ready");
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [key] = useState(() => crypto.randomUUID());
   const resume = async () => {
     setState("sending");
-    const answer = await postJson(`/api/v1/runs/${encodeURIComponent(runId)}/reauth`, {}, csrf, key, fetcher);
+    const answer = await postJson(`/api/v1/runs/${encodeURIComponent(runId)}/reauth`, {}, csrf, key, fetcher, lang);
     if (answer.status === 401) {
       go("/auth/login?return_to=" + encodeURIComponent(`/tasks/runs/${runId}`));
       return;
     }
+    setRefusal(answer.status === 200 ? null : readRefusal(lang, answer));
     setState(answer.status === 200 ? "done" : "refused");
   };
   if (state === "done") {
@@ -774,11 +776,7 @@ export function ReauthPage({ lang, runId, csrf, fetcher, go = (a) => window.loca
   return (
     <Section title={text(lang, "tasks.kind.reauth")} id="reauth-heading">
       <p>{text(lang, "reauth.text")}</p>
-      {state === "refused" && (
-        <Alert tone="error">
-          <Message>{text(lang, "notFound")}</Message>
-        </Alert>
-      )}
+      {state === "refused" && refusal !== null && <RefusalNote refusal={refusal} />}
       <div className={classes.formActions}>
         <button type="button" className={classes.btn} data-pk-variant="primary" disabled={state === "sending"} onClick={() => void resume()}>
           {text(lang, "reauth.action")}
