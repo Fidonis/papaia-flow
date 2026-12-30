@@ -7345,8 +7345,13 @@
     "kind": "text"
   },
   {
-    "key": "console.editor.origin",
-    "text": "Comes from: {origin}",
+    "key": "console.editor.originHead",
+    "text": "Comes from:",
+    "kind": "text"
+  },
+  {
+    "key": "console.editor.valueUnknown",
+    "text": "{value} – this value does not exist at this point",
     "kind": "text"
   },
   {

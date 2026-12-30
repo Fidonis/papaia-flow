@@ -23,6 +23,7 @@ import { isEmpty, preview, takesValues, type Field, type Output, type Problem, t
 import { defaultZone, fromConfig, MONTH_DAY_MAX, problemOf, REPEATS, toConfig, type Repeat, type ScheduleAnswers } from "./schedule";
 import { loadStudioApps, type StudioApps } from "./studioApps";
 import { Icon } from "./Icon";
+import { Highlighted, segments, UsedValues } from "./Highlight";
 import { EscalationFields, stageProblem, stagesOf, stagesText } from "./EscalationFields";
 import { BranchFields, branchValue, type BranchDraft, type BranchValue } from "./BranchFields";
 import { expertProblems, expertValue, whenDraft, whenProblem, whenValue, type ExpertDraft, type ExpertValue, type When } from "./ExpertFields";
@@ -866,18 +867,6 @@ export function StepForm(props: StepFormProps): ReactElement {
     };
   });
 
-  // Where the values a field takes come from, in plain words.
-  const originsOf = (typed: string): string[] => {
-    const found: string[] = [];
-    for (const match of typed.matchAll(/\$\{[^}]*\}/g)) {
-      const origin = sources.find((s) => s.reference === match[0].replace(/\s+/g, ""))?.origin;
-      if (origin !== undefined && !found.includes(origin)) {
-        found.push(origin);
-      }
-    }
-    return found;
-  };
-
   const pick = (field: Field, source: Source) => {
     const current = values[field.name];
     const before = typeof current === "string" ? current : "";
@@ -904,7 +893,7 @@ export function StepForm(props: StepFormProps): ReactElement {
     const withPicker = !kept(field) && (field.kind === "text" || field.kind === "reference" || field.kind === "pairs" || typedOrPicked);
     const picked = typedOrPicked && WHOLE.test(typed.trim());
     const shownPreview = withPicker && takesValues(typed);
-    const origins = withPicker ? originsOf(typed) : [];
+    const readsValues = withPicker && segments(typed, sources).some((s) => "reference" in s);
     const oneOf = field.group !== undefined && field.group.preferred === field.name && field.group.members.length > 1;
     const remark = value === true ? props.remarks?.[field.name] : undefined;
     const hint = field.kind === "value" ? "editor.valueHelp" : field.kind === "list" && !picked ? "editor.listHelp" : null;
@@ -915,7 +904,7 @@ export function StepForm(props: StepFormProps): ReactElement {
       hint === null ? null : `${fieldId}-hint`,
       remark === undefined ? null : `${fieldId}-remark`,
       oneOf ? `${fieldId}-oneof` : null,
-      origins.length > 0 ? `${fieldId}-origin` : null,
+      readsValues ? `${fieldId}-origin` : null,
       shownPreview ? `${fieldId}-preview` : null,
       error === null ? null : `${fieldId}-error`,
     ]
@@ -1051,13 +1040,17 @@ export function StepForm(props: StepFormProps): ReactElement {
     } else if (field.kind === "text" && (field.maxLength ?? 0) >= LONG_TEXT) {
       // A text meant to be long (the instruction of a model, a message) gets
       // lines of its own; Enter starts a new one.
-      control = <textarea {...common} className="flow-editor-long" rows={6} maxLength={field.maxLength} value={typed} onChange={(e) => set(field.name, e.target.value)} />;
+      control = (
+        <Highlighted value={typed} sources={sources}>
+          <textarea {...common} className="flow-editor-long" rows={6} maxLength={field.maxLength} value={typed} onChange={(e) => set(field.name, e.target.value)} />
+        </Highlighted>
+      );
     } else {
       const offered =
         field.kind !== "text"
           ? undefined
           : (props.suggestions?.[field.name] ?? (field.suggestions === undefined ? undefined : field.suggestions.map((value) => ({ value, label: value }))));
-      control = (
+      const plain = (
         <>
           <input
             {...common}
@@ -1079,6 +1072,13 @@ export function StepForm(props: StepFormProps): ReactElement {
             </datalist>
           )}
         </>
+      );
+      control = field.kind === "text" ? (
+        <Highlighted value={typed} sources={sources}>
+          {plain}
+        </Highlighted>
+      ) : (
+        plain
       );
     }
     return (
@@ -1125,11 +1125,7 @@ export function StepForm(props: StepFormProps): ReactElement {
             {text(lang, "editor.oneOf", { fields: (field.group?.members ?? []).map((m) => fields.find((f) => f.name === m)?.label ?? m).join(" · ") })}
           </p>
         )}
-        {origins.length > 0 && (
-          <p id={`${fieldId}-origin`} className="flow-editor-origin">
-            {text(lang, "editor.origin", { origin: origins.join("; ") })}
-          </p>
-        )}
+        {readsValues && <UsedValues id={`${fieldId}-origin`} lang={lang} value={typed} sources={sources} />}
         {shownPreview &&
           (props.evaluate === undefined ? (
             <p id={`${fieldId}-preview`} className="flow-editor-preview">

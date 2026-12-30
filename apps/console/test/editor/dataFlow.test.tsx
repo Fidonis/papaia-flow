@@ -257,7 +257,7 @@ describe("the data of a model's prompt (pairs)", () => {
     await user.click(insert);
     await user.click(within(box).getByRole("button", { name: new RegExp(`^${pages!.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }));
     expect(input.value).toBe("kunde = Huber\nseiten = ${steps.text.output.pages}");
-    expect(within(box).getByText(`Kommt aus: ${pages!.origin}`)).toBeTruthy();
+    expect(box.querySelector('[id$="-f-input-origin"]')?.textContent).toBe(`Kommt aus: ${pages!.origin}`);
     // Without a row waiting for its value, the picked value gets a row of its own.
     await user.click(insert);
     await user.click(within(box).getByRole("button", { name: new RegExp(`^${pages!.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }));
@@ -284,7 +284,7 @@ describe("the step form in the editor", () => {
     expect(within(picker).getByText("Schritt „Anhang holen“")).toBeTruthy();
     await user.click(within(picker).getByRole("button", { name: /^Datei aus Schritt „Anhang holen“/ }));
     expect((box.querySelector('[id$="-f-artifact"]') as HTMLInputElement).value).toBe("Datei aus Schritt „Anhang holen“");
-    expect(within(box).getByText("Kommt aus: Datei aus Schritt „Anhang holen“")).toBeTruthy();
+    expect(box.querySelector('[id$="-f-artifact-origin"]')?.textContent).toBe("Kommt aus: Datei aus Schritt „Anhang holen“");
     // What the step passes on, and where it is read.
     const outputs = within(box).getByRole("region", { name: "Das liefert dieser Schritt" });
     expect(within(outputs).getByText("verwendet in „Rechnung verstehen“")).toBeTruthy();
