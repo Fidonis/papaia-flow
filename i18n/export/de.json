@@ -9055,6 +9055,16 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.summaryOne",
+    "text": "Durchlaufen: 1 Schritt. Würde senden: {sends}. Nicht erreicht: {open}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summaryFailedOne",
+    "text": "Durchlaufen: 1 Schritt. Er ist fehlgeschlagen.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

@@ -9055,6 +9055,16 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.summaryOne",
+    "text": "Run: 1 step. Would send: {sends}. Not reached: {open}.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.summaryFailedOne",
+    "text": "Run: 1 step. It failed.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"
