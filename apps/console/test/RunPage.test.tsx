@@ -170,7 +170,7 @@ describe("RunPage", () => {
     expect(alert.querySelector('[data-pk-part="id"]')?.textContent).toBe("Kennung: FLOW-IDENTITY-SUBJECT-REFUSED 4bf92f3577b34da6a3ce929d0e0e4736");
   });
 
-  it("names the time limit of an expression and starts the run again when no step ran (#242)", async () => {
+  it("names the time limit of an expression and starts the run again when no step ran (issue 242)", async () => {
     const problem = { code: "FLOW-STEP-FAILED", attempts: 0, next: "resume", step: "ablegen", reason: "FLOW-EXPR-TIMEOUT" } as const;
     shown({ kind: "found", run: run({ state: "failed", problem, steps: [], actions: ["resume"], traceId: "4bf92f3577b34da6a3ce929d0e0e4736" }) });
     const alert = await screen.findByRole("alert");

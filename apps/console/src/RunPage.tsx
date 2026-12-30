@@ -154,7 +154,7 @@ function runProblem(lang: Language, run: Run, named: Named): ErrorParts | null {
     };
   }
   if (found.reason?.startsWith("FLOW-EXPR-") === true) {
-    // The expression belongs to a step that was never started (#242).
+    // The expression belongs to a step that was never started (issue 242).
     const step = named(found.step);
     return {
       what: text(
