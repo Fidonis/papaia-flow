@@ -17,6 +17,7 @@ process and without a database.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import json
 import logging
@@ -40,6 +41,7 @@ from test_trial_sign_in import ANNA, BEN, NONCE, REDIRECT, VERIFIER, Redeemer, S
 
 from papaia_flow_contract.context import ContextAssertions, ContextVerifier
 from papaia_flow_contract.registry import Target
+from papaia_flow_contract.spec import run_context_valid
 from papaia_flow_contract.tls import Peer
 from papaia_flow_engine.interface import Claim, StepPlan
 from papaia_flow_interpreter.evaluator import Evaluator
@@ -991,3 +993,47 @@ async def test_a_reading_rest_action_of_a_catalog_link_gets_its_address() -> Non
     assert job["address"] == "https://paperless-api:8443"
     assert job["call"]["config"]["input"]["data_class"] == "internal"
     assert (job["kind"], job["effect"]) == (KIND, "read")
+
+
+# -- the context of the run for a provider that declares it (ADR 0230) ----------------------
+
+
+@pytest.mark.parametrize("declares", [True, False])
+@sync
+async def test_a_declaring_provider_sees_that_a_call_belongs_to_a_test_run(
+    declares: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    manifest = json.loads(json.dumps(MANIFEST))
+    if declares:
+        manifest["spec"]["run_context"] = True
+
+    class Declared(Registry):
+        async def target(self, provider: str) -> Target:
+            return dataclasses.replace(await super().target(provider), approved_manifest=manifest)
+
+    reads, custody, _ = _reads()
+    reads.registry = Declared()
+    trial_id = await _open(custody)
+    await reads.handlers()["trial_read"](_args(trial_id))
+    await reads.handlers()["trial_read"](
+        _args(
+            trial_id,
+            identity_kind="service",
+            identity=ACCOUNT,
+            service_accounts=[ACCOUNT],
+        )
+    )
+    with caplog.at_level(logging.DEBUG):
+        jobs = [await reads.claim("worker/default/w1") for _ in range(2)]
+    blocks = [job.get("run_context") for job in jobs if job is not None]
+    if not declares:
+        assert blocks == [None, None]
+        return
+    # No run record, no chain and no event: only what is there is stated.
+    common = {"workflow": "application", "version": "sha256:" + "a" * 64, "test": True}
+    assert blocks == [
+        {**common, "identity": {"kind": "person", "subject": ANNA}},
+        {**common, "identity": {"kind": "service", "subject": ACCOUNT}},
+    ]
+    assert all(run_context_valid(block) for block in blocks)
+    assert ANNA not in caplog.text

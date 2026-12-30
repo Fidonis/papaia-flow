@@ -119,7 +119,8 @@ async def read(data: ReadInput, call: Call) -> Reading:
   Klasse über Wiederholungen. Schreiben Sie nie Geheimnisse oder
   personenbezogene Daten in die Meldung.
 - **`call`** enthält `execution_id`, `idempotency_key`, `deadline` und
-  `connection` (`config` und, nach dem Einlösen, `secrets`).
+  `connection` (`config` und, nach dem Einlösen, `secrets`) sowie
+  `run_context`, wenn Ihr Manifest ihn verlangt (siehe unten).
 
 ### Verbindungen und Geheimnisse
 
@@ -146,6 +147,121 @@ löst sie bei flow-ingress mit dem Zertifikatsschlüssel des Anbieters ein. Ihre
 Funktion findet die Werte in `call["connection"]["secrets"]`. Sie werden nie
 protokolliert, nie gespeichert und sind nie Teil einer Antwort: Das SDK
 ersetzt jeden Geheimniswert in einer Antwort durch `[redacted]`.
+
+### Der Lauf, zu dem ein Aufruf gehört
+
+Ein Anbieter, der Daten eines einzelnen Ereignisses hält, zum Beispiel den
+Absender einer Nachricht, muss womöglich prüfen, ob der aufrufende Lauf sie
+haben darf. Eine Referenz in der Eingabe belegt das nicht: Jedes aktive
+Abonnement erhält das Ereignis, und ein anderer Ablauf kann dieselbe Referenz
+nennen. Geben Sie dann an, dass Sie den Kontext des Laufs brauchen (ADR 0230):
+
+```python
+from papaia_flow_sdk import run_context
+
+provider = Provider("desk", vendor="...", run_context=True)
+
+
+@provider.action(effect="send", retry="idempotent")
+async def reply(data: Reply, call: Call) -> Sent:
+    run = run_context(call)
+    message = await store.get(data.reference)
+    event = run.event
+    if event is None or (event.origin, event.id) != ("provider:desk", message.event_id):
+        raise ActionFailure("forbidden", "not the event of this run")
+    ...
+```
+
+Das Manifest enthält dann `spec.run_context: true`, und jeder Aufruf einer
+Aktion enthält:
+
+```json
+"run_context": {
+  "workflow": "inbox-reply",
+  "version": "sha256:5e8c...",
+  "identity": {"kind": "service", "subject": "svc-flow-events"},
+  "run": 4711,
+  "first_run": 4702,
+  "event": {
+    "origin": "provider:desk",
+    "provider": "desk",
+    "type": "x.desk.message.v1",
+    "subscription": "inbox-reply.incoming",
+    "id": "m-2026-118"
+  },
+  "test": false
+}
+```
+
+- Flow füllt ihn aus den eigenen Aufzeichnungen. Eine Definition oder eine
+  Eingabe kann ihn nicht setzen; ein Feld `run_context` in der Eingabe ist
+  Eingabe.
+- `identity.kind` ist `person` oder `service`. Das Subject einer Person ist
+  ein **personenbezogenes Datum**: Protokollieren Sie es nicht, schreiben Sie
+  es in keine Fehlermeldung, und bewahren Sie es nur so lange auf wie nötig.
+  Geben Sie den Bedarf nur an, wenn Sie ihn haben.
+- `first_run` weicht von `run` ab, wenn eine Person einen fehlgeschlagenen
+  Lauf am fehlgeschlagenen Schritt fortgesetzt hat. Ein solcher Lauf behält
+  das Ereignis seines ersten Laufs. Ein von vorn wiederholter Lauf ist ein
+  neuer Lauf ohne Ereignis.
+- **Vergleichen Sie `event.origin` zusammen mit `event.id`.** Die Kennung
+  eines Ereignisses wählt sein Absender. Ein anderer Absender kann also ein
+  Ereignis mit der Kennung eines Ihrer Ereignisse liefern, und ein Ablauf,
+  der es abonniert hat, bestünde eine Prüfung der Kennung allein. Die
+  Herkunft hält Flow bei der Annahme des Ereignisses fest:
+
+  | Das Ereignis kommt von | `event.origin` | `event.provider` | `event.type` |
+  |---|---|---|---|
+  | einem Anbieter mit eigenem Manifest | `provider:desk` | `desk` | der Typ des Ereignisses: `x.desk.message.v1` |
+  | einem Eintrag des Plattformkatalogs | `catalog:probe.items` (die Kennung des Eintrags) | `probe_items` | der erklärte Ereignisname: `item.added` |
+  | dem Abschnitt `flow:` eines Add-ons | `addon:archive-standin` (das Add-on) | `archive_standin` | der erklärte Ereignisname: `document.added` |
+
+  `event.provider` allein genügt nicht: Jedes Zeichen außerhalb von
+  `a-z0-9_` wird zu `_`, die Einträge `a.b` und `a-b` teilen sich also den
+  Anbieter `a_b`. Erhält eine Verknüpfung aus dem Katalog ein Ereignis ohne
+  Kennung des Eintrags (das ältere Signaturprofil), steht dort
+  `link:<Name der Verknüpfung>`; ein solches Ereignis passt zu keinem Eintrag.
+  **Grenze:** Einträge, deren Kennungen sich nur in `.`, `_` und `-`
+  unterscheiden, teilen sich eine Verknüpfung und ihr Signaturgeheimnis.
+  Jeder von ihnen kann also die Kennung des anderen angeben. Wählen Sie eine
+  Kennung, die auch ohne Unterscheidung dieser Zeichen eindeutig bleibt.
+- `event.type` einer Verknüpfung enthält **keine Version**: Version 1 und
+  Version 2 von `item.added` sehen gleich aus. Unterscheiden Sie sie anhand
+  der Daten, die Sie aufbewahrt haben.
+- Kommen Ihre Ereignisse über eine Verknüpfung zu Flow und sind Ihre Aktionen
+  ein eigener Anbieter, vergleichen Sie mit der Herkunft der Verknüpfung,
+  nicht mit dem Namen in Ihrem Manifest. Eine Aktion einer Verknüpfung selbst
+  erhält kein `run_context`: Eine Verknüpfung kann es nicht angeben.
+- Ein Anbieter kann für viele Absender empfangen, etwa der mitgelieferte
+  `webhook`. Seine Herkunft steht dann nicht für einen einzelnen Absender;
+  vergleichen Sie zusätzlich `event.subscription`.
+- `event` fehlt, wenn kein Ereignis eines Abonnements den Lauf gestartet hat:
+  Start von Hand, Formular, Unterablauf, Teil eines Stapellaufs.
+- `test` ist bei einem lesenden Schritt eines Testlaufs wahr. `run`,
+  `first_run` und `event` fehlen dann.
+- Das SDK lehnt einen Aufruf ohne gültigen Kontext mit `auth` und
+  `run_context_missing` ab, bevor Ihre Aktion läuft. Flow sendet keinen,
+  solange die Angabe nicht freigegeben ist: Sie bei einem registrierten
+  Anbieter zu ergänzen, braucht eine Freigabe, auch mit einem signierten
+  neuen Image (Abschnitt 8). Installieren Sie das neue Image nach der
+  Freigabe, sonst werden Aufrufe bis dahin abgelehnt.
+- Kann Flow den Kontext nicht angeben, gibt es keinen Aufruf. Der Schritt
+  schlägt dann fehl, bevor etwas gesendet wird:
+
+  | Klasse | Wann |
+  |---|---|
+  | `identity` | der Lauf nennt keine Identität; der Schritt steht im Dienstabschnitt eines Laufs als aufrufende Person; ein Lauf als aufrufende Person wurde an eine andere Person übergeben |
+  | `run_context` | der erste Lauf der Kette oder das Ereignis ist nicht mehr verzeichnet, oder das Ereignis wurde angenommen, bevor Flow seine Herkunft festhielt |
+
+- Bei einem wiederholten Idempotenzschlüssel gibt das SDK die aufbewahrte
+  Antwort einem Lauf desselben Ablaufs, der zur selben Kette gehört
+  (`first_run`), egal wer ihn fortsetzt, oder unter derselben Identität
+  läuft; nie einem anderen Ablauf. Bewahrt Ihr Code Schlüssel selbst auf,
+  speichern Sie sie mit `workflow` und suchen Sie auch nach `first_run`. Mit
+  der Identität allein wiederholt ein Lauf, den eine andere Person fortsetzt,
+  die Wirkung.
+- Ein Anbieter in einer anderen Sprache prüft das Objekt gegen `RunContext`
+  in `provider-side.v1alpha.yaml`.
 
 ## 4. Auslöser
 
@@ -267,12 +383,16 @@ flow-provider-test https://provider:8443 --level core --action read \
 
 | Stufe | Prüft |
 |---|---|
-| `core` | Gültiges Manifest, Gesundheitszustand, Prüfung der Verbindung, Idempotenz, Frist, Fehlerklassen (ungültige Eingabe scheitert), Abbruch, keine Geheimnisse in Antworten |
+| `core` | Gültiges Manifest, Gesundheitszustand, Prüfung der Verbindung, Idempotenz, Frist, Fehlerklassen (ungültige Eingabe scheitert), Abbruch, keine Geheimnisse in Antworten; mit `run_context` im Manifest auch: Ein Aufruf ohne Kontext scheitert, die Kontexte einer Person, eines fortgesetzten Laufs und eines Ereignisses werden angenommen |
 | `context` | Kontext-Zusicherung von Flow (nur für OIDC-Ressourcen) |
 | `pull` | Positionsmarken, Seiten, Wiederholung ab einer Positionsmarke, ungültige Konfiguration |
 | `async` | Lang laufende Aktionen mit Rückrufen |
 | `back_channel` | Aufträge über den Rückkanal |
 | `stream` | Sitzung, Lease, Stapel, Puffer, Neustart ab der Positionsmarke, `stale_lease` |
+
+Nimmt Ihre Aktion nur ein Ereignis oder einen Ablauf an, den sie kennt,
+nennen Sie ihn mit
+`--run-context '{"event": {"origin": "provider:desk", "provider": "desk", "type": "x.desk.message.v1", "subscription": "s.start", "id": "known"}}'`.
 
 Die Suite bringt für die Stufen, die die Flow-Seite brauchen, einen
 Flow-Ersatz mit. `badprovider` ist ein absichtlich fehlerhafter Anbieter. Mit

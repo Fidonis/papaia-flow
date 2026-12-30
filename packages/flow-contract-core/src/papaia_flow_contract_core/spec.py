@@ -107,6 +107,25 @@ def manifest_errors(manifest: Any) -> list[str]:
     return errors
 
 
+def declares_run_context(manifest: Any) -> bool:
+    """Whether the manifest asks for the context of the run (ADR 0230)."""
+    spec = manifest.get("spec") if isinstance(manifest, dict) else None
+    return isinstance(spec, dict) and spec.get("run_context") is True
+
+
+@cache
+def _run_context_validator() -> Draft202012Validator:
+    return Draft202012Validator(
+        resolve("#/components/schemas/RunContext", "provider-side.v1alpha.yaml")
+    )
+
+
+def run_context_valid(block: Any) -> bool:
+    """Whether ``block`` is a ``run_context`` of the contract. No error text:
+    it would quote the subject."""
+    return _run_context_validator().is_valid(block)
+
+
 def manifest_digest(manifest: Any) -> str:
     """Digest of the canonical JSON form of a manifest (AR-34, AR-56)."""
     return "sha256:" + hashlib.sha256(canonical(manifest)).hexdigest()

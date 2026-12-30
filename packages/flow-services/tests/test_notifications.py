@@ -223,6 +223,32 @@ def test_a_transient_channel_failure_is_retried_and_one_message_arrives(
     run(body())
 
 
+def test_a_delivery_to_a_provider_that_asks_for_the_run_is_not_sent(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """A message goes as the identity of the notifications, not as the run, so
+    there is no context of a run to state (ADR 0230)."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator, connections=_in_force) as r:
+            smtp, clock = Smtp(), Clock()
+            await _setup(r, smtp, clock)
+            declared = {**mail.MANIFEST, "spec": {**mail.MANIFEST["spec"], "run_context": True}}
+            await r.registry.register(declared, endpoint="https://127.0.0.1:9", trust="platform")
+            await person(r.env.pool, "P-anna", mail_to="anna@example.org")
+            run_id = await r.start(_tell())
+            worker = await r.worker(notifications=True)
+            assert await r.until(worker, run_id, DONE) == "succeeded"
+            await _deliver(worker, clock)
+            assert smtp.calls == 0
+            rows = {d["channel"]: d["error"] for d in await r.env.pool.fetch(DELIVERIES)}
+            assert rows == {"mail": "run_context", "tasklist": None}
+
+    run(body())
+
+
 def test_an_undeliverable_message_stays_on_the_task_list_and_is_listed_as_failed(
     dsn: str,  # noqa: F811
     tmp_path: Path,

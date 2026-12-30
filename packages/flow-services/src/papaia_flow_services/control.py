@@ -840,6 +840,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         notifications=outbox,
         notification_pools=wiring.notification_pools(env),
         halt=halt,
+        run_holder=AccessStore(pool).run_holder,
     )
 
     async def account_locked(run_id: int, account: str) -> None:

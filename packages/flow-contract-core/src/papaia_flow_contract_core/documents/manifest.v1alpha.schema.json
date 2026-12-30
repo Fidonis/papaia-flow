@@ -43,6 +43,10 @@
             "secrets": {"type": "array", "items": {"$ref": "#/$defs/name"}, "uniqueItems": true}
           }
         },
+        "run_context": {
+          "description": "true: the provider needs the context of the run. Flow then adds `run_context` to every action call: workflow, version, identity (with the subject of a person), run and first run of its chain, and the event that started it. Absent or false: the calls carry none. Approved with the registration; covered by no capability hash.",
+          "type": "boolean"
+        },
         "triggers": {"type": "array", "items": {"$ref": "#/$defs/trigger"}, "maxItems": 200},
         "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}, "maxItems": 200},
         "egress": {

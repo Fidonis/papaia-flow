@@ -12,6 +12,7 @@ from papaia_flow_sdk.buffer import Buffer, BufferFullError, DiskBuffer
 from papaia_flow_sdk.client import EventTooLargeError, FlowClient, StaleLeaseError
 from papaia_flow_sdk.compaction import Compactor, FilterError
 from papaia_flow_sdk.provider import Call, Item, Page, PollRequest, Provider, Subscription
+from papaia_flow_sdk.runs import RunActor, RunContext, StartEvent, run_context
 from papaia_flow_sdk.schema import SchemaError, schema_of
 from papaia_flow_sdk.stream import StreamBridge
 from papaia_flow_sdk.telemetry import TELEMETRY, ProviderTelemetry
@@ -34,12 +35,16 @@ __all__ = [
     "PollRequest",
     "Provider",
     "RedemptionError",
+    "RunActor",
+    "RunContext",
     "SchemaError",
     "SecretRedeemer",
     "StaleLeaseError",
+    "StartEvent",
     "StreamBridge",
     "Subscription",
     "event_ids",
     "provider_app",
+    "run_context",
     "schema_of",
 ]

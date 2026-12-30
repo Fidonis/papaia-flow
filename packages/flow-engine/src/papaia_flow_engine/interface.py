@@ -368,6 +368,9 @@ class RunView:
     # Held after the retries of its step (FL-41, ADR 0157): a person continues it.
     # Takes precedence over ``hold_cause`` in the run view.
     held: bool = False
+    # What started the run: the sequence of its event, and its start key.
+    trigger_event: int | None = None
+    start_key: str | None = None
 
 
 @dataclass(frozen=True)

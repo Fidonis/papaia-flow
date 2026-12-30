@@ -107,7 +107,8 @@ async def read(data: ReadInput, call: Call) -> Reading:
   may or may not have happened). Flow decides retries from the class. Never
   put secrets or personal data in the message.
 - **`call`** carries `execution_id`, `idempotency_key`, `deadline` and
-  `connection` (`config` and, after redemption, `secrets`).
+  `connection` (`config` and, after redemption, `secrets`), and
+  `run_context` when your manifest declares it (see below).
 
 ### Connections and secrets
 
@@ -161,6 +162,110 @@ call refused: action=write_file class=auth reason=secret_unredeemable
 A refusal by your own function with the class `auth` or `forbidden` is
 logged the same way with `reason=action`. The run page shows the reason
 next to the error class.
+
+### The run a call belongs to
+
+A provider that holds data of one event, for example the sender of a
+message, may need to check that the calling run may have it. A reference in
+the input does not show that: every active subscription gets the event, and
+another workflow can name the same reference. Declare that you need the
+context of the run (ADR 0230):
+
+```python
+from papaia_flow_sdk import run_context
+
+provider = Provider("desk", vendor="...", run_context=True)
+
+
+@provider.action(effect="send", retry="idempotent")
+async def reply(data: Reply, call: Call) -> Sent:
+    run = run_context(call)
+    message = await store.get(data.reference)
+    event = run.event
+    if event is None or (event.origin, event.id) != ("provider:desk", message.event_id):
+        raise ActionFailure("forbidden", "not the event of this run")
+    ...
+```
+
+The manifest then has `spec.run_context: true`, and every action call has:
+
+```json
+"run_context": {
+  "workflow": "inbox-reply",
+  "version": "sha256:5e8c...",
+  "identity": {"kind": "service", "subject": "svc-flow-events"},
+  "run": 4711,
+  "first_run": 4702,
+  "event": {
+    "origin": "provider:desk",
+    "provider": "desk",
+    "type": "x.desk.message.v1",
+    "subscription": "inbox-reply.incoming",
+    "id": "m-2026-118"
+  },
+  "test": false
+}
+```
+
+- Flow fills it from its own records. A definition or an input cannot set
+  it; a field `run_context` in the input is input.
+- `identity.kind` is `person` or `service`. The subject of a person is
+  **personal data**: do not log it, do not put it into an error message, and
+  keep it only as long as you need it. Declare the need only if you have it.
+- `first_run` differs from `run` when a person continued a failed run at its
+  failed step. Such a run keeps the event of its first run. A run repeated
+  from the start is a new run without an event.
+- **Compare `event.origin` with `event.id`.** The sender of an event chooses
+  its id, so another sender can deliver an event with the id of one of yours,
+  and a workflow subscribed to it would pass a check of the id alone. The
+  origin is recorded when Flow accepts the event:
+
+  | The event comes from | `event.origin` | `event.provider` | `event.type` |
+  |---|---|---|---|
+  | a provider with its own manifest | `provider:desk` | `desk` | the type of the event: `x.desk.message.v1` |
+  | an entry of the platform catalog | `catalog:probe.items` (the entry id) | `probe_items` | the declared event name: `item.added` |
+  | the `flow:` section of an add-on | `addon:archive-standin` (the add-on) | `archive_standin` | the declared event name: `document.added` |
+
+  `event.provider` alone is not enough: every character outside `a-z0-9_`
+  becomes `_`, so the entries `a.b` and `a-b` share the provider `a_b`. A
+  catalog link that gets an event without its entry id (the older signature
+  profile) states `link:<link name>`; such an event matches no entry.
+  **Limit:** entries whose ids differ only in `.`, `_` and `-` share one link
+  and its signing secret, so each of them can state the id of the other.
+  Choose an entry id that stays unique without these characters.
+- `event.type` of a link carries **no version**: version 1 and version 2 of
+  `item.added` look the same. Tell them apart by the data you kept.
+- If your events reach Flow over a link and your actions are a provider of
+  their own, compare with the origin of the link, not with the name in your
+  manifest. An action of a link itself gets no `run_context`: a link has no
+  place to declare it.
+- One provider may receive for many senders, such as the shipped `webhook`.
+  Its origin is then not one sender; compare `event.subscription` as well.
+- `event` is absent when no event of a subscription started the run: a start
+  by hand, a form, a subflow, a chunk of a batch.
+- `test` is true for a reading step of a test run. `run`, `first_run` and
+  `event` are then absent.
+- The SDK refuses a call without a valid context with `auth` and
+  `run_context_missing` before your action runs. Flow sends none until the
+  declaration is approved: adding it to a registered provider is a change
+  that needs an approval, also with a signed new image (section 8). Install
+  the new image after the approval, or expect refused calls until then.
+- Flow makes no call when it cannot state the context. The step then fails
+  before anything is sent:
+
+  | Class | When |
+  |---|---|
+  | `identity` | the run names no identity; the step stands in the service section of a run as the caller; a run as the caller was handed over to another person |
+  | `run_context` | the first run of the chain or the event is no longer on record, or the event was accepted before Flow recorded its origin |
+
+- For a repeated idempotency key the SDK gives the kept answer to a run of
+  the same workflow that belongs to the same chain (`first_run`), whoever
+  continues it, or acts as the same identity; never to another workflow. If
+  your code keeps keys itself, keep them with `workflow` and find them by
+  `first_run` too. With the identity alone, a run that another person
+  continues repeats the effect.
+- A provider in another language checks the object against `RunContext` in
+  `provider-side.v1alpha.yaml`.
 
 ## 4. Triggers
 
@@ -276,12 +381,15 @@ flow-provider-test https://provider:8443 --level core --action read \
 
 | Level | Checks |
 |---|---|
-| `core` | Manifest valid, health, connection check, idempotency, deadline, error classes (invalid input fails), cancel, no secrets in answers |
+| `core` | Manifest valid, health, connection check, idempotency, deadline, error classes (invalid input fails), cancel, no secrets in answers; with `run_context` in the manifest also: a call without a context fails, the contexts of a person, a continued run and an event are accepted |
 | `context` | Context assertion of Flow (only for OIDC resources) |
 | `pull` | Positions, pages, repeat from a position, invalid configuration |
 | `async` | Long-running actions with callbacks |
 | `back_channel` | Jobs over the back channel |
 | `stream` | Session, lease, batches, buffer, restart from the marker, `stale_lease` |
+
+If your action accepts only an event or a workflow it knows, name them with
+`--run-context '{"event": {"origin": "provider:desk", "provider": "desk", "type": "x.desk.message.v1", "subscription": "s.start", "id": "known"}}'`.
 
 The suite brings a Flow stand-in for the levels that need the Flow side.
 `badprovider` is a deliberately faulty provider. Use it to see what a

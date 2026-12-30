@@ -315,7 +315,24 @@ class LinkReceiver:
             problem = link.schema_problem(schema, envelope.get("data"))
             if problem is not None:
                 raise _quarantined("schema", problem)
-        return await self._deliver(addon, row["provider"], declared, envelope)
+        return await self._deliver(
+            addon, row["provider"], declared, envelope, self._origin(row, declared, body)
+        )
+
+    @staticmethod
+    def _origin(row: asyncpg.Record, declared: dict[str, Any], body: Any) -> str:
+        """The sender of a checked event by its unreduced name (ADR 0230). The
+        link name does not tell entries ``a.b`` and ``a-b`` or an add-on
+        ``a-b`` apart; the entry id on the wire and the kind do. A delivery to
+        a catalog link that does not state its entry (the profile before the
+        platform's event contract) is named by the link only."""
+        addon = str(row["addon"])
+        if not _of_catalog(row):
+            return f"addon:{addon}"
+        entry = None
+        if declared["format"] == "cloudevents":
+            entry = _entry_of(row["approved_declaration"], body.get("source"))
+        return f"catalog:{entry}" if entry is not None else f"link:{addon}"
 
     @staticmethod
     def _cloudevent(
@@ -367,7 +384,12 @@ class LinkReceiver:
         return out
 
     async def _deliver(
-        self, addon: str, provider: str, declared: dict[str, Any], envelope: dict[str, Any]
+        self,
+        addon: str,
+        provider: str,
+        declared: dict[str, Any],
+        envelope: dict[str, Any],
+        origin: str,
     ) -> Answer:
         """One envelope per active subscription; each has its own source, so
         deduplication, rate limit and backlog stay per subscription."""
@@ -387,7 +409,9 @@ class LinkReceiver:
                 "flowlink": addon,
             }
             try:
-                delivery = await self.ingress.deliver(None, sub["id"], sub["epoch"], [event])
+                delivery = await self.ingress.deliver(
+                    None, sub["id"], sub["epoch"], [event], origin=origin
+                )
             except TooLargeError as exc:
                 raise _quarantined("rejected", exc.reason) from exc
             except BackpressureError:

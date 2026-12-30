@@ -75,6 +75,9 @@ CheckHandler = Callable[[dict[str, Any]], Awaitable[None]]
 
 # Reason codes of a refused redemption (the ``message`` of the answer).
 NO_REDEEMER = "secret_unredeemable"
+# A provider that declares the context of the run got a call without a valid
+# one (ADR 0230): as long as the declaration is not approved, Flow sends none.
+RUN_CONTEXT_MISSING = "run_context_missing"
 REDEMPTION_REFUSED = "redemption_refused"
 REDEMPTION_UNAVAILABLE = "redemption_unavailable"
 REDEMPTION_UNREACHABLE = "redemption_unreachable"
@@ -256,6 +259,31 @@ async def _traced(
     return answer, keep
 
 
+def _run_missing(call: dict[str, Any], *, wanted: bool) -> bool:
+    """Whether a provider that declares the context of the run got a call
+    without a valid one; a provider that does not declare it never sees one."""
+    if wanted:
+        return not spec.run_context_valid(call.get("run_context"))
+    call.pop("run_context", None)
+    return False
+
+
+def _scopes(name: str, key: str, call: dict[str, Any]) -> tuple[str, ...]:
+    """Where the answer for ``key`` is kept and looked for. Without a run
+    context the action and the key; with one (ADR 0230) the chain of the run,
+    so that a run another person continues finds the answer of the first
+    attempt, then the workflow with the identity. Another workflow that names
+    the same key finds neither."""
+    block = call.get("run_context")
+    if not isinstance(block, dict):
+        return (name + "\x00" + key,)
+    workflow, identity = block["workflow"], block["identity"]
+    asked: list[list[Any]] = [["identity", workflow, identity["kind"], identity["subject"]]]
+    if "first_run" in block:
+        asked.insert(0, ["chain", workflow, block["first_run"]])
+    return tuple("\x00".join((name, key, json.dumps(who))) for who in asked)
+
+
 def provider_app(  # noqa: PLR0915 - one closure per route
     manifest: dict[str, Any],
     *,
@@ -296,6 +324,14 @@ def provider_app(  # noqa: PLR0915 - one closure per route
     says so, ADR 0180) is answered only for an action the manifest declares
     as ``read``; any other is refused with ``forbidden`` before a handler runs.
 
+    A manifest with ``run_context: true`` (ADR 0230) gets the context of the
+    run with every call; a call without a valid one is refused with ``auth``
+    and ``run_context_missing`` before a handler runs. The handler reads it with
+    :func:`papaia_flow_sdk.runs.run_context`. The answers kept for a
+    repeated idempotency key are then kept per workflow, for the chain of the
+    run and for the identity. A
+    provider that does not declare it never sees one.
+
     ``forward_bearer`` hands the bearer token of the call to the handler as
     ``call["bearer"]``, for a provider that acts at its target system with the
     run's identity (the MCP bridge, ADR 0075). Like a secret it is redacted
@@ -312,6 +348,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
     reading = {a["name"] for a in manifest["spec"].get("actions", []) if a.get("effect") == "read"}
     if set(actions) != declared:
         raise ValueError(f"handlers {sorted(actions)} differ from the manifest {sorted(declared)}")
+    wants_run = spec.declares_run_context(manifest)
     executions: dict[str, _Execution] = {}
     by_key: dict[str, str] = {}
     draining = False
@@ -369,9 +406,12 @@ def provider_app(  # noqa: PLR0915 - one closure per route
         ):
             # A test run never writes, sends or deletes (FLO-06-A1, ADR 0180).
             return _refused(name, "forbidden", "test_run", "test run", 403)
-        scoped = name + "\x00" + key
-        if scoped in by_key:
-            return JSONResponse(executions[by_key[scoped]].answer)
+        if _run_missing(call, wanted=wants_run):
+            return _refused(name, "auth", RUN_CONTEXT_MISSING)
+        scopes = _scopes(name, key, call)
+        for scoped in scopes:
+            if scoped in by_key:
+                return JSONResponse(executions[by_key[scoped]].answer)
         if draining:
             return _refused(name, "retryable", "draining", status=503)
         execution_id = str(call.get("execution_id", ""))
@@ -412,7 +452,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
         answer = _scrub({**answer, "execution_id": execution_id}, secret_values)
         executions[execution_id] = _Execution(answer, scoped)
         if keep:
-            by_key[scoped] = execution_id
+            by_key.update(dict.fromkeys(scopes, execution_id))
         return JSONResponse(answer)
 
     async def get_execution(request: Request) -> Response:

@@ -210,12 +210,94 @@ components:
               ref: {type: string}
               token: {type: string}
         connection: {$ref: "#/components/schemas/Connection"}
+        run_context: {$ref: "#/components/schemas/RunContext"}
         callback:
           type: object
           required: [url, token]
           properties:
             url: {type: string, format: uri}
             token: {type: string}
+    RunContext:
+      description: >-
+        The run a call belongs to, only for a provider whose approved manifest
+        declares `spec.run_context: true`; every action call to it carries the
+        block. flow-control fills it from its own records, never from the
+        definition or the input: a value of the same name in `input` is input.
+        `identity.subject` is personal data when `kind` is `person`: do not
+        log it and do not put it into an error message. A call of a test run
+        (`test: true`) has no run and no event.
+      type: object
+      required: [workflow, version, identity, test]
+      additionalProperties: false
+      properties:
+        workflow: {type: string, minLength: 1, maxLength: 128}
+        version:
+          description: >-
+            Digest of the approved version the run executes; in a test run
+            that of the text under test.
+          type: string
+          minLength: 1
+          maxLength: 128
+        identity:
+          description: Whom the run acts as, as its record names them.
+          type: object
+          required: [kind, subject]
+          additionalProperties: false
+          properties:
+            kind: {enum: [person, service]}
+            subject:
+              description: >-
+                The person as the run record names them, or the service account
+                `svc-flow-<purpose>`.
+              type: string
+              minLength: 1
+              maxLength: 255
+        run: {type: integer, minimum: 1}
+        first_run:
+          description: >-
+            The first run of the chain: a run continued at its failed step
+            names the run the chain began with, every other run itself.
+          type: integer
+          minimum: 1
+        event:
+          description: >-
+            The event that started the first run of the chain; absent when no
+            event of a subscription did. The sender chooses `id`, and another
+            provider may deliver the same one: only `origin` and `id`
+            together name an event.
+          type: object
+          required: [origin, provider, type, subscription, id]
+          additionalProperties: false
+          properties:
+            origin:
+              description: >-
+                The sender by kind and unreduced name, as of the acceptance of
+                the event: `provider:<name>` for a provider with its own
+                manifest, `catalog:<entry id>` for an entry of the platform
+                catalog, `addon:<name>` for the `flow:` section of an add-on,
+                `link:<link name>` when a catalog link got an event that does
+                not state its entry.
+              type: string
+              pattern: "^(provider|catalog|addon|link):[^ ]{1,128}$"
+            provider:
+              description: >-
+                Name of the provider the event was accepted from. For an event
+                over a link of the platform catalog the entry id, over a
+                `flow:` section the add-on name, each with `_` for every
+                character outside `a-z0-9_`. Different senders may share it;
+                compare `origin`.
+              type: string
+              pattern: "^[a-z][a-z0-9_]{0,63}$"
+            type: {type: string, minLength: 1, maxLength: 256}
+            subscription: {type: string, minLength: 1, maxLength: 128}
+            id: {type: string, minLength: 1}
+        test: {type: boolean}
+      if:
+        properties: {test: {const: false}}
+      then:
+        required: [run, first_run]
+      else:
+        properties: {run: false, first_run: false, event: false}
     ActionAnswer:
       type: object
       required: [status]
