@@ -123,6 +123,10 @@ cannot set.
   5). Its blocks keep their types; the REST blocks call for the first time.
 - An entry whose path names a field its input does not require is no
   longer a link (`link.invalid`, reason `source`).
+- The release at install (ADR 0122, ADR 0174) cannot see the address of a
+  REST action of the catalog, so it counts as leaving the installation
+  (`egress:<name>`): such a function stays a proposal until a person
+  releases it.
 - The provider contract's `ActionCall` gains no field: `address`, like
   `internal_target`, is read by the link bridge only.
 - Foreign content stays data (ADR 0159): a value from a trigger or a model
