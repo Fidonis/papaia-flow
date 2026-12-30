@@ -729,7 +729,8 @@
    title wraps in a column of its own, the tags below it. */
 .flow-library-name {
   display: flex;
-  gap: var(--pk-space-1);
+  /* 8 px between the pin and the title link (target gap, WCAG 2.5.8). */
+  gap: var(--pk-space-2);
   align-items: flex-start;
 }
 
