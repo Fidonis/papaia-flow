@@ -451,6 +451,34 @@ describe("saving safely", () => {
     expect(await screen.findByRole("button", { name: "Aktionen für Werte setzen" })).toBeTruthy();
   });
 
+  it("follows a running test run live until it answers (ADR 0226)", async () => {
+    const server = new StandIn("anna");
+    storedIn(server);
+    const step = (state: "succeeded" | "waiting") => ({ step: "set", type: "llm@1", state, writes: false, input: { a: 1 }, output: state === "waiting" ? null : { b: "fertig" }, approval: null, problemClass: null, problemCode: null, read: true });
+    const answers = [
+      { running: true, steps: [step("waiting")] },
+      { running: false, steps: [step("succeeded")] },
+    ];
+    const trialResult = vi.fn(async () => {
+      const next = answers.shift() ?? { running: false, steps: [step("succeeded")] };
+      return {
+        result: { kind: "ok" as const, value: { workflow: "leave", outcome: next.running ? "running" : "succeeded", steps: next.steps, notReached: [] } },
+        input: null,
+        approval: null,
+        running: next.running,
+      };
+    });
+    render(<EditWorkflowPage lang="de" csrf="c" api={server} workflow="leave" trial="r3" trialResult={trialResult} />);
+    const panel = await screen.findByRole("region", { name: /^Probelauf / });
+    expect(within(panel).getByRole("status").textContent).toMatch(/fragt das Modell, seit \d+ s/);
+    expect(within(panel).getByText("Das Modell antwortet gleich.", { exact: false })).toBeTruthy();
+    expect((within(panel).getByRole("button", { name: /Nachspielen/ }) as HTMLButtonElement).disabled).toBe(true);
+    // The page reads again and shows the answer once the walk is done.
+    expect(await within(panel).findByText("fertig", undefined, { timeout: 3000 })).toBeTruthy();
+    expect(within(panel).queryByRole("status")).toBeNull();
+    expect(trialResult).toHaveBeenCalledTimes(2);
+  });
+
   it("says so when the test run was refused, and keeps building", async () => {
     const server = new StandIn("anna");
     storedIn(server);

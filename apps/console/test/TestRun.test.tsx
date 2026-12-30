@@ -219,6 +219,21 @@ describe("TestRunPage", () => {
     });
     const gone = vi.fn(async (_path: string) => new Response(JSON.stringify({ code: "FLOW-API-NOT-FOUND" }), { status: 404 }));
     expect(await testRunResult("r-3", gone)).toBeNull();
+    // ADR 0226: a running test run answers with its steps so far, the waiting one running.
+    const walking = vi.fn(async (_path: string) =>
+      new Response(
+        JSON.stringify({
+          running: true,
+          progress: { steps: [{ step: "frag", type: "llm@1", state: "running", output: null }], not_reached: [] },
+          input: { a: 1 },
+          approval: "approved",
+        }),
+        { status: 200 },
+      ),
+    );
+    const live = await testRunResult("r-4", walking);
+    expect(live?.running).toBe(true);
+    expect(live?.result.kind === "ok" && live.result.value.steps.map((s) => [s.step, s.state, s.type])).toEqual([["frag", "waiting", "llm@1"]]);
     expect(await testRunResult("../x", fetcher)).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(1);
   });

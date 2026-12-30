@@ -5975,6 +5975,31 @@
     "kind": "text"
   },
   {
+    "key": "console.trial.live",
+    "text": "Läuft … {n} Schritte erledigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.liveStep",
+    "text": "Läuft: „{step}“ seit {seconds} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.liveModel",
+    "text": "„{step}“ fragt das Modell, seit {seconds} s",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pending",
+    "text": "Die Antwort steht noch aus.",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.pendingModel",
+    "text": "Das Modell antwortet gleich.",
+    "kind": "text"
+  },
+  {
     "key": "console.trial.withheld",
     "text": "Der Schritt hat geantwortet. Ihre Rolle sieht aber keine Inhalte von Läufen; die Antwort ist ausgeblendet.",
     "kind": "text"

@@ -26,6 +26,8 @@ file mirrors the published releases.
   (ADR 0227). An example workflow gives an order of a Studio app to a
   driver (`docs/examples/assign-entry.workflow.yaml`).
 
+- The editor and the test page follow a test run live: the running step pulses on the canvas, says how long it has been running, and the steps appear as they answer (ADR 0226).
+
 - Test run: a model step (`llm@1`) asks the model, and the step shows its
   answer. flow-control checks the route of the model for the data class of
   the draft and caps the answer at 2000 tokens; `llm.tools@1` stays refused,

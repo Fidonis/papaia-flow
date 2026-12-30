@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
+import { TRIAL_POLL_MS } from "./trialPoll";
 import { text, type TextKey } from "./i18n";
 import { validationMessage } from "./i18n/validation";
 import { Alert, Badge, ErrorBlock, Help, HelpLabel, Loading, Message } from "./kit";
@@ -523,18 +524,28 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
       return undefined;
     }
     let live = true;
-    void trialResult(trial).then((outcome) => {
-      if (!live || outcome === null) {
-        return;
-      }
-      if (outcome.result.kind === "ok") {
-        setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval, real: isReal(workflow) });
-      } else {
-        setTrialRefused(true);
-      }
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // While the test run walks, its steps so far are read again and again,
+    // so the canvas follows it live (ADR 0226).
+    const follow = () => {
+      void trialResult(trial).then((outcome) => {
+        if (!live || outcome === null) {
+          return;
+        }
+        if (outcome.result.kind === "ok") {
+          setShown({ trial: outcome.result.value, input: outcome.input, approval: outcome.approval, real: isReal(workflow), running: outcome.running === true });
+          if (outcome.running === true) {
+            timer = setTimeout(follow, TRIAL_POLL_MS);
+          }
+        } else {
+          setTrialRefused(true);
+        }
+      });
+    };
+    follow();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [trial, trialResult]);
   // Whether the editor's list shows a finding that blocks the submission.

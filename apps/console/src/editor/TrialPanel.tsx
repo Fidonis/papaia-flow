@@ -20,6 +20,8 @@ export interface TrialShown {
   readonly approval: "approved" | "rejected" | null;
   /** The trial run took the input of a real run (#63); nothing of it is kept as test data. */
   readonly real?: boolean;
+  /** The test run still walks; the page follows it live (ADR 0226). */
+  readonly running?: boolean;
 }
 
 const STATE: Readonly<Record<TrialState, readonly [TextKey, Tone, string]>> = {
@@ -60,7 +62,8 @@ export function trialMarks(lang: Language, trial: Trial, replay: number | null, 
       return;
     }
     const id = idOf(step.step);
-    const current = replay === null ? inspected === id : index === replay;
+    // While a step runs it is the current one, unless another one is open.
+    const current = replay === null ? inspected === id || (inspected === null && step.state === "waiting") : index === replay;
     out.set(id, { state: step.state, label: stateLabel(lang, step), current });
   });
   if (replay === null) {
@@ -152,6 +155,10 @@ function Detail({
           <h4>{text(lang, "trial.output")}</h4>
           {step.state === "would_send" || step.state === "no_sample" ? (
             <p className="flow-trial-empty">{text(lang, "trial.nothing")}</p>
+          ) : step.state === "waiting" ? (
+            <p className="flow-trial-empty flow-trial-pending">
+              <Icon name="loader" size="sm" spin /> {text(lang, step.type === "llm@1" ? "trial.pendingModel" : "trial.pending")}
+            </p>
           ) : step.withheld === true ? (
             <p className="flow-trial-empty">{text(lang, "trial.withheld")}</p>
           ) : (
@@ -187,6 +194,23 @@ function KeepButton({ lang, onKeep }: { readonly lang: Language; readonly onKeep
   );
 }
 
+/** Whole seconds since the step `key` began to run here; 0 for none. */
+function useSince(key: string | null): number {
+  const [start, setStart] = useState<{ key: string | null; at: number }>({ key, at: Date.now() });
+  const [now, setNow] = useState(Date.now());
+  if (start.key !== key) {
+    setStart({ key, at: Date.now() });
+  }
+  useEffect(() => {
+    if (key === null) {
+      return undefined;
+    }
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [key]);
+  return key === null ? 0 : Math.max(0, Math.floor((now - start.at) / 1000));
+}
+
 export interface TrialPanelProps {
   readonly lang: Language;
   readonly shown: TrialShown;
@@ -206,7 +230,7 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
   const { trial } = result;
   // Real data never becomes test data: not after a live read anywhere in the
   // walk (later steps derive from it) and not from the input of a real run.
-  const keeping = onKeep !== undefined && result.real !== true && !trial.steps.some((s) => s.read === true);
+  const keeping = onKeep !== undefined && result.real !== true && result.running !== true && !trial.steps.some((s) => s.read === true);
   const id = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The replay moves on by itself until the last step, then hands back.
@@ -232,6 +256,9 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
     return () => clearTimeout(timer.current);
   }, [replay, trial, onReplay, onInspect]);
 
+  const running = result.running === true;
+  const waitingStep = trial.steps.find((s) => s.state === "waiting");
+  const since = useSince(waitingStep === undefined ? null : waitingStep.step);
   const failed = trial.steps.filter((s) => s.state === "failed").length;
   const sends = trial.steps.filter((s) => s.state === "would_send").length;
   const lastStep = trial.steps.at(-1);
@@ -255,11 +282,19 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
     ...trial.notReached.map((step) => ({ id: idOf(step), step: null })),
   ];
   // While the replay runs, the band follows the step it stands at.
-  const shownId = replay === null ? inspected : (ordered[replay]?.id ?? inspected);
+  const shownId = replay === null ? (inspected ?? (running && waitingStep !== undefined ? idOf(waitingStep.step) : null)) : (ordered[replay]?.id ?? inspected);
   const open = ordered.find((o) => o.id === shownId) ?? null;
   const lastReached = trial.steps.at(-1);
   const endedAt = lastReached === undefined ? null : label(idOf(lastReached.step));
   const list = useRef<HTMLOListElement>(null);
+  // When the followed test run has answered, its last step stands open.
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (wasRunning.current && !running && inspected === null && lastReached !== undefined) {
+      onInspect(idOf(lastReached.step));
+    }
+    wasRunning.current = running;
+  }, [running, inspected, lastReached, onInspect]);
   // The chosen step stays in view in the list; at the start the list shows its first step.
   useEffect(() => {
     const current = list.current?.querySelector<HTMLElement>("[aria-current]");
@@ -273,7 +308,17 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
     <section className="flow-trial-panel" aria-labelledby={`${id}-title`} data-outcome={failed > 0 ? "failed" : "ok"}>
       <header className="flow-trial-head">
         <h2 id={`${id}-title`}>
-          <Badge text={text(lang, "trial.label")} tone="info" /> {summary}
+          <Badge text={text(lang, "trial.label")} tone="info" />{" "}
+          {running ? (
+            <span className="flow-trial-live" role="status">
+              <Icon name="loader" size="sm" spin />{" "}
+              {waitingStep === undefined
+                ? text(lang, "trial.live", { n: String(trial.steps.length) })
+                : text(lang, waitingStep.type === "llm@1" ? "trial.liveModel" : "trial.liveStep", { step: label(idOf(waitingStep.step)), seconds: String(since) })}
+            </span>
+          ) : (
+            summary
+          )}
         </h2>
         <p className="flow-trial-note">{text(lang, "trial.nothingWritten")}</p>
         <div className="flow-trial-actions">
@@ -281,7 +326,7 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
             type="button"
             className={classes.btn}
             data-pk-variant="secondary"
-            disabled={trial.steps.length === 0}
+            disabled={trial.steps.length === 0 || running}
             onClick={() => onReplay(replay === null ? 0 : null)}
           >
             <Icon name={replay === null ? "refresh-cw" : "close"} size="sm" />

@@ -30,7 +30,7 @@ from starlette.routing import Route
 from test_console import IDP, KEY, KID, URL, console_jwks, write_console
 
 from papaia_flow_contract_core.context import ContextAssertions
-from papaia_flow_services import platform_audit
+from papaia_flow_services import platform_audit, trial
 from papaia_flow_services.console import CSRF_HEADER, Console, ConsoleConfig
 from papaia_flow_services.exchange import KeycloakExchange
 from papaia_flow_services.oidc import Jwks, OidcVerifier, TokenError
@@ -102,6 +102,10 @@ class Rig:
         return await browser.post("/auth/test-run", json=body, headers=sent)
 
 
+# Set to hold the next walk of the stand-in until the event is set.
+HOLD: list[asyncio.Event] = []
+
+
 def _stand_in_api(jwks: Jwks, custody: TrialCustody, calls: list[dict[str, Any]]) -> Starlette:
     """The test-run route as flow-api checks it: the person's session token."""
     verifier = OidcVerifier(ISSUER, "flow", jwks)
@@ -127,6 +131,17 @@ def _stand_in_api(jwks: Jwks, custody: TrialCustody, calls: list[dict[str, Any]]
                 "trials": list(custody._held),  # noqa: SLF001
             }
         )
+        if HOLD:
+            # A walk that waits for a read: the page sees it running (ADR 0226).
+            sent = calls[-1]["body"]
+            trial._PROGRESS[sent["trial"]] = {  # noqa: SLF001
+                "mode": "test",
+                "outcome": "running",
+                "output": None,
+                "steps": [{"step": "lesen", "type": "llm@1", "state": "running", "output": None}],
+                "not_reached": [],
+            }
+            await HOLD.pop().wait()
         return JSONResponse(TRIAL_RESULT)
 
     return Starlette(
@@ -208,6 +223,7 @@ def _query(address: str) -> dict[str, str]:
 
 
 async def _result(r: Rig, back: httpx.Response) -> httpx.Response:
+    await r.console.trials_settled()
     page = urlsplit(back.headers["location"])
     assert page.path == "/workflows/invoices/test"
     (rid,) = parse_qs(page.query)["trial"]
@@ -246,6 +262,7 @@ def test_the_test_run_starts_without_a_second_prompt_and_holds_the_token_only_me
         at = await silently(r, (await r.start()).json()["redirect"])
         assert urlsplit(at.headers["location"]).path == CALLBACK_PATH
         back = await r.browser.get(at.headers["location"])
+        await r.console.trials_settled()
         assert back.status_code == 303, back.text  # noqa: PLR2004
         assert back.headers["cache-control"] == "no-store"
         assert "code=" not in back.headers["location"]
@@ -303,6 +320,7 @@ def test_a_definition_of_the_editor_is_tested_the_same_way(tmp_path: Path) -> No
         back = await r.browser.get(
             (await silently(r, asked.json()["redirect"])).headers["location"]
         )
+        await r.console.trials_settled()
         assert back.status_code == 303  # noqa: PLR2004
         (call,) = r.calls
         assert call["path"] == "/api/v1/workflows/test-run"
@@ -319,6 +337,7 @@ def test_the_editor_gets_the_result_back_on_its_canvas(tmp_path: Path) -> None:
         back = await r.browser.get(
             (await silently(r, asked.json()["redirect"])).headers["location"]
         )
+        await r.console.trials_settled()
         assert back.status_code == 303  # noqa: PLR2004
         page = urlsplit(back.headers["location"])
         assert page.path == "/workflows/invoices/edit"
@@ -340,6 +359,7 @@ def test_login_required_asks_for_a_new_sign_in_and_starts_nothing(tmp_path: Path
         at = await silently(r, (await r.start()).json()["redirect"])
         assert _query(at.headers["location"])["error"] == "login_required"
         back = await r.browser.get(at.headers["location"])
+        await r.console.trials_settled()
         assert back.status_code == 303  # noqa: PLR2004
         result = (await _result(r, back)).json()
         assert result["status"] == 401  # noqa: PLR2004
@@ -424,6 +444,7 @@ def test_a_callback_from_another_session_is_refused_and_the_test_run_waits(
         assert r.calls == [] and r.control.sent == []
         # Anna's own browser still completes it.
         back = await r.browser.get(callback)
+        await r.console.trials_settled()
         assert back.status_code == 303  # noqa: PLR2004
         assert [c["sub"] for c in r.calls] == ["u-anna"]
 
@@ -435,6 +456,7 @@ def test_a_result_is_read_only_by_its_session(tmp_path: Path) -> None:
         await r.sign_in()
         at = await silently(r, (await r.start()).json()["redirect"])
         back = await r.browser.get(at.headers["location"])
+        await r.console.trials_settled()
         (rid,) = parse_qs(urlsplit(back.headers["location"]).query)["trial"]
         transport = httpx.ASGITransport(app=r.app)
         idp_transport = httpx.ASGITransport(app=r.issuer.app())
@@ -514,5 +536,41 @@ def test_without_flow_control_the_console_starts_no_test_run(tmp_path: Path) -> 
         asked = await r.start()
         assert asked.status_code == 503  # noqa: PLR2004
         assert asked.json()["code"] == "FLOW-API-CONTROL-UNAVAILABLE"
+
+    run(tmp_path, scenario)
+
+
+def test_the_page_follows_a_running_test_run_and_reads_its_answer_once(tmp_path: Path) -> None:
+    """ADR 0226: the browser comes back at once; while the walk waits for a
+    read the page reads the steps so far, the waiting one as running; then
+    the answer, once, and nothing of the progress stays."""
+
+    async def scenario(r: Rig) -> None:
+        hold = asyncio.Event()
+        HOLD.append(hold)
+        await r.sign_in()
+        at = await silently(r, (await r.start()).json()["redirect"])
+        back = await r.browser.get(at.headers["location"])
+        assert back.status_code == 303  # noqa: PLR2004 - before the walk has answered
+        (rid,) = parse_qs(urlsplit(back.headers["location"]).query)["trial"]
+        for _ in range(200):
+            seen = (await r.browser.get(f"/auth/test-run/{rid}")).json()
+            if seen["progress"]["steps"]:
+                break
+            await asyncio.sleep(0.01)
+        assert seen["running"] is True
+        assert seen["progress"]["steps"] == [
+            {"step": "lesen", "type": "llm@1", "state": "running", "output": None}
+        ]
+        assert seen["input"] == {"number": "R-1"}
+        # Read again: still there while it runs.
+        assert (await r.browser.get(f"/auth/test-run/{rid}")).json()["running"] is True
+        hold.set()
+        await r.console.trials_settled()
+        done = (await r.browser.get(f"/auth/test-run/{rid}")).json()
+        assert (done["status"], done["body"]) == (200, TRIAL_RESULT)
+        assert (await r.browser.get(f"/auth/test-run/{rid}")).status_code == 404  # noqa: PLR2004
+        assert trial._PROGRESS == {}  # noqa: SLF001
+        assert len(r.control.commands.custody) == 0
 
     run(tmp_path, scenario)

@@ -612,6 +612,40 @@ async def _read(  # noqa: PLR0913 - the facts of one read
         return {"state": "failed", "code": exc.code, "class": cls}
 
 
+# What a running test run did so far, by the id of the test run, for the page
+# that follows it live (ADR 0226). The console runs the API in its own
+# process (ADR 0179), so the page's reads find it here; the console forgets
+# an entry when the test run has answered.
+_PROGRESS: dict[str, dict[str, Any]] = {}
+PROGRESS_MAX = 64
+
+
+def progress(trial_id: str) -> dict[str, Any] | None:
+    """The steps of the running test run so far; the waiting one is ``running``."""
+    found = _PROGRESS.get(trial_id)
+    return None if found is None else {**found, "steps": [dict(s) for s in found["steps"]]}
+
+
+def forget(trial_id: str) -> None:
+    _PROGRESS.pop(trial_id, None)
+
+
+def _report(trial_id: str, walker: Walk, waiting: StepPlan | None) -> None:
+    steps = [dict(s) for s in walker.steps]
+    if waiting is not None and steps:
+        steps[-1]["state"] = "running"
+    _PROGRESS.pop(trial_id, None)
+    while len(_PROGRESS) >= PROGRESS_MAX:
+        del _PROGRESS[next(iter(_PROGRESS))]
+    _PROGRESS[trial_id] = {
+        "mode": MODE,
+        "outcome": "running",
+        "output": None,
+        "steps": steps,
+        "not_reached": [],
+    }
+
+
 async def _live(  # noqa: PLR0913 - the facts of one test run
     api: FlowApi,
     call: Call,
@@ -649,6 +683,7 @@ async def _live(  # noqa: PLR0913 - the facts of one test run
         )
         if plan is None:
             return walker.result()
+        _report(trial_id, walker, plan)
         answer = await _read(
             api,
             walker,
@@ -665,6 +700,7 @@ async def _live(  # noqa: PLR0913 - the facts of one test run
             code = str(answer.get("code") or READ_FAILED)
             cls = str(answer.get("class") or "failed")
             walker.fail(code, cls if _CLASS.fullmatch(cls) else "failed")
+        _report(trial_id, walker, None)
 
 
 async def _run(api: FlowApi, call: Call, text: str, env: Mapping[str, Any]) -> tuple[int, Any]:

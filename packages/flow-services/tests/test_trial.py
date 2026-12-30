@@ -360,3 +360,36 @@ def test_a_read_the_role_may_not_see_is_marked_withheld() -> None:
     seen = type("Plan", (), {"id": "seen"})()
     walker.read(seen, {"title": "R-7"}, {"title": "R-7"})
     assert "withheld" not in walker.steps[-1]
+
+
+def test_the_progress_of_a_live_walk_names_the_waiting_step_running() -> None:
+    """ADR 0226: the steps so far for the page that follows the test run."""
+    walker = trial.Walk(
+        INVOICES,
+        data={"number": "R-7"},
+        approval="approved",
+        samples={},
+        writes=_writes,
+        person="p-anna",
+        started_at=AT,
+        live=True,
+    )
+    walker.steps.append({"step": "ask", "state": "succeeded", "output": {"a": 1}})
+    walker.steps.append({"step": "llm", "state": "succeeded", "output": None})
+    plan = type("Plan", (), {"id": "llm"})()
+    trial._report("t-1", walker, plan)  # noqa: SLF001
+    seen = trial.progress("t-1")
+    assert seen is not None
+    assert [(s["step"], s["state"]) for s in seen["steps"]] == [
+        ("ask", "succeeded"),
+        ("llm", "running"),
+    ]
+    assert seen["outcome"] == "running"
+    # The walk's own steps are untouched; a copy is handed out.
+    assert walker.steps[-1]["state"] == "succeeded"
+    seen["steps"][0]["state"] = "x"
+    assert trial.progress("t-1")["steps"][0]["state"] == "succeeded"  # type: ignore[index]
+    trial._report("t-1", walker, None)  # noqa: SLF001
+    assert [s["state"] for s in trial.progress("t-1")["steps"]] == ["succeeded", "succeeded"]  # type: ignore[index]
+    trial.forget("t-1")
+    assert trial.progress("t-1") is None
