@@ -12,6 +12,17 @@ file mirrors the published releases.
 
 ### Added
 
+- Editor: the test loop is quicker. "Erneut testen" in the panel of a test
+  run, and Ctrl+Enter (Cmd+Enter on a Mac) anywhere outside a field, run the
+  last test run again with its input, without the form; without a test run
+  the key opens the form and starts it from any of its fields. "Bis hier
+  testen" in the menu of a step stops the test run after that step, and the
+  next test run keeps that stop. While a test run is shown, the menu of a
+  step offers its settings and "Bis hier testen", and "Schritt bearbeiten" in
+  a step's result opens its settings; the last input stays the one to
+  repeat. The undo history of the draft survives the sign-in of a test run
+  (kept in the session storage of the tab for that one way, at most 40
+  states per side). The panel of a test run folds to its first line.
 - Links: an operation the platform catalog declares `via: rest` is called as
   REST, with its method and its path, at the address of its entry from the
   catalog (`FLOW_LINK_SERVERS` still wins). Path fields such as `{entry}` are

@@ -8835,6 +8835,41 @@
     "kind": "text"
   },
   {
+    "key": "console.editor.testUntil",
+    "text": "Bis hier testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rerun",
+    "text": "Erneut testen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.rerunKeys",
+    "text": "Mit derselben Eingabe noch einmal testen (Strg+Enter, am Mac ⌘+Enter)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.testKeys",
+    "text": "Probelauf (Strg+Enter, am Mac ⌘+Enter)",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.fold",
+    "text": "Einklappen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.unfold",
+    "text": "Ausklappen",
+    "kind": "text"
+  },
+  {
+    "key": "console.trial.editStep",
+    "text": "Schritt bearbeiten",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

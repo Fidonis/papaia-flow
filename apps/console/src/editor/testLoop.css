@@ -1,0 +1,20 @@
+/* The test loop (power-user round, 2026-12-30): the panel of a test run can
+   be folded to its first line; the canvas keeps the room. Only tokens of the kit. */
+
+.flow-trial-panel[data-folded] {
+  grid-template-rows: auto;
+  height: auto;
+}
+
+.flow-trial-panel[data-folded] .flow-trial-head {
+  border-bottom: 0;
+}
+
+.flow-trial-panel[data-folded] .flow-trial-note {
+  display: none;
+}
+
+/* The body keeps its own display otherwise; folded it is gone. */
+.flow-trial-body[hidden] {
+  display: none;
+}

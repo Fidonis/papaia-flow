@@ -1765,5 +1765,12 @@
   "rules.cancel": "Cancel",
   "rules.failed": "The rules were not saved. Try again.",
   "rules.nobody": "\"{level}\": the directory knows nobody who can give this approval. New versions wait until you name somebody.",
-  "rules.nobody.nth": "\"{level}\", approval {position}: the directory knows nobody who can give it. New versions wait until you name somebody."
+  "rules.nobody.nth": "\"{level}\", approval {position}: the directory knows nobody who can give it. New versions wait until you name somebody.",
+  "editor.testUntil": "Test up to here",
+  "trial.rerun": "Test again",
+  "trial.rerunKeys": "Test again with the same input (Ctrl+Enter, on a Mac ⌘+Enter)",
+  "trial.testKeys": "Test run (Ctrl+Enter, on a Mac ⌘+Enter)",
+  "trial.fold": "Fold",
+  "trial.unfold": "Unfold",
+  "trial.editStep": "Edit step"
 }

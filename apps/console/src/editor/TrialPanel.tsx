@@ -13,6 +13,8 @@ import { failure, shown } from "../TestRun";
 import type { Trial, TrialStep } from "../releaseApi";
 import type { TrialMark, TrialState } from "./Canvas";
 import { Icon } from "./Icon";
+import { RERUN_KEYS } from "./trialKeys";
+import "./testLoop.css";
 
 export interface TrialShown {
   readonly trial: Trial;
@@ -113,6 +115,7 @@ function Detail({
   name,
   endedAt,
   onKeep,
+  onEdit,
 }: {
   readonly lang: Language;
   readonly step: TrialStep | null;
@@ -121,11 +124,20 @@ function Detail({
   readonly onKeep?: ((output: unknown) => void) | undefined;
   /** The name of the last step the test run reached. */
   readonly endedAt: string | null;
+  /** Closes the test run and opens the step's settings. */
+  readonly onEdit?: (() => void) | undefined;
 }): ReactElement {
+  const edit = onEdit === undefined ? null : (
+    <button type="button" className={`${classes.btn} flow-trial-edit`} data-pk-variant="secondary" onClick={onEdit}>
+      <Icon name="pencil" size="sm" />
+      {text(lang, "trial.editStep")}
+    </button>
+  );
   if (step === null) {
     return (
       <div className="flow-trial-detail">
         <h3>{name}</h3>
+        {edit}
         <p>{endedAt === null ? text(lang, "trial.notReachedText") : text(lang, "trial.notReachedAfter", { step: endedAt })}</p>
       </div>
     );
@@ -140,6 +152,7 @@ function Detail({
         {step.approval !== null && <span className="flow-trial-read"> {text(lang, "trial.approvalGiven")}</span>}
         {step.fixed === true && <span className="flow-trial-read"> {text(lang, "trial.fixed")}</span>}
       </h3>
+      {edit}
       {step.state === "failed" && (
         <p className={classes.fieldError} role="alert">
           {failure(lang, step)}
@@ -220,18 +233,28 @@ export interface TrialPanelProps {
   readonly replay: number | null;
   readonly onReplay: (at: number | null) => void;
   readonly onClose: () => void;
+  /** Runs the test run again with the same input, without the form. */
+  readonly onRerun?: () => void;
+  /** Closes the test run and opens the settings of a step. */
+  readonly onEdit?: ((id: string) => void) | undefined;
   /** Keep a step's output as its test data in the draft (#63). */
   readonly onKeep?: ((step: string, output: unknown) => void) | undefined;
   /** Whether the step takes test data; without it every step does. */
   readonly keeps?: ((step: string) => boolean) | undefined;
 }
 
-export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onKeep, keeps = () => true }: TrialPanelProps): ReactElement {
+export function TrialPanel({ lang, shown: result, label, inspected, onInspect, replay, onReplay, onClose, onRerun, onEdit, onKeep, keeps = () => true }: TrialPanelProps): ReactElement {
   const { trial } = result;
   // Real data never becomes test data: not after a live read anywhere in the
   // walk (later steps derive from it) and not from the input of a real run.
   const keeping = onKeep !== undefined && result.real !== true && result.running !== true && !trial.steps.some((s) => s.read === true);
   const id = useId();
+  // Folded, the panel keeps only its first line and leaves the canvas the room.
+  const [folded, setFolded] = useState(readFolded);
+  const fold = (next: boolean) => {
+    setFolded(next);
+    writeFolded(next);
+  };
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The replay moves on by itself until the last step, then hands back.
   useEffect(() => {
@@ -305,7 +328,7 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
     }
   }, [shownId]);
   return (
-    <section className="flow-trial-panel" aria-labelledby={`${id}-title`} data-outcome={failed > 0 ? "failed" : "ok"}>
+    <section className="flow-trial-panel" aria-labelledby={`${id}-title`} data-outcome={failed > 0 ? "failed" : "ok"} data-folded={folded ? "" : undefined}>
       <header className="flow-trial-head">
         <h2 id={`${id}-title`}>
           <Badge text={text(lang, "trial.label")} tone="info" />{" "}
@@ -322,6 +345,20 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
         </h2>
         <p className="flow-trial-note">{text(lang, "trial.nothingWritten")}</p>
         <div className="flow-trial-actions">
+          {onRerun !== undefined && (
+            <button
+              type="button"
+              className={classes.btn}
+              data-pk-variant="primary"
+              disabled={running}
+              aria-keyshortcuts={RERUN_KEYS}
+              title={text(lang, "trial.rerunKeys")}
+              onClick={onRerun}
+            >
+              <Icon name="refresh-cw" size="sm" />
+              {text(lang, "trial.rerun")}
+            </button>
+          )}
           <button
             type="button"
             className={classes.btn}
@@ -332,12 +369,15 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
             <Icon name={replay === null ? "refresh-cw" : "close"} size="sm" />
             {text(lang, replay === null ? "trial.replay" : "trial.replayStop")}
           </button>
+          <button type="button" className={classes.btn} data-pk-variant="ghost" aria-expanded={!folded} aria-controls={`${id}-body`} onClick={() => fold(!folded)}>
+            {text(lang, folded ? "trial.unfold" : "trial.fold")}
+          </button>
           <button type="button" className={classes.btn} data-pk-variant="ghost" onClick={onClose}>
             {text(lang, "trial.close")}
           </button>
         </div>
       </header>
-      <div className="flow-trial-body">
+      <div id={`${id}-body`} className="flow-trial-body" hidden={folded}>
         <ol ref={list} className="flow-trial-steps" aria-label={text(lang, "run.steps")}>
           {ordered.map((o, index) => {
             const state: TrialState = o.step?.state ?? "not_reached";
@@ -374,9 +414,32 @@ export function TrialPanel({ lang, shown: result, label, inspected, onInspect, r
             )}
           </div>
         ) : (
-          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onKeep={!keeping || !keeps(open.id) ? undefined : (output) => onKeep(open.id, output)} />
+          <Detail lang={lang} step={open.step} name={label(open.id)} endedAt={endedAt} onEdit={onEdit === undefined ? undefined : () => onEdit(open.id)} onKeep={!keeping || !keeps(open.id) ? undefined : (output) => onKeep(open.id, output)} />
         )}
       </div>
     </section>
   );
+}
+
+const FOLDED = "flow-trial-folded";
+
+/** Whether the person folded the panel last time: a convenience of this browser. */
+function readFolded(): boolean {
+  try {
+    return window.localStorage.getItem(FOLDED) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeFolded(folded: boolean): void {
+  try {
+    if (folded) {
+      window.localStorage.setItem(FOLDED, "1");
+    } else {
+      window.localStorage.removeItem(FOLDED);
+    }
+  } catch {
+    // Without storage the panel opens unfolded next time.
+  }
 }

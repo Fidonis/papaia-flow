@@ -50,10 +50,13 @@ describe("test run on the canvas (FLO-06)", () => {
     expect(within(card("Mail")).getByText("Würde senden")).toBeTruthy();
   });
 
-  it("builds nothing while the result is shown: no insert point, no step menu, no palette", () => {
+  it("builds nothing while the result is shown: no insert point, no building in the step menu, no palette", async () => {
+    const user = userEvent.setup();
     editor(SHOWN);
     expect(screen.queryByRole("button", { name: /einfügen$/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Aktionen für / })).toBeNull();
+    // The step menu offers only the settings (power-user round, 2026-12-30).
+    await user.click(screen.getByRole("button", { name: "Aktionen für Teamleitung" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Einstellungen …"]);
     expect(screen.queryByRole("complementary", { name: "Bausteine" })).toBeNull();
     // The joints of the insert points stay, so the lines through them are drawn.
     expect(document.querySelectorAll(".flow-editor-joint").length).toBeGreaterThan(0);
