@@ -11,6 +11,10 @@ All notable changes to the papaia Flow add-on bundle.
   workflows the person may see that use an app or an operation (ADR 0234).
   `GET /api/v1/runs/{run_id}` names the step a waiting run waits at
   (`waiting_step`, ADR 0236).
+- Three relay routes for Studio's gateway to ask for a workflow as the
+  person and to read her own requests: `POST /api/v1/workflow-requests`,
+  `GET /api/v1/me/workflow-requests`, `GET /api/v1/workflow-requests/{request}`
+  (ADR 0235). The write route needs an `Idempotency-Key`.
 
 ### Changed
 

@@ -95,6 +95,10 @@ ROUTES: tuple[RelayRoute, ...] = (
     # Which workflows use an app or an operation of the catalog (ADR 0234).
     RelayRoute("GET", "/studio-apps/{app}/workflows", _STUDIO),
     RelayRoute("GET", "/catalog-operations/{entry}/{operation}/workflows", _STUDIO),
+    # Requests for workflows of the person (ADR 0235).
+    RelayRoute("POST", "/workflow-requests", _STUDIO),
+    RelayRoute("GET", "/me/workflow-requests", _STUDIO),
+    RelayRoute("GET", "/workflow-requests/{request}", _STUDIO),
     MCP_USE,
 )
 
@@ -108,6 +112,7 @@ PARAMETERS: Mapping[str, re.Pattern[str]] = {
     "app": re.compile(r"[A-Za-z0-9._:-]{1,128}"),
     "entry": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"),
     "operation": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"),
+    "request": re.compile(r"[0-9]{1,18}"),
 }
 
 

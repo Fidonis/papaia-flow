@@ -80,6 +80,18 @@ routes:
     purpose: workflows the person may see with a step of the operation of the catalog entry
     callers: [papaia-studio-gateway]
   - method: POST
+    path: /api/v1/workflow-requests
+    purpose: ask for a workflow as the person (Idempotency-Key required)
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/me/workflow-requests
+    purpose: the person's own requests for workflows with state and reason
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/workflow-requests/{request}
+    purpose: one request of the person, with state and reason
+    callers: [papaia-studio-gateway]
+  - method: POST
     path: /mcp/use
     purpose: Flow's tools for a conversation (MCP, plain JSON answers)
     audience: papaia-flow-use

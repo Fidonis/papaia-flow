@@ -9285,6 +9285,191 @@
     "kind": "text"
   },
   {
+    "key": "console.requests.lead",
+    "text": "Anfragen nach neuen Abläufen, gestellt in papaia Studio. Wer Abläufe baut, nimmt eine Anfrage an, lehnt sie mit Begründung ab oder verknüpft den Ablauf, der sie erfüllt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.inbox",
+    "text": "Eingegangene Anfragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.openCount",
+    "text": "offen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.showAll",
+    "text": "Auch entschiedene zeigen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.none",
+    "text": "Es gibt noch keine Anfragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.noneOpen",
+    "text": "Keine offenen Anfragen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.mine",
+    "text": "Meine Anfragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.noneMine",
+    "text": "Sie haben noch keinen Ablauf angefragt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.stateLabel",
+    "text": "Stand",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.open",
+    "text": "Offen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.accepted",
+    "text": "Angenommen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.declined",
+    "text": "Abgelehnt",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.done",
+    "text": "Erledigt",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.requestedBy",
+    "text": "Angefragt von",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.app",
+    "text": "Betroffene App",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.origin",
+    "text": "Herkunft",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.created",
+    "text": "Eingegangen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.decided",
+    "text": "Entschieden",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.reason",
+    "text": "Begründung",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.note",
+    "text": "Hinweis (freiwillig)",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.reasonHint",
+    "text": "Die anfragende Person sieht die Begründung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.noteHint",
+    "text": "Die anfragende Person sieht den Hinweis.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.workflow",
+    "text": "Ablauf",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.chooseWorkflow",
+    "text": "Ablauf wählen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.accept",
+    "text": "Annehmen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.decline",
+    "text": "Ablehnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.link",
+    "text": "Ablauf verknüpfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.cancel",
+    "text": "Abbrechen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.declineTitle",
+    "text": "Anfrage „{title}“ ablehnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.linkTitle",
+    "text": "Ablauf für „{title}“ verknüpfen",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.reasonRequired",
+    "text": "Bitte eine Begründung angeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.workflowRequired",
+    "text": "Bitte einen Ablauf wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.accepted",
+    "text": "Anfrage „{title}“ angenommen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.declined",
+    "text": "Anfrage „{title}“ abgelehnt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.linked",
+    "text": "Anfrage „{title}“ ist mit dem Ablauf verknüpft und erledigt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.failed",
+    "text": "Die Entscheidung wurde nicht gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.open",
+    "text": "Anfragen",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"
@@ -9327,6 +9512,11 @@
   {
     "key": "flow.versions_title",
     "text": "Versionen und Kennzahlen",
+    "kind": "text"
+  },
+  {
+    "key": "flow.requests_title",
+    "text": "Anfragen nach Abläufen",
     "kind": "text"
   },
   {

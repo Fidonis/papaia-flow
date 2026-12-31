@@ -148,6 +148,7 @@ person's rights on every call.
 | `POST /api/v1/workflows/{name}/signals` | Studio | signal to waiting runs |
 | `GET /api/v1/studio-apps/{app}/workflows` | Studio | workflows the person may see with a step served by the app (ADR 0234) |
 | `GET /api/v1/catalog-operations/{entry}/{operation}/workflows` | Studio | workflows the person may see with a step of the operation, each step with the app it fixes (ADR 0234) |
+| `POST /api/v1/workflow-requests`, `GET /api/v1/me/workflow-requests`, `GET /api/v1/workflow-requests/{request}` | Studio | ask for a workflow as the person and read the state and reason of her own requests (ADR 0235) |
 
 A module may send `X-Papaia-Origin-Label` ("Studio / <App>", one line, at
 most 120 characters): a run keeps it as `origin` of its input, a decision
