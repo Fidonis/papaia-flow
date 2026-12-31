@@ -528,7 +528,7 @@
     "FLOW-SIGNAL-TRIGGER-TYPE": {
       "what": "Nur ein Anbieter-Auslöser kann ein Signal senden.",
       "consequence": "submit_blocked",
-      "todo": "Entfernen Sie signal an diesem Auslöser oder senden Sie das Signal mit POST /api/v1/workflows/{name}/signals."
+      "todo": "Entfernen Sie signal an diesem Auslöser oder senden Sie das Signal mit POST /api/v1/workflows/<Name des Ablaufs>/signals."
     },
     "FLOW-SIGNAL-UNKNOWN": {
       "what": "Ein Auslöser sendet ein Signal, auf das kein Schritt wartet.",

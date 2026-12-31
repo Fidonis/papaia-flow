@@ -123,7 +123,7 @@ describe("release pages", () => {
 
     it(`has no violations in the disabled action with its reason, ${theme} theme`, async () => {
       document.documentElement.setAttribute("data-theme", theme);
-      render(<EditorSubmit lang="de" csrf="c" workflow="ra1" api={API} current={() => "{}"} prepare={async () => true} saves={1} blocked={null} />);
+      render(<EditorSubmit lang="de" csrf="c" workflow="ra1" api={API} current={() => "{}"} prepare={async () => true} saves={1} at={() => ({})} blocked={null} />);
       await screen.findByText("Sie dürfen diesen Ablauf nicht bearbeiten und darum nicht einreichen.");
       expect(await violations()).toEqual([]);
     });

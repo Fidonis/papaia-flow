@@ -528,7 +528,7 @@
     "FLOW-SIGNAL-TRIGGER-TYPE": {
       "what": "Only a provider trigger can signal.",
       "consequence": "submit_blocked",
-      "todo": "Remove signal from this trigger, or send the signal with POST /api/v1/workflows/{name}/signals."
+      "todo": "Remove signal from this trigger, or send the signal with POST /api/v1/workflows/<name of the workflow>/signals."
     },
     "FLOW-SIGNAL-UNKNOWN": {
       "what": "A trigger signals a name no step waits for.",

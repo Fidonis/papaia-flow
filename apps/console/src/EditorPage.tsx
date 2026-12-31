@@ -33,6 +33,7 @@ import { isReal } from "./trialHandoff";
 import { TestLauncher, type LaunchRequest } from "./editor/TestLauncher";
 import type { TrialShown } from "./editor/TrialPanel";
 import { hasStep, stepOfAddress } from "./editor/openStep";
+import { placeOf, valuesAt, type Place } from "./editor/place";
 import { testRunResult, type TrialOutcome } from "./releaseApi";
 
 // One client for every page; it calls fetch only when a request is made.
@@ -832,6 +833,7 @@ function DraftEditor({ lang, csrf, admin = false, api, review, workflow, initial
             current={() => JSON.stringify(forStorage(current.current), null, 2)}
             prepare={prepare}
             saves={saves}
+            at={(path) => valuesAt(current.current, path, palette.blocks, lang)}
             blocked={status.kind === "incomplete" || blocking ? "definition_invalid" : storedActive && saves === 1 ? "no_draft" : null}
           />
           </div>
@@ -897,42 +899,6 @@ const SECTION_TOO_LONG = "FLOW-IDENTITY-SECTION-TOO-LONG";
  * Why a draft is not saved yet, in the words of the reason: only the account
  * the run needs, one named finding, or what is still missing.
  */
-/** A step and one of its fields, by the names the person sees. */
-export interface Place {
-  readonly step: string;
-  readonly field: string;
-}
-
-/**
- * The step and field a finding of flow-api points at (`/spec/steps/1/input/to`),
- * by their names in the editor; null when the pointer names no step.
- */
-export function placeOf(definition: Definition, pointer: string, blocks: readonly BlockChoice[], lang: Language): Place | null {
-  const parts = pointer.split("/").slice(1).map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
-  let at: unknown = definition;
-  let step: Readonly<Record<string, unknown>> | null = null;
-  let rest: string[] = [];
-  for (const [n, part] of parts.entries()) {
-    at = Array.isArray(at) ? at[Number(part)] : at !== null && typeof at === "object" ? (at as Record<string, unknown>)[part] : undefined;
-    if (at === undefined) {
-      break;
-    }
-    if (at !== null && typeof at === "object" && !Array.isArray(at) && typeof (at as Record<string, unknown>).type === "string" && typeof (at as Record<string, unknown>).id === "string") {
-      step = at as Readonly<Record<string, unknown>>;
-      rest = parts.slice(n + 1);
-    }
-  }
-  if (step === null) {
-    return null;
-  }
-  const block = blocks.find((b) => b.type === step.type);
-  const title = typeof step.title === "string" && step.title.trim() !== "" ? step.title.trim() : (block?.name ?? String(step.id));
-  // Settings of a provider live under `input` or `config`; built-in ones on the step.
-  const name = (rest[0] === "input" || rest[0] === "config") && block?.settings !== "step" ? (rest[1] ?? "") : (rest[0] ?? "");
-  const field = name === "" ? "" : (fieldsOf(block?.schema, lang).find((f) => f.name === name)?.label ?? "");
-  return { step: title, field };
-}
-
 export function incompleteLine(lang: Language, codes: readonly string[], place: Place | null = null): string {
   // The length of a person's run is no matter of a missing account: its own reason.
   if (codes.length > 0 && codes.every((c) => c === SECTION_TOO_LONG)) {

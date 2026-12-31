@@ -69,3 +69,12 @@ promotion, connections, provider approval, break-glass activation).
   regenerated, never edited by hand.
 - Each later work package that brings an operation turns its `open` cells
   into tested ones; the line count stays fixed.
+## Addendum (2026-12-31): the environment of a binding
+
+A binding counts in its environment only. API and command take the environment
+the installation runs in when none is named; an empty value is refused. The
+answer of `POST /access/bindings` holds the binding, and like the list it
+names `environment` and `running_environment`. When they differ, the command warns on
+stderr: such a right has no effect in this installation. Naming another
+environment stays possible.
+

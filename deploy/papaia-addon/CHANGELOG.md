@@ -16,6 +16,9 @@ All notable changes to the papaia Flow add-on bundle.
   so the key of a connection could not be redeemed.
 ### Added
 
+- The command `flow` works in the container `flow-api` without further
+  settings: `flow login` with a browser and a code, then `flow provider` and
+  `flow link` (ADR 0233). Needs core 1.16.2 for the scope of `flow-cli`.
 - Another module client of the relay: it may call `POST /api/v1/runs` as the
   person and no other route. It needs the pairing with the audience `flow` (w)
   that an operator confirms (ADR 0232).

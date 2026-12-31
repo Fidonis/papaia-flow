@@ -41,6 +41,8 @@ STATUS = {
     "FLOW-API-NOT-RUNNABLE": 422,
     "FLOW-API-NOT-ACTIVE": 409,
     "FLOW-API-CONTROL-UNAVAILABLE": 503,
+    # No signing keys of the issuer to judge a token by.
+    "FLOW-API-KEYS-UNAVAILABLE": 503,
     # Platform halt or global kill switch (FL-40, ADR 0134): nothing starts.
     "FLOW-EMERGENCY-STOP": 503,
     "FLOW-API-ACCESS-CHANGE-REFUSED": 409,

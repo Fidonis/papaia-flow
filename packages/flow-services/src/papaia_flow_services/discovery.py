@@ -48,6 +48,10 @@ class IssuerMetadata:
     jwks_uri: str
     authorization_endpoint: str = ""
     end_session_endpoint: str = ""
+    # For ``flow login`` alone (RFC 8628); not every identity provider has it.
+    device_authorization_endpoint: str = ""
+    # For ``flow logout`` alone (RFC 7009).
+    revocation_endpoint: str = ""
 
 
 def discovery_url(issuer: str, override: str | None = None) -> str:
@@ -73,7 +77,12 @@ def parse_metadata(issuer: str, doc: Any) -> IssuerMetadata:
         raise DiscoveryError("discovery document names another issuer")
     secure = urlsplit(issuer).scheme == "https"
     # Read only when present; checked when a setting asks for it (resolve_endpoints).
-    extra = {name: _endpoint(doc, name, secure) for name in CONSOLE_FIELDS.values() if name in doc}
+    optional = (
+        *CONSOLE_FIELDS.values(),
+        "device_authorization_endpoint",
+        "revocation_endpoint",
+    )
+    extra = {name: _endpoint(doc, name, secure) for name in optional if name in doc}
     return IssuerMetadata(
         issuer,
         _endpoint(doc, "token_endpoint", secure),

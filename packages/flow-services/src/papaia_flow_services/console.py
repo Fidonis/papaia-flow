@@ -140,6 +140,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from papaia_flow_access.model import CHECK_ROLES
 from papaia_flow_contract_core.context import ContextAssertions
+from papaia_flow_contract_core.key_set import KeysUnavailableError
 from papaia_flow_services import (
     console_shell,
     console_studio_apps,
@@ -903,11 +904,11 @@ class Console:
         return answer
 
     @staticmethod
-    def _failed(reason: str) -> Response:
+    def _failed(reason: str, status: int = 400) -> Response:
         log.info("console sign-in refused: %s", reason)
         return PlainTextResponse(
             "Die Anmeldung ist fehlgeschlagen. Sign-in failed.\n",
-            status_code=400,
+            status_code=status,
             headers={"cache-control": "no-store"},
         )
 
@@ -953,6 +954,8 @@ class Console:
             return self._failed(exc.error.detail)
         except TokenError as exc:
             return self._failed(str(exc))
+        except KeysUnavailableError as exc:
+            return self._failed(str(exc), 503)
         now = self.clock()
         roles = await self._roles(principal)
         session = Session(
@@ -1129,6 +1132,10 @@ class Console:
         except TokenError as exc:
             log.info("back-channel logout refused: %s", exc)
             return JSONResponse({"error": "invalid_request"}, status_code=400, headers=no_store)
+        except KeysUnavailableError:
+            return JSONResponse(
+                {"error": "temporarily_unavailable"}, status_code=503, headers=no_store
+            )
         sid = claims.get("sid") if isinstance(claims.get("sid"), str) else None
         sub = claims.get("sub") if isinstance(claims.get("sub"), str) else None
         ended = await self.sessions.end(sid=sid or None, subject=sub)
@@ -1682,6 +1689,8 @@ class Console:
             claims = await self.id_claims(id_token, pending.nonce)
         except TokenError as exc:
             raise RefusalError("FLOW-API-UNAUTHENTICATED", str(exc)) from exc
+        except KeysUnavailableError as exc:
+            raise RefusalError("FLOW-API-KEYS-UNAVAILABLE", str(exc)) from exc
         if principal.subject != pending.subject or claims["sub"] != pending.subject:
             raise RefusalError("FLOW-API-UNAUTHENTICATED", "another person")
         if DECIDE not in principal.scopes:

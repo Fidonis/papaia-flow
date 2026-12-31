@@ -77,6 +77,20 @@ flow-control flags runs that do not move and schedules that did not fire.
 `flow_schedules_late` feed the alerts `FlowRunsStuck` and
 `FlowSchedulesMissed` (runbooks.md).
 
+## A right that has no effect
+
+A right counts in its environment only, and an installation runs in one of
+them (`prod`, `dev` or `test`). `flow access bindings --folder <folder>` lists
+the rights that count here and names the environment. If a right is missing
+there, look in the others:
+
+```sh
+flow access bindings --folder <folder> --environment dev
+```
+
+Check first whether the person still needs it. Then give it again without
+`--environment` and take the other one back with `flow access revoke <id>`.
+
 ## A first administrator that is no person
 
 `FLOW_BOOTSTRAP_ADMIN` (in the add-on `PAPAIA_FLOW_BOOTSTRAP_ADMIN`) names

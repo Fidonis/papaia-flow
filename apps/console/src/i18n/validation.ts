@@ -26,8 +26,15 @@ export interface Message {
   readonly todo: string;
 }
 
-function fill(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(/\{([a-z]+)\}/g, (whole, name: string) => values[name] ?? whole);
+/** `template` with its values, or null when one of them is not known: a sentence with a gap is not shown. */
+function fill(template: string, values: Readonly<Record<string, string>>): string | null {
+  let whole = true;
+  const filled = template.replace(/\{([a-z]+)\}/g, (_, name: string) => {
+    const value = values[name] ?? "";
+    whole &&= value !== "";
+    return value;
+  });
+  return whole ? filled : null;
 }
 
 /** One sentence of the kit's closed list of consequences, e.g. for a finding that does not block. */
@@ -35,7 +42,7 @@ export function consequenceText(lang: Language, key: "change_kept" | "not_submit
   return CATALOGUES[lang].consequences[key] ?? "";
 }
 
-/** The message of a check code; a code without text gets the general one. */
+/** The message of a check code; a code without text, or a place nobody knows, gets the general one. */
 export function validationMessage(lang: Language, code: string, values: Readonly<Record<string, string>>): Message {
   const catalogue = CATALOGUES[lang];
   const all = { contact: text(lang, "validation.contact"), ...values };
@@ -48,8 +55,8 @@ export function validationMessage(lang: Language, code: string, values: Readonly
     };
   }
   return {
-    what: fill(entry.what, all),
+    what: fill(entry.what, all) ?? text(lang, "validation.unknown"),
     consequence: catalogue.consequences[entry.consequence] ?? "",
-    todo: fill(entry.todo, all),
+    todo: fill(entry.todo, all) ?? text(lang, "validation.unknownTodo"),
   };
 }

@@ -12,6 +12,16 @@ file mirrors the published releases.
 
 ### Added
 
+- `flow login` signs a person in with a browser and a code (device grant of the
+  client `flow-cli`), so an administrator can use the command on a platform. It
+  runs in the container `flow-api`. `flow provider ...` and `flow link ...` speak
+  plain German or English on a terminal or with `--output text`; programs get
+  the JSON as before. New: `flow provider show`. Steps:
+  `docs/operations/connect-an-add-on.md` and `add-on-anbinden.md` (ADR 0233).
+  `flow logout` revokes the sign-in at the identity provider and deletes it.
+  Before it enters, approves, refuses or suspends, the command names the
+  person it acts for.
+  Needs core 1.16.2 for the scope of the client.
 - Editor: large workflows are quicker to find one's way in. "Schritt
   suchen" in the head, or Ctrl+K (Cmd+K on a Mac) outside a field, opens a
   combobox that finds a step by its title, its block or its id, with its
@@ -120,6 +130,16 @@ file mirrors the published releases.
   the tokens of the platform do. Flow then takes the name from its directory of
   persons by the person's id; before, `flowctl smoke` ended with
   `FLOW-API-FORBIDDEN` (ADR 0176).
+- `flow access bind` without `--environment` gives the right for the
+  environment the installation runs in, no longer for `dev`. The answer names
+  the environment, and a warning says when rights of another one were given or
+  listed. A script that names the option is not affected; an empty value is
+  refused. Before the update, check scripts that call `flow access bind`
+  without `--environment`: their rights count from now on.
+- A request that arrives while flow-api fetches the signing keys of the issuer
+  waits for that fetch.
+- Console: the reasons beside "Zur Prüfung einreichen" and the list of
+  problems name the step, no longer "{step}".
 - A step whose target cannot be reached is no longer sent again several times a
   second without an end. The pauses grow from one second to one minute, and
   after eight calls, about one to two minutes, a declared error path (`try`,
@@ -185,6 +205,12 @@ file mirrors the published releases.
 
 ### Changed
 
+- Signing keys of the issuer are cached for ten minutes at most, and for one
+  hour while the issuer cannot be reached. Without keys flow-api answers 503
+  (`FLOW-API-KEYS-UNAVAILABLE`) with `Retry-After`.
+- Webhooks with the profile `oidc`: the keys of a sender are cached for five
+  minutes at most, and for 15 minutes while their address does not answer.
+  Without keys a delivery gets 503 with `Retry-After` (ADR 0090, addendum).
 - Editor: "Weitere Einstellungen" holds the category of the workflow under Regulation (EU) 2024/1689, with the area of Annex III for a high-risk use and the confirmation of the notice for a use with transparency duties; a prohibited practice is not offered.
 - Step settings: "Das liefert dieser Schritt" names each output with where it is used; what it means, its example and the example of the block open on demand behind the small "i" (ADR 0224).
 - Console: explanations open on demand behind a small "i" button after the

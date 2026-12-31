@@ -38,9 +38,14 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from papaia_flow_contract_core.key_set import KeysUnavailableError
 from papaia_flow_engine.interface import RunNotFoundError
 from papaia_flow_engine.migrate import migrate
-from papaia_flow_services.oidc import Principal, TokenError
+from papaia_flow_services.oidc import (
+    Principal,
+    TokenError,
+    keys_unavailable,
+)
 from papaia_flow_services.secret_store import Keyring
 
 PACKAGE = "papaia_flow_services.broker_migrations"
@@ -115,6 +120,8 @@ class SubjectVault:
             principal = await self.verifier.verify(token)
         except TokenError as exc:
             raise SubjectRefusedError("invalid_token") from exc
+        except KeysUnavailableError as exc:
+            raise keys_unavailable() from exc
         if principal.service or principal.person_id != person_id:
             raise SubjectRefusedError("other_person")
         if section_until(principal.expires, self.clock()) <= self.clock():

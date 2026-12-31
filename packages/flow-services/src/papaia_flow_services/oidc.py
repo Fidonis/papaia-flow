@@ -6,8 +6,9 @@ full RBAC with folders and four-eyes rules is M2. Checks:
 * JWS compact form, algorithm from :attr:`ClaimMapping.algorithms`
   (default ``RS256``; only asymmetric ones, never ``none`` or HMAC), and
   the key must fit the algorithm;
-* key by ``kid`` from the JWKS of the issuer, refreshed at most once per
-  :data:`JWKS_REFRESH_S` when an unknown ``kid`` appears;
+* key by ``kid`` from the JWKS of the issuer, fetched again when an unknown
+  ``kid`` appears and before the keys are ten minutes old, one fetch at a
+  time and with a pause between two (:class:`Jwks`);
 * ``iss`` equals the configured issuer, ``aud`` contains the audience
   (``flow`` in the dev realm), ``exp`` and ``nbf`` with :data:`LEEWAY_S`,
   ``typ`` is ``Bearer`` when present (no ID or refresh tokens).
@@ -38,8 +39,32 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
+from papaia_flow_contract_core.key_set import (
+    KeySet,
+    Pace,
+    fetch_jwks,
+    listed_keys,
+)
+from papaia_flow_services.problems import ApiError
+
 LEEWAY_S = 30
-JWKS_REFRESH_S = 60.0
+# The pause between two fetches of the keys. An unknown ``kid`` can be made up
+# by anybody, so it bounds the fetches such tokens cause; it is also how long
+# they can hide a key the issuer published right after the last fetch.
+JWKS_REFRESH_S = 5.0
+# The pause after a failed fetch while there is no key to go on with.
+JWKS_RETRY_S = 1.0
+# How long one fetch may take.
+JWKS_TIMEOUT_S = 5.0
+# The keys are read again before they are this old, so a key the issuer no
+# longer names is dropped by then. The fetch starts this much earlier, while
+# requests still go on with the keys at hand.
+JWKS_MAX_AGE_S = 600.0
+JWKS_EARLY_S = 60.0
+# How old the keys may get while the issuer cannot be reached. A short outage
+# stops nobody. An issuer that is away issues no tokens either, and those it
+# issued live for minutes, so after an hour hardly any valid one is left.
+JWKS_LIMIT_S = 3600.0
 TOKEN_MAX_BYTES = 16 * 1024
 # person_id (ADR 0069): the Keycloak user id; checked as 1 to 255 printable
 # ASCII characters without spaces or quotes, the bound of the SCIM externalId
@@ -279,28 +304,46 @@ def check_signature(alg: str, key: PublicKey, signature: bytes, data: bytes) -> 
 KeyLookup = Callable[[str], Awaitable[PublicKey | None]]
 
 
+def keys_unavailable() -> ApiError:
+    """The answer while nobody can judge a token: not "not signed in", so the
+    caller keeps the token and comes back."""
+    return ApiError("FLOW-API-KEYS-UNAVAILABLE", retry_after=int(JWKS_REFRESH_S))
+
+
 @dataclass
 class Jwks:
-    """Signing keys of the issuer, fetched from its JWKS address."""
+    """Signing keys of the issuer, fetched from its JWKS address. When they
+    are read and how long they hold: :class:`KeySet`."""
 
     url: str
     http: httpx.AsyncClient
     clock: Callable[[], float] = time.monotonic
-    _keys: dict[str, PublicKey] = field(default_factory=dict)
-    _fetched: float = float("-inf")
+    _set: KeySet[PublicKey] = field(init=False)
+
+    def __post_init__(self) -> None:
+        pace = Pace(
+            pause=JWKS_REFRESH_S,
+            retry=JWKS_RETRY_S,
+            timeout=JWKS_TIMEOUT_S,
+            max_age=JWKS_MAX_AGE_S,
+            early=JWKS_EARLY_S,
+            limit=JWKS_LIMIT_S,
+        )
+        self._set = KeySet(self._fetch, pace, "the issuer", self.clock)
 
     async def __call__(self, kid: str) -> PublicKey | None:
-        if kid not in self._keys and self.clock() - self._fetched >= JWKS_REFRESH_S:
-            self._fetched = self.clock()
-            answer = await self.http.get(self.url)
-            answer.raise_for_status()
-            keys = {}
-            for jwk in answer.json().get("keys", []):
-                key = public_key(jwk) if isinstance(jwk, dict) else None
-                if key is not None and jwk.get("use", "sig") == "sig" and "kid" in jwk:
-                    keys[str(jwk["kid"])] = key
-            self._keys = keys
-        return self._keys.get(kid)
+        """None: the issuer names no such key. Raises
+        :class:`~papaia_flow_contract_core.key_set.KeysUnavailableError` while there are no
+        keys to judge a token by."""
+        return await self._set.get(kid)
+
+    async def _fetch(self) -> dict[str, PublicKey]:
+        keys = {}
+        for jwk in listed_keys(await fetch_jwks(self.http, self.url)):
+            key = public_key(jwk)
+            if key is not None and jwk.get("use", "sig") == "sig" and "kid" in jwk:
+                keys[str(jwk["kid"])] = key
+        return keys
 
 
 @dataclass

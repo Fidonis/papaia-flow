@@ -57,6 +57,7 @@ from papaia_flow_access.simulate import what_may
 from papaia_flow_contract import tracing
 from papaia_flow_contract.admin import Catalog, NotFoundError
 from papaia_flow_contract.answer import SafeApp
+from papaia_flow_contract_core.key_set import KeysUnavailableError
 from papaia_flow_definition import conversation, templates
 from papaia_flow_definition import settings as setting_rules
 from papaia_flow_definition.compare import step_changes
@@ -171,7 +172,12 @@ from papaia_flow_services.guard import (
 from papaia_flow_services.health import Probe, ProcessState, health_routes
 from papaia_flow_services.llm_control import LlmControl
 from papaia_flow_services.notifications_api import NotificationApi
-from papaia_flow_services.oidc import OidcVerifier, Principal, TokenError
+from papaia_flow_services.oidc import (
+    OidcVerifier,
+    Principal,
+    TokenError,
+    keys_unavailable,
+)
 from papaia_flow_services.problems import ApiError, language, problem
 from papaia_flow_services.recertification import RecertError, Recertification
 from papaia_flow_services.releases import (
@@ -5416,7 +5422,9 @@ class FlowApi(NotificationApi, DeadLettersApi):
     # -- access model -----------------------------------------------------------------
 
     def _env_param(self, value: Any) -> str:
-        env = str(value or self.environment.name)
+        # Only a missing value is the running environment: an empty one is an
+        # unset variable of a script, and a guess would give rights nobody named.
+        env = self.environment.name if value is None else str(value)
         if env not in ENVIRONMENTS:
             raise ApiError("FLOW-API-INVALID-REQUEST", "unknown environment")
         return env
@@ -5558,7 +5566,11 @@ class FlowApi(NotificationApi, DeadLettersApi):
         folder = self._folder_param(call.query.get("folder", "/"))
         env = self._env_param(call.query.get("environment"))
         call.guard.require(Action.MANAGE_BINDINGS, self._bindings_target(folder, env))
-        return 200, {"bindings": await self.access.listing(folder, env)}
+        return 200, {
+            "bindings": await self.access.listing(folder, env),
+            "environment": env,
+            "running_environment": self.environment.name,
+        }
 
     async def create_binding(self, call: Call) -> tuple[int, Any]:
         folder = self._folder_param(call.body.get("folder"))
@@ -5575,7 +5587,17 @@ class FlowApi(NotificationApi, DeadLettersApi):
             )
         except AccessStoreError as exc:
             raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
-        return 201, {"id": binding_id}
+        # A right counts in its environment only: the answer names it, and the
+        # one this installation runs in, where the right has to be to work here.
+        return 201, {
+            "id": binding_id,
+            "kind": kind.value,
+            "subject": call.body["subject"],
+            "folder": folder,
+            "role": role.value,
+            "environment": env,
+            "running_environment": self.environment.name,
+        }
 
     async def revoke_binding(self, call: Call) -> tuple[int, Any]:
         binding_id = _int(call.params["binding_id"], "binding_id")
@@ -5766,6 +5788,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             principal = await self.verifier.verify(auth[7:].strip())
         except TokenError as exc:
             raise ApiError("FLOW-API-UNAUTHENTICATED", str(exc)) from exc
+        except KeysUnavailableError as exc:
+            raise keys_unavailable() from exc
         if not _audience_fits(principal, surface):
             raise ApiError("FLOW-API-UNAUTHENTICATED", "token for another surface")
         # A check identity of the smoke carries no realm role; the access
