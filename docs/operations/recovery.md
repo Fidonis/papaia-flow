@@ -88,8 +88,8 @@ there, look in the others:
 flow access bindings --folder <folder> --environment dev
 ```
 
-Give it again without `--environment`, then take the other one back with
-`flow access revoke <id>`.
+Check first whether the person still needs it. Then give it again without
+`--environment` and take the other one back with `flow access revoke <id>`.
 
 ## A first administrator that is no person
 

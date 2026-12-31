@@ -68,6 +68,18 @@ def test_the_option_is_obeyed_and_another_environment_is_said(dsn: str) -> None:
     run(body())
 
 
+def test_an_empty_environment_is_refused_and_not_guessed(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn, Environment("prod")) as r:
+            admin = bridge(r, "flow-admin", "flow-auditor")
+            for command in (BIND, ("access", "bindings"), ("access", "simulate")):
+                status, _, err = await aflow(*command, "--environment", "", http=admin)
+                assert (status, "unknown environment" in err) == (1, True), command
+            assert await _environments(r) == set()
+
+    run(body())
+
+
 def test_the_api_names_both_environments(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn, Environment("prod")) as r:

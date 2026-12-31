@@ -5422,7 +5422,9 @@ class FlowApi(NotificationApi, DeadLettersApi):
     # -- access model -----------------------------------------------------------------
 
     def _env_param(self, value: Any) -> str:
-        env = str(value or self.environment.name)
+        # Only a missing value is the running environment: an empty one is an
+        # unset variable of a script, and a guess would give rights nobody named.
+        env = self.environment.name if value is None else str(value)
         if env not in ENVIRONMENTS:
             raise ApiError("FLOW-API-INVALID-REQUEST", "unknown environment")
         return env

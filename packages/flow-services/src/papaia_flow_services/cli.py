@@ -1168,7 +1168,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
                 "folder": a.folder,
                 "role": a.role,
                 # Without the option flow-api takes the one it runs in.
-                **({"environment": a.environment} if a.environment else {}),
+                **({"environment": a.environment} if a.environment is not None else {}),
             },
             writes=True,
             words=cli_words.bound,

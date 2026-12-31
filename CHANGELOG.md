@@ -129,7 +129,9 @@ file mirrors the published releases.
 - `flow access bind` without `--environment` gives the right for the
   environment the installation runs in, no longer for `dev`. The answer names
   the environment, and a warning says when rights of another one were given or
-  listed. A script that names the option is not affected.
+  listed. A script that names the option is not affected; an empty value is
+  refused. Before the update, check scripts that call `flow access bind`
+  without `--environment`: their rights count from now on.
 - A request that arrives while flow-api fetches the signing keys of the issuer
   waits for that fetch.
 - Console: the reasons beside "Zur Prüfung einreichen" and the list of
