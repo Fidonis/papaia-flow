@@ -81,6 +81,7 @@ from starlette.routing import Route
 
 from papaia_flow_contract import answer as answers
 from papaia_flow_contract import signing
+from papaia_flow_contract.key_set import KeysUnavailableError
 from papaia_flow_providers import webhook_oidc as oidc
 from papaia_flow_providers.form_texts import with_texts
 from papaia_flow_sdk import SecretRedeemer, StaleLeaseError, provider_app
@@ -536,6 +537,8 @@ class WebhookReceiver:
                 continue
             hooks[hook.path] = hook
         self.hooks, self.errors = hooks, errors
+        if self.jwks is not None:
+            self.jwks.keep(h.oidc.jwks_url for h in hooks.values() if h.oidc is not None)
 
     def limit(self, path: str) -> int:
         """Largest body the hook at ``path`` takes (GW-04)."""
@@ -545,7 +548,8 @@ class WebhookReceiver:
     async def _identify(
         self, hook: Hook, headers: dict[str, str], body: bytes, peer: dict[str, Any] | None
     ) -> tuple[str, dict[str, Any] | None]:
-        """Delivery id and, for ``oidc``, the verified claims; Refused (401)."""
+        """Delivery id and, for ``oidc``, the verified claims; Refused (401;
+        503 while the keys of the sender's issuer are not available)."""
         if hook.profile == "mtls":
             return hook.verify_peer(peer, body, headers), None
         if hook.oidc is not None:
@@ -555,6 +559,9 @@ class WebhookReceiver:
                 )
             except oidc.TokenRefusedError as exc:
                 raise Refused(401, exc.reason) from exc
+            except KeysUnavailableError as exc:
+                # The token may be valid: the sender shall try again.
+                raise Refused(503, "keys of the issuer not available") from exc
             return str(claims["jti"]), claims
         return hook.verify(headers, body, self.clock()), None
 

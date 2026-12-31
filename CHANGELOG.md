@@ -198,6 +198,9 @@ file mirrors the published releases.
 - Signing keys of the issuer are cached for ten minutes at most, and for one
   hour while the issuer cannot be reached. Without keys flow-api answers 503
   (`FLOW-API-KEYS-UNAVAILABLE`) with `Retry-After`.
+- Webhooks with the profile `oidc`: the keys of a sender are cached for five
+  minutes at most, and for 15 minutes while their address does not answer.
+  Without keys a delivery gets 503 with `Retry-After` (ADR 0090, addendum).
 - Editor: "Weitere Einstellungen" holds the category of the workflow under Regulation (EU) 2024/1689, with the area of Annex III for a high-risk use and the confirmation of the notice for a use with transparency duties; a prohibited practice is not offered.
 - Step settings: "Das liefert dieser Schritt" names each output with where it is used; what it means, its example and the example of the block open on demand behind the small "i" (ADR 0224).
 - Console: explanations open on demand behind a small "i" button after the

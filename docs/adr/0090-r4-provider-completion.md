@@ -221,6 +221,24 @@ Decision 19 still holds: `verify-full` checks the certificate against
 `host`, not against the address the driver dials. `via` wins when it is
 set, so the forwards of the development stack are unchanged.
 
+## Addendum (2026-12-31): when the keys of a sender are read
+
+Replaces the last two points of item 6.
+
+- The keys are cached for 300 s at most. Between two fetches of one address
+  lie 30 s, whatever the last one brought. Deliveries that need a running
+  fetch wait for it, 5 s and 20 deliveries per address at most.
+- A fetch replaces all keys. Malformed entries are left out.
+- While the address does not answer, the keys hold for 15 minutes. A sender
+  signs its tokens itself and goes on while only its key address is away, so
+  the time is short.
+- Without keys nobody can judge a token. The delivery gets `503` with
+  `Retry-After` and not `401`, because many senders drop an event at `401`.
+- The same holds for an unknown `kid` while no fetch succeeded for the
+  delivery, because the pause runs or the fetch failed: the key may be new.
+  After a fetch that succeeded an unknown `kid` gets `401`.
+- A key set has at most 100 keys, an RSA key 2048 to 8192 bit.
+
 ## Alternatives considered
 
 - **Only inline JWKS in the hook**: rejected. Key rotation at the gateway
