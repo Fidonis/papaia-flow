@@ -27,6 +27,11 @@ flow-api verifies the token (issuer, audience, person) and applies its own
 permissions per person, so a forged claim never gets further than flow-api's
 ``401``.
 
+Without a connection to flow-api the relay answers ``503
+FLOW-RELAY-NOT-SENT``: nothing was sent, so no run began. ``503
+FLOW-RELAY-UNAVAILABLE`` says that the call broke off after the connection was
+made; whether flow-api acted on it is not known.
+
 Only the request headers a call needs pass (authorization, content type,
 idempotency key, request and correlation id, languages and the origin label
 ``X-Papaia-Origin-Label``, one plain line); the body is limited to
@@ -193,6 +198,12 @@ class ModuleRelay:
                 timeout=TIMEOUT_S,
                 follow_redirects=False,
             )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            # No connection was made, so flow-api got nothing: the caller may
+            # treat the call as never made. Every other failure below may
+            # have come after flow-api began to act on it.
+            log.warning("no connection to flow-api: %s", type(exc).__name__)
+            return _problem(503, "FLOW-RELAY-NOT-SENT", "no connection to flow-api, nothing sent")
         except httpx.HTTPError as exc:
             log.warning("flow-api unreachable: %s", type(exc).__name__)
             return _problem(503, "FLOW-RELAY-UNAVAILABLE", "flow-api is not reachable")

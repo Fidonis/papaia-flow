@@ -13,6 +13,11 @@
 # carries that audience, which it gets only by a confirmed pairing; any other
 # token gets 403, one of a service account too. Other methods there get 405.
 #
+# When flow-api does not answer, the relay answers 503 with one of two codes.
+# FLOW-RELAY-NOT-SENT: it got no connection, so flow-api never received the
+# request and nothing began. FLOW-RELAY-UNAVAILABLE: the call broke off after
+# that; it may have taken effect.
+#
 # The clients are those of security/azp-allowlist.json; the relay
 # (packages/flow-services/src/papaia_flow_services/relay_routes.py) and this
 # file are kept the same by the tests of the relay.

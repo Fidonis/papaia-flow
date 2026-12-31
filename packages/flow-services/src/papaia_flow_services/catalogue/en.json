@@ -1414,10 +1414,15 @@
   "cause": "The relay for other modules accepts at most 1 MiB per request.",
   "next": "Send a smaller input, or put large documents into an artifact first."
  },
+ "FLOW-RELAY-NOT-SENT": {
+  "text": "papaia Flow is not reachable; nothing was sent.",
+  "cause": "The relay for other modules got no connection to flow-api, so flow-api never received this request and nothing began.",
+  "next": "Send the same request again later; operators check that flow-api runs."
+ },
  "FLOW-RELAY-UNAVAILABLE": {
   "text": "papaia Flow is not reachable.",
-  "cause": "The relay for other modules could not reach flow-api.",
-  "next": "Try again later; operators check that flow-api runs."
+  "cause": "The connection of the relay for other modules to flow-api broke off, or no answer came in time. Whether flow-api acted on the request is not known.",
+  "next": "Try again later with the same idempotency key; operators check that flow-api runs."
  },
  "FLOW-RUN-IDENTITY-MISSING": {
   "text": "This run has no named identity and is not started.",
