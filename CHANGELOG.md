@@ -116,6 +116,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A step whose target cannot be reached is no longer sent again several times a
+  second without an end. The pauses grow from one second to one minute, and
+  after eight calls, about one to two minutes, a declared error path (`try`,
+  `on_error: continue`) runs with the class `not_sent`. A write of which an
+  earlier call may have acted goes on trying instead, and so does a step without
+  an error path (ADR 0157, addendum 2).
 - A step with a language model that gets no clear answer (the connection to the
   gateway breaks off, or the call runs past the time of the step) now takes its
   error path (`try`, `on_error: continue`) after the last attempt. Before, the

@@ -25,7 +25,7 @@ from papaia_flow_engine.interface import (
     PlanContext,
     StepPlan,
 )
-from papaia_flow_engine.retry import Outcome
+from papaia_flow_engine.retry import NOT_SENT_MAX, Outcome
 
 _OPERATOR = ("P-anna", "target runs again")
 
@@ -359,5 +359,109 @@ def test_an_unclear_reading_step_without_an_error_path_is_held(dsn: str) -> None
                 True,
                 "FLOW-MODEL-UNREACHABLE",
             )
+
+    run(body())
+
+
+# -- a target that cannot be reached (ADR 0157, addendum 2) ---------------------------
+
+
+async def _refuse(env: Env, run_id: int, times: int) -> None:
+    """The connection is refused ``times`` times; the pauses are skipped."""
+    for _ in range(times):
+        await env.make_due(run_id)
+        await _attempt(env, Outcome.NOT_SENT)
+
+
+@pytest.mark.parametrize("repeatability", ["safe", "idempotent", "at_most_once"])
+def test_a_call_never_sent_takes_the_error_path_after_the_bound(
+    dsn: str,  # noqa: F811
+    repeatability: str,
+) -> None:
+    # Nothing reached the target, so "failed" is the truth for a write as well.
+    planner = _guarded(StepPlan("a", repeatability=repeatability, on_failure="continue"))
+
+    async def body() -> None:
+        async with engine(dsn, planner=planner) as env:
+            run_id = await env.layer.start(start())
+            await _refuse(env, run_id, NOT_SENT_MAX - 1)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.steps[0].status) == ("running", "pending")
+            await _refuse(env, run_id, 1)
+            view = await env.layer.run(run_id)
+            assert [(s.id, s.status) for s in view.steps] == [
+                ("a", "failed"),
+                ("caught", "pending"),
+            ]
+            assert (view.steps[0].attempts, view.steps[0].not_sent) == (0, NOT_SENT_MAX)
+            assert planner.seen[-1].steps[0].error == {
+                "class": "not_sent",
+                "detail": {"class": "not_sent"},
+            }
+            await _attempt(env, Outcome.OK)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+
+    run(body())
+
+
+def test_a_call_never_sent_goes_on_trying_without_an_error_path(dsn: str) -> None:  # noqa: F811
+    # A service that restarts for longer than the bound costs no run.
+    async def body() -> None:
+        async with engine(dsn, planner=_guarded(StepPlan("a"))) as env:
+            run_id = await env.layer.start(start())
+            await _refuse(env, run_id, NOT_SENT_MAX * 2)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.held, view.steps[0].status) == ("running", False, "pending")
+            await env.make_due(run_id)
+            await _attempt(env, Outcome.OK)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+
+    run(body())
+
+
+def test_a_write_sent_once_never_takes_the_error_path_for_a_refused_connection(
+    dsn: str,  # noqa: F811
+) -> None:
+    async def body() -> None:
+        planner = _guarded(_write(max_attempts=3, on_failure="continue"))
+        async with engine(dsn, planner=planner) as env:
+            target = Target()
+            run_id = await env.layer.start(start())
+            # The target wrote, the answer was lost, then the target went away.
+            await _attempt(env, Outcome.UNKNOWN_OUTCOME, target)
+            await _refuse(env, run_id, NOT_SENT_MAX * 2)
+            view = await env.layer.run(run_id)
+            assert (view.state, [s.id for s in view.steps]) == ("running", ["archive"])
+            await env.make_due(run_id)
+            await _attempt(env, Outcome.OK, target)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+            assert len(target.entries) == 1
+
+    run(body())
+
+
+def test_a_continued_write_does_not_forget_that_it_may_have_acted(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        planner = _guarded(_write(max_attempts=1, on_failure="continue"))
+        async with engine(dsn, planner=planner) as env:
+            run_id = await env.layer.start(start())
+            await _attempt(env, Outcome.UNKNOWN_OUTCOME)
+            assert (await env.layer.run(run_id)).held
+            await env.layer.continue_held(run_id, *_OPERATOR)
+            await _refuse(env, run_id, NOT_SENT_MAX * 2)
+            view = await env.layer.run(run_id)
+            assert (view.state, [s.id for s in view.steps]) == ("running", ["archive"])
+
+    run(body())
+
+
+def test_a_reading_step_sent_before_takes_the_error_path(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        step = StepPlan("ask", repeatability="safe", max_attempts=3, on_failure="continue")
+        async with engine(dsn, planner=_guarded(step)) as env:
+            run_id = await env.layer.start(start())
+            await _attempt(env, Outcome.UNKNOWN_OUTCOME)
+            await _refuse(env, run_id, NOT_SENT_MAX)
+            assert (await env.layer.run(run_id)).steps[0].status == "failed"
 
     run(body())

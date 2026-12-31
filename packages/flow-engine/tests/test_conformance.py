@@ -143,6 +143,8 @@ class Driver:
     async def _apply(self, kind: str) -> None:  # noqa: PLR0912 - one branch per event
         layer, run_id = self.layer, self.run_id
         if kind == "claim":
+            # The model has no clock: the pause after a refused connection is over.
+            await self.env.make_due(run_id)
             claims = await layer.claim("w", 1)
             if self.model.worker.phase == "claimed":
                 assert len(claims) == 1, self.trace

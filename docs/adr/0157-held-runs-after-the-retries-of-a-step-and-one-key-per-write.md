@@ -69,8 +69,9 @@ writing call carries `Idempotency-Key = <run_id>:<step_id>:<attempt_group>`.
   (ADR 0116). All attempts of a step and the attempt after continuing
   belong to attempt group `0`, so the target keeps one entry. A deliberate
   second write of the same step (a new attempt group) is not offered.
-- A refused connection (`not_sent`) is unchanged: it does not use an
-  attempt and is sent again (ADR 0006).
+- A refused connection (`not_sent`) does not use an attempt and is sent again
+  (ADR 0006); since addendum 2 with growing pauses, and a declared error path
+  runs after a bound.
 
 ## Consequences
 
@@ -82,7 +83,7 @@ writing call carries `Idempotency-Key = <run_id>:<step_id>:<attempt_group>`.
 - The run view shows the step a held run waits at with
   `FLOW-TARGET-UNREACHABLE` and offers "Fortsetzen" with the right
   `retry_run`; the console continues the same run over `/continue`.
-- Open: a bound for repeated `not_sent`; the joint test of
+- Open: a hold after repeated `not_sent` (addendum 2); the joint test of
   FLO-31-A1/A2/A5 on a running stack.
 
 ## Addendum 1 (2026-12-31): the error path after an unclear outcome
@@ -118,3 +119,32 @@ Unchanged and open: a write whose last attempt ends `retryable` or
 `rate_limited` takes its error path, even when an earlier attempt of the same
 step ended unclear. The execution layer does not keep the outcome of earlier
 attempts.
+
+## Addendum 2 (2026-12-31): a target that cannot be reached
+
+A step whose target refused the connection was sent again at once and without
+an end, about five times a second as seen on a stack where a provider was not
+running. A `try` around it never ran, so a workflow that had an answer for this
+case stayed silent.
+
+- **Pauses.** The call is sent again after 1 s, doubling to at most 60 s; a
+  random part of up to a half is taken off. The run stays `running` and the row
+  in the queue becomes due later, so the run model does not change. No attempt
+  is used, as before.
+- **Error path.** After eight calls that were not sent, about one to two
+  minutes, a declared error path (`try`, `on_error: continue`) runs. It reads
+  the error class `not_sent`. This holds for writes too: nothing reached the
+  target, so "failed" is true.
+- **Unless something was sent before.** An earlier call of the same write may
+  have acted: a counted attempt of this step, a call before the run was held, or
+  one of the run this one continues with the same key. Then the step goes on
+  trying, also inside `try`. A step that reads (`safe`) takes the error path in
+  any case.
+- **Without an error path** the step goes on trying, at most once a minute. A
+  provider that restarts or is updated for longer than two minutes costs no run,
+  and nobody has to continue one by hand.
+- Continuing a held run starts the count again, as it does for the attempts.
+
+Open: whether a step without an error path should be held after a longer time,
+so that the responsible person is told. Today the run view shows the number of
+calls that were not sent, and nobody gets a notice.
