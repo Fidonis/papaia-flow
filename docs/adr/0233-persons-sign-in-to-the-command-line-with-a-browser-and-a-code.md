@@ -37,13 +37,26 @@ administrator without a checkout could therefore do neither.
 3. **In the container.** On a platform the command runs in the container
    `flow-api`, which has it, the internal address of the identity provider
    and the API with its CA. The bundle sets `FLOW_IDP_DEVICE_URL`,
-   `FLOW_API_URL`, `FLOW_API_CA` and `FLOW_CONFIG_DIR=/tmp/flow-cli`, a memory
-   file system. No image, port or client is added.
-4. **Plain words.** `flow provider list|show|register|approve|reject` and
+   `FLOW_IDP_REVOKE_URL`, `FLOW_API_URL`, `FLOW_API_CA` and
+   `FLOW_CONFIG_DIR=/tmp/flow-cli`, a memory file system. No image, port or
+   client is added. The documented call stores the sign-in in a folder per
+   account of the server, so two administrators do not share one. Before
+   entering, approving, refusing or suspending, the command names the person
+   it acts for; `flow login` says when it replaces somebody else's sign-in.
+4. **Signing out revokes.** `flow logout` revokes the refresh token
+   (RFC 7009) and deletes it. Without an answer it is deleted all the same,
+   and the command says that the sign-in ends there only with its session.
+   A replaced sign-in is revoked too, unless both come from one session,
+   which the revocation would end for the new one as well. It is a
+   revocation and no logout: other clients in the same browser session go on.
+   Keycloak ends a session that has no other client left.
+5. **Plain words.** `flow provider list|show|register|approve|reject` and
    `flow link list|show|approve|reject|suspend` speak German or English on a
    terminal or with `--output text`. A program gets the JSON it got before.
-   `flow provider show` is new.
-5. **No new right.** Rights, the four-eyes rule and the audit entries are
+   `flow provider show` is new. Text of others is printed without control
+   characters and shortened, errors included. A step whose effect is not
+   known says so.
+6. **No new right.** Rights, the four-eyes rule and the audit entries are
    those of the API.
 
 ## Consequences
@@ -55,10 +68,19 @@ administrator without a checkout could therefore do neither.
   that time. That person can already read the keys of flow-api; new is that
   they could act under the name of a person. The page tells persons to sign
   out.
+- **Four eyes hold against mistakes and against persons without access to the
+  host.** Anybody who can use `docker` there can get around the rule in any
+  case, with or without this command. The page asks the second person to work
+  under their own account on the server; over a shared screen the window of
+  the first person acts, and the page says so.
+- An access token that was issued already stays valid after `flow logout`
+  until it expires, a few minutes.
+- The approval of a provider names no digest, unlike that of a link: an entry
+  that is replaced between reading and approving is approved unread. The page
+  says to do both directly one after the other; a digest in the decision is
+  an issue of its own.
 - A code can be sent to somebody to confirm (device code phishing). The
   command and the page say to confirm only one's own code.
-- `flow logout` deletes the tokens and does not end the session at the
-  identity provider.
 - Needs the scope `aud-flow` at `flow-cli`, which the core gives from 1.16.2
   on.
 

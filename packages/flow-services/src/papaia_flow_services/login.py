@@ -14,11 +14,13 @@ stored with the tokens for the renewal. The device endpoint is ``--device-url``
 Tokens are stored in ``$FLOW_CONFIG_DIR/token.json`` (default
 ``$XDG_CONFIG_HOME/papaia-flow`` or ``~/.config/papaia-flow``) with mode 0600.
 An expired access token is renewed with the refresh token when it is used.
+Signing out revokes the refresh token (RFC 7009) before it is deleted.
 """
 
 from __future__ import annotations
 
 import base64
+import dataclasses
 import hashlib
 import json
 import os
@@ -32,7 +34,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from papaia_flow_services import names
+from papaia_flow_services import cli_words, names
 from papaia_flow_services.discovery import DiscoveryError, discover
 
 DEV_ISSUER = "http://localhost:58080/realms/flow-dev"
@@ -45,6 +47,8 @@ DEVICE_PAUSE_S = 5.0
 # A code is shown for at most this long, whatever the identity provider says.
 DEVICE_MAX_S = 1800.0
 _CODE_MAX = 64
+# Signing out does not wait longer for the identity provider.
+REVOKE_TIMEOUT_S = 10.0
 
 
 class LoginError(Exception):
@@ -69,6 +73,8 @@ class Tokens:
     refresh_expires_at: float
     # Empty in token files written before discovery: found again on renewal.
     token_url: str = ""
+    # Where the refresh token is revoked (RFC 7009); empty: found when needed.
+    revoke_url: str = ""
 
     def to_json(self) -> dict[str, Any]:
         return self.__dict__.copy()
@@ -83,24 +89,40 @@ def _endpoint(http: httpx.Client, issuer: str, token_url: str | None) -> str:
         raise LoginError(f"no token endpoint of {issuer}: {exc}") from exc
 
 
+def _object(answer: httpx.Response, issuer: str) -> dict[str, Any]:
+    try:
+        data = answer.json()
+    except ValueError as exc:
+        raise LoginError(f"{issuer} answered without JSON") from exc
+    if not isinstance(data, dict):
+        raise LoginError(f"{issuer} answered with something else than an object")
+    return data
+
+
 def _tokens(
     issuer: str, client_id: str, answer: httpx.Response, now: float, token_url: str
 ) -> Tokens:
     if answer.status_code != httpx.codes.OK:
         raise LoginError(f"sign-in refused by {issuer}: {_reason(answer)}")
-    data = answer.json()
+    data = _object(answer, issuer)
+    if not isinstance(data.get("access_token"), str):
+        raise LoginError(f"{issuer} answered without a token")
+    lives, renews = (_life(data.get(k)) for k in ("expires_in", "refresh_expires_in"))
     return Tokens(
         issuer=issuer,
         client_id=client_id,
-        access_token=str(data["access_token"]),
-        refresh_token=str(data.get("refresh_token", "")),
-        expires_at=now + float(data.get("expires_in", 0)),
+        access_token=data["access_token"],
+        refresh_token=str(data.get("refresh_token") or ""),
+        expires_at=now + lives,
         # 0: the refresh token has no expiry of its own (offline session).
-        refresh_expires_at=(now + float(data["refresh_expires_in"]))
-        if data.get("refresh_expires_in")
-        else 0.0,
+        refresh_expires_at=now + renews if renews else 0.0,
         token_url=token_url,
     )
+
+
+def _life(value: object) -> float:
+    ok = isinstance(value, int | float) and not isinstance(value, bool) and value > 0
+    return float(value) if ok else 0.0  # type: ignore[arg-type]
 
 
 def password_login(
@@ -198,7 +220,7 @@ def device_login(  # noqa: PLR0913 - addresses, clock and what the person is sho
     )
     if answer.status_code != httpx.codes.OK:
         raise LoginError(f"sign-in refused by {issuer}: {_reason(answer)}")
-    started = answer.json()
+    started = _object(answer, issuer)
     show(_shown(started, issuer))
     pause = _seconds(started.get("interval"), DEVICE_PAUSE_S)
     end = clock() + _seconds(started.get("expires_in"), 600.0)
@@ -222,8 +244,8 @@ def device_login(  # noqa: PLR0913 - addresses, clock and what the person is sho
             break
         elif error != "authorization_pending":
             found = _tokens(issuer, client_id, answer, clock(), token)
-            audience = claims(found.access_token).get("aud", [])
-            if names.API not in ([audience] if isinstance(audience, str) else audience):
+            audience = claims(found.access_token).get("aud")
+            if audience != names.API and not (isinstance(audience, list) and names.API in audience):
                 # Signed in, but the token opens nothing here: say so now
                 # and not with the first refused command.
                 raise NoAccessError
@@ -271,9 +293,10 @@ def _error(answer: httpx.Response) -> str:
 def _reason(answer: httpx.Response) -> str:
     try:
         body = answer.json()
-        return str(body.get("error_description") or body.get("error"))
+        said = body.get("error_description") or body.get("error")
     except (ValueError, AttributeError):
-        return answer.text[:200]
+        said = answer.text
+    return cli_words.clean(said or f"HTTP {answer.status_code}")
 
 
 def refresh(http: httpx.Client, tokens: Tokens, now: float | None = None) -> Tokens:
@@ -287,11 +310,55 @@ def refresh(http: httpx.Client, tokens: Tokens, now: float | None = None) -> Tok
         },
     )
     now = time.time() if now is None else now
-    return _tokens(tokens.issuer, tokens.client_id, answer, now, url)
+    found = _tokens(tokens.issuer, tokens.client_id, answer, now, url)
+    return dataclasses.replace(found, revoke_url=tokens.revoke_url)
+
+
+def revoke(http: httpx.Client, tokens: Tokens) -> bool:
+    """Make the refresh token useless at the identity provider (RFC 7009);
+    False when that did not work. An access token that was issued already is
+    valid until it expires, within minutes. Other clients in the browser session
+    of the person go on: this is no logout at the identity provider."""
+    if not tokens.refresh_token:
+        return True
+    try:
+        url = tokens.revoke_url or discover(http, tokens.issuer).revocation_endpoint
+        if not url:
+            return False
+        answer = http.post(
+            url,
+            data={
+                "client_id": tokens.client_id,
+                "token": tokens.refresh_token,
+                "token_type_hint": "refresh_token",
+            },
+            timeout=REVOKE_TIMEOUT_S,
+        )
+    except (httpx.HTTPError, httpx.InvalidURL, DiscoveryError):
+        return False
+    return answer.status_code == httpx.codes.OK
+
+
+def person(tokens: Tokens) -> str:
+    return person_of(tokens.access_token)
+
+
+def person_of(token: str) -> str:
+    """The name in the token, for display; "" without one."""
+    found = claims(token)
+    return str(found.get("preferred_username") or found.get("name") or found.get("sub") or "")
+
+
+def same_session(one: Tokens, other: Tokens) -> bool:
+    """Whether both come from one session of one person. Then revoking the
+    older one would end the newer one with it."""
+    a, b = claims(one.access_token), claims(other.access_token)
+    return (a.get("sub"), a.get("sid")) == (b.get("sub"), b.get("sid"))
 
 
 def save(tokens: Tokens, directory: Path) -> Path:
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    directory.chmod(0o700)  # also one that existed
     path = directory / "token.json"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -304,7 +371,10 @@ def load(directory: Path) -> Tokens | None:
     path = directory / "token.json"
     if not path.is_file():
         return None
-    return Tokens(**json.loads(path.read_text("utf-8")))
+    try:
+        return Tokens(**json.loads(path.read_text("utf-8")))
+    except (TypeError, ValueError):
+        return None  # not written by this command: sign in again
 
 
 def forget(directory: Path) -> bool:

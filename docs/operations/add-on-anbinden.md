@@ -14,7 +14,8 @@ Personen tun. In der Konsole gibt es dafür noch keine Seite; Sie brauchen den B
 
 ## Was Sie brauchen
 
-- Zugang zum Server, auf dem papaia läuft, mit dem Recht, `docker` zu benutzen.
+- Zugang zum Server, auf dem papaia läuft, mit dem Recht, `docker` zu benutzen. Jede Person hat einen
+  eigenen Zugang. Unter einem gemeinsamen Zugang, auch `root`, teilen Sie sich eine Anmeldung an Flow.
 - Den Kern ab 1.16.2. Ältere Versionen lassen die Anmeldung nicht zu.
 - Konten mit den passenden Rollen. Eine Person darf beide Rollen haben:
 
@@ -28,10 +29,11 @@ Personen tun. In der Konsole gibt es dafür noch keine Seite; Sie brauchen den B
 ## 1. Den Befehl bereitlegen
 
 Der Befehl steckt schon im Container `flow-api`; Sie installieren nichts. Fügen Sie auf dem Server
-diese zwei Zeilen ein. Sie gelten, bis Sie das Fenster schließen:
+diese Zeilen ein. Sie gelten, bis Sie das Fenster schließen:
 
 ```sh
 flow() { docker exec -i $(test -t 0 && echo -t) -e LANG=de \
+  -e "FLOW_CONFIG_DIR=/tmp/flow-cli/$(id -un)" \
   papaia-flow-flow-api-1 flow --output text "$@"; }
 ```
 
@@ -47,7 +49,12 @@ flow login
 1. Der Befehl zeigt eine Adresse und einen Code.
 2. Öffnen Sie die Adresse in einem Browser, geben Sie den Code ein und melden Sie sich mit **Ihrem**
    Konto an. Fragt die Seite, ob `flow-cli` Zugriff bekommen soll, bestätigen Sie das.
-3. Nach einigen Sekunden meldet der Befehl „Angemeldet als …“.
+3. Nach einigen Sekunden meldet der Befehl „Angemeldet als …“. War unter Ihrem Server-Zugang noch jemand
+   anderes angemeldet, sagt er das und ersetzt dessen Anmeldung.
+
+Vor jedem Eintragen, Freigeben, Ablehnen und Anhalten steht noch einmal „Angemeldet als …“. Steht dort
+ein anderer Name als Ihrer, hat der Befehl schon in dessen Namen gehandelt: Melden Sie sich ab, melden
+Sie sich selbst an und sagen Sie der Person Bescheid.
 
 Bestätigen Sie nie einen Code, den Ihnen jemand geschickt hat: Wer ihn angefordert hat, handelt danach
 in Ihrem Namen.
@@ -77,7 +84,11 @@ flow provider show meter
 flow provider approve meter --reason "geprüft"
 ```
 
-„liest nur“, „ändert Daten“ und „schickt etwas hinaus“ stehen bei jedem Schritt. Ablehnen geht mit
+**Lesen und freigeben Sie direkt nacheinander; niemand darf dazwischen neu eintragen.** Die Freigabe gilt
+für den Eintrag, der in diesem Augenblick da steht.
+
+„liest nur“, „ändert Daten“ und „schickt etwas hinaus“ stehen bei jedem Schritt. „Wirkung unbekannt“ heißt:
+Fragen Sie beim Hersteller des Add-ons nach, bevor Sie freigeben. Ablehnen geht mit
 `flow provider reject`.
 
 ## 5. Eine Anbindung freigeben
@@ -109,10 +120,13 @@ Bei eingeschaltetem Vier-Augen-Prinzip gilt:
 So wechseln Sie die Person:
 
 1. Die erste Person meldet sich ab: `flow logout`.
-2. Die zweite Person ruft `flow login` auf und bestätigt den Code in **ihrem** Browser mit **ihrem** Konto. Sie
-   muss nicht selbst am Server sitzen, soll aber sehen, woher der Code kommt, zum Beispiel am geteilten
-   Bildschirm.
+2. **Die zweite Person meldet sich mit ihrem eigenen Zugang am Server an und gibt alle Befehle selbst ein**,
+   auch die aus den Abschnitten 1 und 2.
 3. Sie liest mit `show` und gibt frei. Danach `flow logout`.
+
+Hat die zweite Person keinen Zugang zum Server, kann sie `flow login` im Fenster der ersten Person über einen
+geteilten Bildschirm bestätigen. Dann handelt technisch das Fenster der ersten Person. Das schützt vor Irrtum,
+nicht vor Absicht. Bleiben Sie dabei, bis `flow logout` gelaufen ist.
 
 Flow schreibt zu jeder Freigabe auf, wer sie wann und mit welcher Begründung erteilt hat.
 
@@ -122,10 +136,13 @@ Flow schreibt zu jeder Freigabe auf, wer sie wann und mit welcher Begründung er
 flow logout
 ```
 
-Die Anmeldung liegt nur im Arbeitsspeicher des Containers, in `/tmp/flow-cli`. Sie verschwindet mit
-`flow logout`, mit jedem Neustart des Containers und spätestens, wenn die Sitzung im Anmeldedienst
-endet. **Bis dahin kann jeder, der auf dem Server `docker` benutzen darf, in Ihrem Namen handeln.** Melden Sie
-sich deshalb immer ab.
+`flow logout` macht die Anmeldung beim Anmeldedienst ungültig und löscht sie hier. Antwortet der
+Anmeldedienst nicht, wird sie trotzdem hier gelöscht, und der Befehl sagt, dass sie dort erst mit ihrer
+Sitzung endet. Ihre anderen Anmeldungen bei papaia im selben Browser bleiben bestehen.
+
+Die Anmeldung liegt nur im Arbeitsspeicher des Containers, unter `/tmp/flow-cli`. Sie verschwindet auch mit
+jedem Neustart des Containers. **Solange Sie angemeldet sind, kann jeder, der auf dem Server `docker` benutzen
+darf, in Ihrem Namen handeln.** Melden Sie sich deshalb immer ab.
 
 ## Wenn etwas nicht geht
 

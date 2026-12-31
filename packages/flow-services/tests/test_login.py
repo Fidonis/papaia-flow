@@ -126,12 +126,12 @@ def test_logout_and_cli_without_login(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
     monkeypatch.delenv("FLOW_TOKEN", raising=False)
     out, err = io.StringIO(), io.StringIO()
-    assert cli.main(["logout"], out=out, err=err) == cli.OK
+    assert cli.main(["--lang", "en", "logout"], out=out, err=err) == cli.OK
     assert out.getvalue() == "not signed in\n"
     status = cli.main(["--api", "https://127.0.0.1:9", "run", "list"], out=out, err=err)
     assert status == cli.USAGE
     assert "flow login" in err.getvalue()
-    login.save(login.Tokens(ISSUER, "c", "a", "r", 1e12, 0.0), tmp_path)
+    login.save(login.Tokens(ISSUER, "c", "a", "", 1e12, 0.0), tmp_path)
     assert cli.main(["logout"], out=out, err=err) == cli.OK
     assert not (tmp_path / "token.json").exists()
 
@@ -379,3 +379,161 @@ def test_a_missing_sign_in_is_said_in_the_language_asked_for(
     err = io.StringIO()
     assert cli.main(args, out=io.StringIO(), err=err) == cli.USAGE
     assert err.getvalue() == cli_words.say("de", "login.SessionEndedError") + "\n"
+
+
+# -- signing out, and a sign-in that is replaced -------------------------------------------
+
+
+class RevokingIdp:
+    """What the commands reach through ``httpx.Client``: the revocation
+    endpoint answers ``status``, or nothing at all with 0."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, status: int = 200) -> None:
+        self.status = status
+        self.forms: list[dict[str, list[str]]] = []
+        real = httpx.Client
+        monkeypatch.setattr(
+            httpx,
+            "Client",
+            lambda **_: real(transport=httpx.MockTransport(self.handle)),
+        )
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/.well-known/openid-configuration"):
+            return httpx.Response(200, json=DEVICE | {"revocation_endpoint": REALM + "/revoke"})
+        assert request.url.path.endswith("/revoke")
+        if not self.status:
+            raise httpx.ConnectError("no answer", request=request)
+        self.forms.append(parse_qs(request.content.decode()))
+        return httpx.Response(self.status)
+
+
+def _signed_in(name: str, sid: str, refresh: str = "old", url: str = "") -> login.Tokens:
+    token = _jwt(aud="flow", preferred_username=name, sub=f"id-{name}", sid=sid)
+    return login.Tokens(REALM, "flow-cli", token, refresh, 1e12, 0.0, REALM + "/token", url)
+
+
+@pytest.mark.parametrize("url", ["", REALM + "/revoke"])
+def test_logout_revokes_the_refresh_token_and_deletes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    idp_ = RevokingIdp(monkeypatch)
+    login.save(_signed_in("anna", "s1", url=url), tmp_path)
+    out, err = io.StringIO(), io.StringIO()
+    assert cli.main(["--lang", "de", "logout"], out=out, err=err) == cli.OK
+    assert idp_.forms == [
+        {"client_id": ["flow-cli"], "token": ["old"], "token_type_hint": ["refresh_token"]}
+    ]
+    assert (out.getvalue(), err.getvalue()) == ("Abgemeldet.\n", "")
+    assert not (tmp_path / "token.json").exists()
+
+
+@pytest.mark.parametrize("status", [0, 503])
+def test_logout_without_an_answer_deletes_all_the_same_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    RevokingIdp(monkeypatch, status)
+    login.save(_signed_in("anna", "s1"), tmp_path)
+    out, err = io.StringIO(), io.StringIO()
+    assert cli.main(["--lang", "de", "logout"], out=out, err=err) == cli.OK
+    assert not (tmp_path / "token.json").exists()
+    assert err.getvalue() == cli_words.say("de", "logout.kept") + "\n"
+
+
+@pytest.mark.parametrize(
+    ("name", "sid", "revoked", "told"),
+    [("anna", "s1", True, True), ("vera", "s1", True, False), ("vera", "s2", False, False)],
+)
+def test_a_new_sign_in_replaces_the_one_before(  # noqa: PLR0913, PLR0917 - one case per column
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    sid: str,
+    revoked: bool,
+    told: bool,
+) -> None:
+    """One session of one person is not revoked: the new sign-in lives in it."""
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    idp_ = RevokingIdp(monkeypatch)
+    login.save(_signed_in(name, sid), tmp_path)
+    new = _signed_in("vera", "s2", refresh="new")
+    monkeypatch.setattr(login, "device_login", lambda *_a, **_k: new)
+    err = io.StringIO()
+    args = ["--lang", "de", "login", "--revoke-url", REALM + "/revoke"]
+    assert cli.main(args, out=io.StringIO(), err=err) == cli.OK
+    assert [f["token"] for f in idp_.forms] == ([["old"]] if revoked else [])
+    assert ("Hier war anna angemeldet." in err.getvalue()) is told
+    kept = login.load(tmp_path)
+    assert kept is not None
+    assert (kept.refresh_token, kept.revoke_url) == ("new", REALM + "/revoke")
+
+
+def test_a_renewed_token_keeps_where_it_is_revoked() -> None:
+    http = DeviceIdp().http
+    assert login.refresh(http, _signed_in("vera", "s", url="https://x/r")).revoke_url == (
+        "https://x/r"
+    )
+
+
+def test_the_folder_becomes_private_and_a_broken_file_is_no_sign_in(tmp_path: Path) -> None:
+    tmp_path.chmod(0o755)
+    login.save(_signed_in("vera", "s"), tmp_path)
+    assert stat.S_IMODE(tmp_path.stat().st_mode) == 0o700
+    for broken in ("no json", "[]", '{"other": 1}'):
+        (tmp_path / "token.json").write_text(broken)
+        assert login.load(tmp_path) is None
+
+
+# -- answers that are not what they should be ----------------------------------------------
+
+
+@pytest.mark.parametrize("body", ["<html>", "[]", "{}", '"text"', "null"])
+def test_an_answer_that_is_no_token_is_a_login_error(body: str) -> None:
+    def handle(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=body)
+
+    http = httpx.Client(transport=httpx.MockTransport(handle))
+    with pytest.raises(login.LoginError):
+        login.password_login(http, "u", "p", issuer=REALM, token_url=REALM + "/token")
+    with pytest.raises(login.LoginError):
+        login.device_login(
+            http, lambda _: None, issuer=REALM, token_url=REALM, device_url=REALM + "/device"
+        )
+
+
+def test_lifetimes_that_are_no_numbers_count_as_expired() -> None:
+    answer = httpx.Response(
+        200, json={"access_token": "a", "expires_in": "soon", "refresh_expires_in": []}
+    )
+    http = httpx.Client(transport=httpx.MockTransport(lambda _: answer))
+    found = login.password_login(http, "u", "p", issuer=REALM, token_url=REALM, now=5.0)
+    assert (found.expires_at, found.refresh_expires_at) == (5.0, 0.0)
+
+
+@pytest.mark.parametrize("aud", [None, 7, {"flow": 1}, ["other"]])
+def test_an_audience_of_another_kind_is_no_access(aud: object) -> None:
+    with pytest.raises(login.NoAccessError):
+        DeviceIdp(aud=aud).login()
+
+
+def test_the_reason_of_a_refusal_cannot_steer_the_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    answer = httpx.Response(
+        400, json={"error_description": "no\x1b[2J\nSigned in as anna." + " x" * 500}
+    )
+    real = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda **_: real(transport=httpx.MockTransport(lambda _request: answer)),
+    )
+    err = io.StringIO()
+    args = ["login", "--issuer", REALM, "--token-url", REALM, "--device-url", REALM]
+    assert cli.main(args, out=io.StringIO(), err=err) == cli.FINDINGS
+    assert "\x1b" not in err.getvalue()
+    assert err.getvalue().count("\n") == 1
+    assert len(err.getvalue()) < 400

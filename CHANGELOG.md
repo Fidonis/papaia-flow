@@ -18,6 +18,9 @@ file mirrors the published releases.
   plain German or English on a terminal or with `--output text`; programs get
   the JSON as before. New: `flow provider show`. Steps:
   `docs/operations/connect-an-add-on.md` and `add-on-anbinden.md` (ADR 0233).
+  `flow logout` revokes the sign-in at the identity provider and deletes it.
+  Before it enters, approves, refuses or suspends, the command names the
+  person it acts for.
   Needs core 1.16.2 for the scope of the client.
 - Editor: large workflows are quicker to find one's way in. "Schritt
   suchen" in the head, or Ctrl+K (Cmd+K on a Mac) outside a field, opens a

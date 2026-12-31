@@ -14,7 +14,8 @@ has no page for it yet; you need the command `flow`.
 
 ## What you need
 
-- Access to the server papaia runs on, with the right to use `docker`.
+- Access to the server papaia runs on, with the right to use `docker`. Every person has an account of
+  their own there. Under a shared account, also `root`, you share one sign-in to Flow.
 - The core from 1.16.2 on. Earlier versions do not allow the sign-in.
 - Accounts with the right roles. One person may have both:
 
@@ -27,11 +28,12 @@ has no page for it yet; you need the command `flow`.
 
 ## 1. Prepare the command
 
-The command is already in the container `flow-api`; you install nothing. Enter these two lines on the
+The command is already in the container `flow-api`; you install nothing. Enter these lines on the
 server. They hold until you close the window:
 
 ```sh
 flow() { docker exec -i $(test -t 0 && echo -t) -e LANG=en \
+  -e "FLOW_CONFIG_DIR=/tmp/flow-cli/$(id -un)" \
   papaia-flow-flow-api-1 flow --output text "$@"; }
 ```
 
@@ -47,7 +49,11 @@ flow login
 1. The command shows an address and a code.
 2. Open the address in a browser, enter the code and sign in with **your** account. When the page
    asks whether `flow-cli` may have access, confirm it.
-3. After a few seconds the command says "Signed in as …".
+3. After a few seconds the command says "Signed in as …". If somebody else was still signed in under your
+   account on the server, it says so and replaces their sign-in.
+
+Before it enters, approves, refuses or suspends anything, the command says "Signed in as …" again. If that
+is not your name, the command has acted in the name of that person: sign out, sign in yourself and tell them.
 
 Never confirm a code somebody sent you: whoever asked for it then acts on your behalf.
 
@@ -75,7 +81,11 @@ flow provider show meter
 flow provider approve meter --reason "checked"
 ```
 
-Each step says "reads only", "changes data" or "sends something out". `flow provider reject` refuses it.
+**Read and approve directly one after the other; nobody may enter it again in between.** The approval counts
+for the entry that is there at that moment.
+
+Each step says "reads only", "changes data" or "sends something out". "effect unknown" means: ask who made the
+add-on before you approve. `flow provider reject` refuses it.
 
 ## 5. Approve a link
 
@@ -106,9 +116,13 @@ With the four-eyes rule on:
 To change the person:
 
 1. The first person signs out: `flow logout`.
-2. The second person runs `flow login` and confirms the code in **their** browser with **their** account. They
-   need not sit at the server but should see where the code comes from, for example on a shared screen.
+2. **The second person signs in to the server with their own account there and enters all commands
+   themselves**, also those of sections 1 and 2.
 3. They read with `show` and approve. Then `flow logout`.
+
+If the second person has no access to the server, they can confirm `flow login` in the window of the first
+person over a shared screen. Then it is technically the window of the first person that acts. That protects from
+mistakes, not from intent. Stay until `flow logout` has run.
 
 Flow records for every approval who gave it, when and with which reason.
 
@@ -118,9 +132,13 @@ Flow records for every approval who gave it, when and with which reason.
 flow logout
 ```
 
-The sign-in lies only in the memory of the container, in `/tmp/flow-cli`. It goes with `flow logout`, with
-every restart of the container and at the latest when the session at the identity provider ends. **Until then
-everybody who may use `docker` on the server can act on your behalf.** So always sign out.
+`flow logout` makes the sign-in useless at the identity provider and deletes it here. If the identity provider
+does not answer, it is deleted here all the same, and the command says that it ends there only with its session.
+Your other sign-ins to papaia in the same browser stay.
+
+The sign-in lies only in the memory of the container, under `/tmp/flow-cli`. It also goes with every restart of
+the container. **While you are signed in, everybody who may use `docker` on the server can act on your behalf.**
+So always sign out.
 
 ## When something does not work
 

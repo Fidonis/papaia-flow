@@ -670,6 +670,7 @@ services:
       # reached over its own TLS listener; the token of the person lies in the
       # memory file system of the container until `flow logout` or a restart.
       FLOW_IDP_DEVICE_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/auth/device
+      FLOW_IDP_REVOKE_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/revoke
       FLOW_API_URL: https://flow-api:8444
       FLOW_API_CA: /run/flow/api-ca.pem
       FLOW_CONFIG_DIR: /tmp/flow-cli

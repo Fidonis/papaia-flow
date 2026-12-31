@@ -60,6 +60,17 @@ _TEXTS: dict[str, tuple[str, str]] = {
         "Ihre Anmeldung ist abgelaufen. Rufen Sie „flow login“ noch einmal auf.",
         'session expired: run "flow login" again',
     ),
+    "acting": ("Angemeldet als {name}.", "Signed in as {name}."),
+    "login.replaced": (
+        "Hier war {name} angemeldet. Diese Anmeldung ist jetzt ersetzt.",
+        "{name} was signed in here. That sign-in is replaced now.",
+    ),
+    "logout.kept": (
+        "Der Anmeldedienst hat das Abmelden nicht bestätigt. Hier ist die Anmeldung gelöscht,"
+        " dort endet sie erst mit ihrer Sitzung.",
+        "The identity provider did not confirm the sign-out. The sign-in is deleted here; there"
+        " it ends only with its session.",
+    ),
     "logout": ("Abgemeldet.", "signed out"),
     "logout.none": ("Sie waren nicht angemeldet.", "not signed in"),
     "none.providers": ("Es ist kein Anbieter eingetragen.", "No provider is entered."),
@@ -92,6 +103,7 @@ _TEXTS: dict[str, tuple[str, str]] = {
     "read": ("liest nur", "reads only"),
     "write": ("ändert Daten", "changes data"),
     "send": ("schickt etwas hinaus", "sends something out"),
+    "unknown": ("Wirkung unbekannt", "effect unknown"),
     "class": ("Daten bis: {value}", "data up to: {value}"),
     "context": (
         "Der Anbieter erfährt bei jedem Aufruf, welcher Ablauf ihn ruft und in wessen Namen.",
@@ -151,30 +163,45 @@ def say(lang: str, key: str, **values: object) -> str:
     return (german if lang == "de" else english).format(**values)
 
 
-def _clean(value: object) -> str:
-    return "".join(c if c.isprintable() else " " for c in str(value if value is not None else "-"))
+TEXT_MAX = 200
+
+
+def printable(line: str) -> str:
+    """``line`` without characters that steer a terminal or turn the reading
+    direction."""
+    return "".join(c if c.isprintable() else " " for c in line)
+
+
+def clean(value: object) -> str:
+    """Foreign text for one place in a line: printable, blanks collapsed so
+    that it cannot push the rest of the line out of sight, and not too long."""
+    text = " ".join(printable(str(value if value is not None else "-")).split())
+    return text if len(text) <= TEXT_MAX else text[: TEXT_MAX - 1] + "…"
 
 
 def _title(entry: Mapping[str, Any], lang: str) -> str:
     title = entry.get("title")
     if isinstance(title, Mapping):
         title = title.get(lang) or title.get("en") or title.get("de")
-    return _clean(title or entry.get("name"))
+    return clean(title or entry.get("name"))
 
 
 def _state(lang: str, state: object) -> str:
     key = f"state.{state}"
-    return say(lang, key) if key in _TEXTS else _clean(state)
+    return say(lang, key) if key in _TEXTS else clean(state)
 
 
 def _line(lang: str, key: str, value: object) -> str:
-    return f"  {say(lang, key)}: {_clean(value)}\n"
+    return f"  {say(lang, key)}: {clean(value)}\n"
 
 
 def _entries(lang: str, key: str, entries: Iterable[Mapping[str, Any]]) -> str:
     out = []
     for entry in entries:
-        facts = [say(lang, str(entry["effect"]))] if entry.get("effect") in _EFFECTS else []
+        effect = entry.get("effect")
+        facts = [say(lang, str(effect))] if effect in _EFFECTS else []
+        if not facts and key == "steps":
+            facts = [say(lang, "unknown")]  # never silent about what a step may do
         if entry.get("data_class_max") in _CLASSES:
             named = _CLASSES[str(entry["data_class_max"])][lang != "de"]
             facts.append(say(lang, "class", value=named))
@@ -195,9 +222,8 @@ def sign_in(code: DeviceCode, lang: str) -> str:
     )
 
 
-def signed_in(claims: Mapping[str, Any], lang: str) -> str:
-    name = claims.get("preferred_username") or claims.get("name") or claims.get("sub")
-    return "\n" + say(lang, "login.done", name=_clean(name)) + "\n"
+def signed_in(name: str, lang: str) -> str:
+    return "\n" + say(lang, "login.done", name=clean(name or None)) + "\n"
 
 
 def providers(data: Any, lang: str) -> str:
@@ -205,14 +231,14 @@ def providers(data: Any, lang: str) -> str:
     rows = sorted(data["providers"], key=lambda r: (r["state"] != "proposed", r["name"]))
     if not rows:
         return say(lang, "none.providers") + "\n"
-    lines = [f"  {_clean(r['name'])}: {_state(lang, r['state'])}" for r in rows]
+    lines = [f"  {clean(r['name'])}: {_state(lang, r['state'])}" for r in rows]
     return "\n".join([*lines, "", say(lang, "more.provider")]) + "\n"
 
 
 def provider(data: Any, lang: str) -> str:
     spec = data["manifest"].get("spec") or {}
-    name = _clean(data["name"])
-    out = say(lang, "provider", name=name, version=_clean(data.get("version"))) + "\n"
+    name = clean(data["name"])
+    out = say(lang, "provider", name=name, version=clean(data.get("version"))) + "\n"
     out += _line(lang, "state", _state(lang, data["state"]))
     out += _line(lang, "address", data.get("endpoint"))
     entered = str(data.get("registered_at"))[:16].replace("T", " ")
@@ -231,7 +257,7 @@ def provider(data: Any, lang: str) -> str:
 
 def provider_decided(data: Any, lang: str) -> str:
     shown = _state(lang, data["state"])
-    return say(lang, "decided", name=_clean(data["name"]), state=shown) + "\n"
+    return say(lang, "decided", name=clean(data["name"]), state=shown) + "\n"
 
 
 def _link_state(data: Mapping[str, Any]) -> str:
@@ -247,13 +273,13 @@ def links(data: Any, lang: str) -> str:
     rows = [r for r in data["links"] if not r.get("retired_at")]
     if not rows:
         return say(lang, "none.links") + "\n"
-    lines = [f"  {_clean(r['addon'])}: {_state(lang, _link_state(r))}" for r in rows]
+    lines = [f"  {clean(r['addon'])}: {_state(lang, _link_state(r))}" for r in rows]
     return "\n".join([*lines, "", say(lang, "more.link")]) + "\n"
 
 
 def link(data: Any, lang: str) -> str:
-    name = _clean(data["addon"])
-    out = say(lang, "link", name=name, version=_clean(data.get("addon_version"))) + "\n"
+    name = clean(data["addon"])
+    out = say(lang, "link", name=name, version=clean(data.get("addon_version"))) + "\n"
     out += _line(lang, "state", _state(lang, _link_state(data)))
     reason = data.get("suspended_reason") if data["state"] == "suspended" else None
     if reason or data.get("decision_reason"):
@@ -271,4 +297,4 @@ def link(data: Any, lang: str) -> str:
 
 def link_decided(data: Any, lang: str) -> str:
     state = _link_state(data)
-    return say(lang, "decided", name=_clean(data["addon"]), state=_state(lang, state)) + "\n"
+    return say(lang, "decided", name=clean(data["addon"]), state=_state(lang, state)) + "\n"

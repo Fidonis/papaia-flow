@@ -53,7 +53,9 @@ def cmd_approve(args: argparse.Namespace, ctx: cli.Context) -> int:
         path, body = f"/links/{args.addon}/install-approval", {"addon_version": args.addon_version}
     body |= {"reason": args.reason, "declaration_digest": args.digest}
     key = cli._key(args, ctx.err)  # noqa: SLF001
-    cli.answer(ctx.client().call("POST", path, body, key=key), ctx, cli_words.link_decided)
+    client = ctx.client()
+    ctx.tell_person()
+    cli.answer(client.call("POST", path, body, key=key), ctx, cli_words.link_decided)
     return cli.OK
 
 

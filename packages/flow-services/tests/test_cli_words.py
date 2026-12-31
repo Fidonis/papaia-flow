@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import string
@@ -113,7 +114,9 @@ def test_register_shows_what_the_approving_person_will_read(tmp_path: Any) -> No
     manifest.write_text(json.dumps({"metadata": {"name": "meter"}}))
     created = {"name": "meter", "state": "proposed", "manifest_digest": DIGEST}
     answers = {"POST /api/v1/providers": created, "GET /api/v1/providers/meter": PROVIDER}
-    out, asked = flow("--output", "text", "provider", "register", str(manifest), answers=answers)
+    out, asked = flow(
+        "--lang", "en", "--output", "text", "provider", "register", str(manifest), answers=answers
+    )
     assert "waits for approval" in out
     assert len(asked) == 2
     out, asked = flow("provider", "register", str(manifest), answers=answers)
@@ -169,3 +172,85 @@ def test_what_waits_stands_first_in_the_list() -> None:
     rows = [{"name": "docs", "state": "accepted"}, {"name": "meter", "state": "proposed"}]
     out = cli_words.providers({"providers": rows}, "en")
     assert out.index("meter: waits for approval") < out.index("docs: approved")
+
+
+def test_a_step_of_unknown_effect_says_so_and_an_event_has_none() -> None:
+    spec = {
+        "actions": [{"name": "a"}, {"name": "b", "effect": "format"}],
+        "triggers": [{"name": "t"}],
+    }
+    out = cli_words.provider(PROVIDER | {"manifest": {"spec": spec}}, "de")
+    assert out.count("Wirkung unbekannt") == 2
+    assert "- t\n" in out
+
+
+def test_foreign_text_is_short_and_pushes_nothing_out_of_sight() -> None:
+    assert cli_words.clean("Read" + " " * 300 + "(reads only)") == "Read (reads only)"
+    long = cli_words.clean("x" * 5000)
+    assert (len(long), long[-1]) == (cli_words.TEXT_MAX, "…")
+    assert cli_words.clean(f"a{chr(0x202E)}b\nc") == "a b c"
+
+
+def test_an_error_of_the_api_stays_one_line_per_part() -> None:
+    data = {
+        "code": "FLOW-X\x1b[1m",
+        "detail": "gone\nmeter: approved.",
+        "issues": ["no object", {"path": "/a\r", "message": "m"}],
+    }
+    lines = cli.render_problem(data, "en").split("\n")
+    assert "  gone meter: approved." in lines
+    assert not any(c in "".join(lines) for c in "\x1b\r")
+
+
+@pytest.mark.parametrize("body", ["[]", '"no"', "null"])
+def test_a_refusal_that_is_no_object_is_an_error_and_no_traceback(body: str) -> None:
+    http = httpx.Client(
+        base_url="https://flow.test",
+        transport=httpx.MockTransport(lambda _: httpx.Response(502, text=body)),
+    )
+    with pytest.raises(cli.CliError):
+        cli.Client(http, "en").call("GET", "/providers")
+
+
+ACTING = (
+    ["provider", "approve", "meter", "--reason", "r"],
+    ["provider", "reject", "meter", "--reason", "r"],
+    ["link", "approve", "meter-readings", "--reason", "r", "--digest", DIGEST],
+    ["link", "reject", "meter-readings", "--reason", "r", "--digest", DIGEST],
+    ["link", "suspend", "meter-readings", "--reason", "r"],
+    ["provider", "register", "-"],
+)
+
+
+@pytest.mark.parametrize("command", ACTING, ids=lambda c: " ".join(c[:2]))
+def test_a_command_that_acts_names_the_person_before_it_acts(
+    command: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = base64.urlsafe_b64encode(b'{"preferred_username": "anna"}').rstrip(b"=").decode()
+    monkeypatch.setenv("FLOW_TOKEN", f"h.{body}.s")
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+    err, seen = io.StringIO(), []
+
+    def handle(_: httpx.Request) -> httpx.Response:
+        seen.append(err.getvalue())
+        return httpx.Response(200, json=PROVIDER | LINK | {"name": "meter"})
+
+    real = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda **_: real(base_url="https://flow.test", transport=httpx.MockTransport(handle)),
+    )
+    args = ["--api", "https://flow.test", "--lang", "de", "--output", "text", *command]
+    assert cli.main(args, out=io.StringIO(), err=err) == cli.OK
+    assert "Angemeldet als anna." in seen[0]
+
+
+def test_a_command_that_only_reads_names_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
+    http = httpx.Client(
+        base_url="https://flow.test",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"providers": []})),
+    )
+    err = io.StringIO()
+    assert cli.main(["provider", "list"], out=io.StringIO(), err=err, http=lambda _: http) == cli.OK
+    assert not err.getvalue()
