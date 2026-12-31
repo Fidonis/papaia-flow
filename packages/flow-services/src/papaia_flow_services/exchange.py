@@ -58,6 +58,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from papaia_kit.names import exchange_scope
 
 from papaia_flow_contract.context import TEST_MODE, ContextAssertions, jwk_thumbprint
+from papaia_flow_contract_core.key_set import KeysUnavailableError
 from papaia_flow_services import names
 from papaia_flow_services.oidc import (
     ADMIN_ROLES,
@@ -327,6 +328,8 @@ class KeycloakExchange:
             ).verify(raw)
         except TokenError as exc:
             raise ExchangeError("refused", str(exc)) from exc
+        except KeysUnavailableError as exc:
+            raise ExchangeError("unavailable", str(exc)) from exc
         body = raw.split(".")[1]
         claims: dict[str, Any] = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
         aud = claims.get("aud")
@@ -513,6 +516,8 @@ class KeycloakExchange:
             claims = await self._signed(raw)
         except (TokenError, ValueError, UnicodeDecodeError) as exc:
             raise DelegationError("invalid", f"ID token: {exc}") from exc
+        except KeysUnavailableError as exc:
+            raise DelegationError("unavailable", str(exc)) from exc
         now = self.clock()
         aud = claims.get("aud")
         audiences = aud if isinstance(aud, list) else [aud]
@@ -588,7 +593,8 @@ class KeycloakExchange:
         try:
             claims = await self._id_claims(id_token, nonce)
         except DelegationError as exc:
-            raise ExchangeError("refused", str(exc)) from exc
+            reason = "unavailable" if exc.reason == "unavailable" else "refused"
+            raise ExchangeError(reason, str(exc)) from exc
         if claims.get("sub") != subject:
             raise ExchangeError("refused", "ID token of another person")
         return TrialToken(access, subject, await self._trial_access(access, subject))
@@ -620,6 +626,8 @@ class KeycloakExchange:
             claims = await self._signed(raw)
         except (TokenError, ValueError, IndexError, UnicodeDecodeError) as exc:
             raise ExchangeError("refused", f"access token: {exc}") from exc
+        except KeysUnavailableError as exc:
+            raise ExchangeError("unavailable", str(exc)) from exc
         aud = claims.get("aud")
         audiences = [] if aud is None else aud if isinstance(aud, list) else [aud]
         exp: Any = claims.get("exp")

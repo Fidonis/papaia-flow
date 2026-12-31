@@ -23,8 +23,11 @@ import papaia_flow_providers
 # link: the declaration of an add-on the link bridge serves (ADR 0115); a
 # contract document like spec, without any Flow service.
 # answer: the bounds of an answer to the caller of a webhook (ADR 0121).
+# key_set: when the public keys of an issuer are read and how long they hold
+# (ADR 0090, addendum); only httpx, without any Flow service.
 ALLOWED_FLOW = {
     "papaia_flow_contract.answer",
+    "papaia_flow_contract.key_set",
     "papaia_flow_contract.link",
     "papaia_flow_contract.context",
     "papaia_flow_contract.metrics",

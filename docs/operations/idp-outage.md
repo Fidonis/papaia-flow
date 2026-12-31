@@ -3,7 +3,18 @@
 1. **Assess.** Is the IdP down for Flow only, or for everyone? While it is
    down, nobody signs in to Flow and break-glass cannot be activated.
    Running service runs continue; `caller` runs whose token expires go to
-   `needs_reauth`.
+   `needs_reauth`. A person who is signed in works on as long as the access
+   token is valid. Two times matter:
+
+   | What | How long |
+   | --- | --- |
+   | Lifetime of access tokens | a setting of the IdP, usually minutes |
+   | Signing keys of the IdP in Flow | read again every ten minutes; one hour while the IdP cannot be reached |
+
+   After that hour flow-api answers every request with 503
+   (`FLOW-API-KEYS-UNAVAILABLE`), and it takes tokens again a few seconds
+   after the IdP is back. Set no lifetime above one hour: such a token would
+   be valid longer than Flow can check it in an outage.
 2. **Pause, if runs must stop** (for example a suspected compromise):
 
    ```sh

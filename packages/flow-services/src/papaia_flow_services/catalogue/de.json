@@ -124,6 +124,11 @@
   "cause": "Er nutzt einen Schritttyp, den M1 nicht ausführt.",
   "next": "Schritt entfernen oder auf die Version warten, die ihn ausführt."
  },
+ "FLOW-API-KEYS-UNAVAILABLE": {
+  "text": "Die Anmeldung kann gerade nicht geprüft werden.",
+  "cause": "Flow erreicht den Anmeldedienst nicht und kennt keine aktuellen Schlüssel, um das Token zu prüfen.",
+  "next": "Anfrage in Kürze wiederholen; hält der Fehler an, informieren Sie den Betrieb."
+ },
  "FLOW-API-UNAUTHENTICATED": {
   "text": "Nicht angemeldet.",
   "cause": "Die Anfrage trägt kein gültiges Bearer-Token.",

@@ -36,6 +36,7 @@ import { Icon } from "./Icon";
 import { TrialPanel, trialMarks, type TrialShown } from "./TrialPanel";
 import { checkDefinition, fieldsOf, outputsOf, ownTriggerSources, propertyTitles, sentBy, settingsKey, triggerFieldName, settingsOf, stepPath, valuesBefore, withValues, type Problem } from "./form";
 import { isSchedule, ruleText } from "./schedule";
+import { valuesAt } from "./place";
 import { begin, record, redo, undo, type History } from "./history";
 import { fitting, type Later } from "./fitting";
 import { Palette, sourceHeading } from "./Palette";
@@ -342,7 +343,7 @@ export function Editor({
       }
       return p;
     });
-    return [...own, ...refusedUnseen(definition, refusedCodes, refusedAt, own)];
+    return [...own, ...refusedUnseen(definition, refusedCodes, refusedAt, own, blocks, lang)];
   }, [definition, blocks, lang, former, remoteProblems, refusedCodes, refusedAt]);
   // The submission is blocked exactly while the list shows a finding that blocks.
   const blocking = problems.some((p) => p.warning !== true);
@@ -1323,7 +1324,7 @@ export function Editor({
     } else if (IDENTITY_CODES.has(request.code)) {
       toSetting("flow-identity");
     } else {
-      const found = refusedUnseen(definition, [request.code], request.path, [])[0];
+      const found = refusedUnseen(definition, [request.code], request.path, [], blocks, lang)[0];
       if (found !== undefined && found.step !== "") {
         goTo(found.step, found.field === "" ? null : found.field);
       }
@@ -2388,7 +2389,14 @@ function ConfirmTrigger(props: {
  * points to, so the list never stays empty while saving and submitting are
  * blocked.
  */
-export function refusedUnseen(definition: Definition, codes: readonly string[], pointer: string, shown: readonly Problem[]): Problem[] {
+export function refusedUnseen(
+  definition: Definition,
+  codes: readonly string[],
+  pointer: string,
+  shown: readonly Problem[],
+  blocks: readonly BlockChoice[],
+  lang: Language,
+): Problem[] {
   if (codes.length === 0 || shown.some((p) => p.warning !== true)) {
     return [];
   }
@@ -2409,7 +2417,7 @@ export function refusedUnseen(definition: Definition, codes: readonly string[], 
     }
   }
   // The code comes from flow-api; its text is the catalogue's (or the general one for an unknown code).
-  return [{ code: codes[0] as Problem["code"], step, field, values: {}, ...(step === "" ? { nowhere: true as const } : {}) }];
+  return [{ code: codes[0] as Problem["code"], step, field, values: valuesAt(definition, pointer, blocks, lang), ...(step === "" ? { nowhere: true as const } : {}) }];
 }
 
 /**

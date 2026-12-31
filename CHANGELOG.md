@@ -126,6 +126,16 @@ file mirrors the published releases.
 
 ### Fixed
 
+- `flow access bind` without `--environment` gives the right for the
+  environment the installation runs in, no longer for `dev`. The answer names
+  the environment, and a warning says when rights of another one were given or
+  listed. A script that names the option is not affected; an empty value is
+  refused. Before the update, check scripts that call `flow access bind`
+  without `--environment`: their rights count from now on.
+- A request that arrives while flow-api fetches the signing keys of the issuer
+  waits for that fetch.
+- Console: the reasons beside "Zur Prüfung einreichen" and the list of
+  problems name the step, no longer "{step}".
 - A step whose target cannot be reached is no longer sent again several times a
   second without an end. The pauses grow from one second to one minute, and
   after eight calls, about one to two minutes, a declared error path (`try`,
@@ -191,6 +201,12 @@ file mirrors the published releases.
 
 ### Changed
 
+- Signing keys of the issuer are cached for ten minutes at most, and for one
+  hour while the issuer cannot be reached. Without keys flow-api answers 503
+  (`FLOW-API-KEYS-UNAVAILABLE`) with `Retry-After`.
+- Webhooks with the profile `oidc`: the keys of a sender are cached for five
+  minutes at most, and for 15 minutes while their address does not answer.
+  Without keys a delivery gets 503 with `Retry-After` (ADR 0090, addendum).
 - Editor: "Weitere Einstellungen" holds the category of the workflow under Regulation (EU) 2024/1689, with the area of Annex III for a high-risk use and the confirmation of the notice for a use with transparency duties; a prohibited practice is not offered.
 - Step settings: "Das liefert dieser Schritt" names each output with where it is used; what it means, its example and the example of the block open on demand behind the small "i" (ADR 0224).
 - Console: explanations open on demand behind a small "i" button after the

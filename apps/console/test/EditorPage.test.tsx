@@ -11,7 +11,8 @@ import type { CatalogEntry } from "../src/editor/catalog";
 import type { Definition } from "../src/editor/structure";
 import type { SubmitApi } from "../src/submitApi";
 import { draftApi, savedOf, type Draft, type DraftApi, type Lock, type Saved, type Scratch } from "../src/draftApi";
-import { EditWorkflowPage, incompleteLine, NewWorkflowPage, placeOf, retitle, workflowFolder } from "../src/EditorPage";
+import { EditWorkflowPage, incompleteLine, NewWorkflowPage, retitle, workflowFolder } from "../src/EditorPage";
+import { placeOf } from "../src/editor/place";
 import { choicesOf, readCatalogue } from "../src/editor/catalog";
 import fixture from "./fixtures/catalogue.json";
 import type { FolderList } from "../src/folderApi";
@@ -648,7 +649,7 @@ describe("saving safely", () => {
     expect(lead?.step).toBe("Freigabe");
     expect(incompleteLine("de", ["FLOW-SCHEMA-REQUIRED"], lead)).toBe(`Noch nicht gespeichert: In „Freigabe“ fehlt „${lead?.field}“.`);
     expect(lead?.field).not.toBe("");
-    expect(placeOf(definition, "/spec/steps/1/input/to", blocks, "de")).toEqual({ step: "Mail senden", field: "Empfänger" });
+    expect(placeOf(definition, "/spec/steps/1/input/to", blocks, "de")).toEqual({ step: "Mail senden", field: "Empfänger", trigger: false });
     expect(placeOf(definition, "/metadata/owner", blocks, "de")).toBeNull();
   });
 

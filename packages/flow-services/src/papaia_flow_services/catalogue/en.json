@@ -124,6 +124,11 @@
   "cause": "It uses a step type that M1 does not run.",
   "next": "Remove the step or wait for the release that runs it."
  },
+ "FLOW-API-KEYS-UNAVAILABLE": {
+  "text": "The sign-in cannot be checked at the moment.",
+  "cause": "Flow does not reach the identity provider and knows no current keys to check the token with.",
+  "next": "Repeat the request in a moment; if the error persists, tell operations."
+ },
  "FLOW-API-UNAUTHENTICATED": {
   "text": "Not signed in.",
   "cause": "The request carries no valid bearer token.",

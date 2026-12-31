@@ -24,4 +24,17 @@ describe("plain texts of the check codes", () => {
     });
     expect(validationMessage("en", "FLOW-NO-SUCH-CODE", {}).todo).not.toBe("");
   });
+
+  it.each(["de", "en"] as const)("never shows a placeholder nobody filled (%s)", (lang) => {
+    for (const code of Object.keys(de.codes)) {
+      for (const values of [{}, { step: "" }, { step: "Mail" }]) {
+        const { what, todo } = validationMessage(lang, code, values);
+        expect(`${what} ${todo}`, code).not.toMatch(/(?<!\$)\{[a-z]+\}/);
+        expect(what, code).not.toContain("„“");
+        expect(what, code).not.toContain("“”");
+        expect(what, code).not.toBe("");
+        expect(todo, code).not.toBe("");
+      }
+    }
+  });
 });

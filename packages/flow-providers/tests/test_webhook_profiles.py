@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from test_webhook import NOW, PATH, FakeFlow, post, sub
 
 from papaia_flow_contract import answer as answers
+from papaia_flow_contract.key_set import JWKS_MAX_BYTES
 from papaia_flow_providers import webhook
 from papaia_flow_providers import webhook_oidc as oidc
 
@@ -282,12 +283,13 @@ def test_jwks_is_kept_and_refetched_sparingly() -> None:
     r = webhook.WebhookReceiver(flow, clock=lambda: now[0], jwks=cache)
     asyncio.run(r.refresh())
     assert post(r, envelope(), studio_headers(token())).status_code == 202
-    # An unknown kid fetches again at most every 30 s.
-    assert post(r, envelope(), studio_headers(token(kid="gw-2"))).status_code == 401
+    # An unknown kid fetches again at most every 30 s; in between nobody can
+    # tell whether the key is new.
+    assert post(r, envelope(), studio_headers(token(kid="gw-2"))).status_code == 503
     assert len(keys.fetched) == 1
     now[0] += 31
     assert post(r, envelope(), studio_headers(token(kid="gw-2"))).status_code == 401
-    assert post(r, envelope(), studio_headers(token(kid="gw-2"))).status_code == 401
+    assert post(r, envelope(), studio_headers(token(kid="gw-2"))).status_code == 503
     assert len(keys.fetched) == 2
     # Rotation: the new key is published; after 30 s it is fetched.
     keys.jwks = {"keys": [jwk_ec(EC_KEY, "gw-1"), jwk_ec(EC_KEY, "gw-2")]}
@@ -324,7 +326,7 @@ def test_jwks_fetch_is_https_without_redirects_and_bounded() -> None:
         if request.url.path == "/moved":
             return httpx.Response(302, headers={"location": "https://elsewhere/jwks"})
         if request.url.path == "/big":
-            return httpx.Response(200, content=b"{" + b" " * oidc.JWKS_MAX_BYTES + b"}")
+            return httpx.Response(200, content=b"{" + b" " * JWKS_MAX_BYTES + b"}")
         return httpx.Response(200, json=JWKS)
 
     async def go() -> list[Any]:
