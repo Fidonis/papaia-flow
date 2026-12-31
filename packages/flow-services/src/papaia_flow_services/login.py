@@ -349,11 +349,17 @@ def person_of(token: str) -> str:
     return str(found.get("preferred_username") or found.get("name") or found.get("sub") or "")
 
 
-def same_session(one: Tokens, other: Tokens) -> bool:
-    """Whether both come from one session of one person. Then revoking the
-    older one would end the newer one with it."""
+def same_session(one: Tokens, other: Tokens) -> bool | None:
+    """Whether both come from one session of one person: then revoking the
+    older one would end the newer one with it. None when a token does not
+    say whose it is or which session it belongs to."""
     a, b = claims(one.access_token), claims(other.access_token)
-    return (a.get("sub"), a.get("sid")) == (b.get("sub"), b.get("sid"))
+    for name in ("sub", "sid"):
+        if not a.get(name) or not b.get(name):
+            return None
+        if a[name] != b[name]:
+            return False
+    return True
 
 
 def save(tokens: Tokens, directory: Path) -> Path:

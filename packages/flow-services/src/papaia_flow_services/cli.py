@@ -594,8 +594,11 @@ def _keep(tokens: login.Tokens, args: argparse.Namespace, ctx: Context) -> Path:
     directory = login.config_dir()
     before = login.load(directory)
     path = login.save(dataclasses.replace(tokens, revoke_url=args.revoke_url), directory)
-    if before is not None and not login.same_session(before, tokens):
-        gone, was = _revoke(before), login.person(before)
+    same = before is None or login.same_session(before, tokens)
+    if before is not None and not same:
+        # Unknown (None): revoking could end the new sign-in, so say instead
+        # that the old one goes on there.
+        gone, was = same is False and _revoke(before), login.person(before)
         if was != login.person(tokens):
             name = cli_words.clean(was or None)
             ctx.err.write(cli_words.say(args.lang, "login.replaced", name=name) + "\n")

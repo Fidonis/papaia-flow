@@ -47,7 +47,9 @@ administrator without a checkout could therefore do neither.
    (RFC 7009) and deletes it. Without an answer it is deleted all the same,
    and the command says that the sign-in ends there only with its session.
    A replaced sign-in is revoked too, unless both come from one session,
-   which the revocation would end for the new one as well. It is a
+   which the revocation would end for the new one as well. Where the tokens
+   do not say which session they belong to, the command does not revoke and
+   says that the old sign-in goes on there. It is a
    revocation and no logout: other clients in the same browser session go on.
    Keycloak ends a session that has no other client left.
 5. **Plain words.** `flow provider list|show|register|approve|reject` and

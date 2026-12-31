@@ -470,6 +470,27 @@ def test_a_new_sign_in_replaces_the_one_before(  # noqa: PLR0913, PLR0917 - one 
     assert (kept.refresh_token, kept.revoke_url) == ("new", REALM + "/revoke")
 
 
+@pytest.mark.parametrize("lost", ["sid", "sub"])
+@pytest.mark.parametrize("which", ["old", "new", "both"])
+def test_a_sign_in_of_an_unknown_session_is_not_revoked_but_said(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lost: str, which: str
+) -> None:
+    def signed_in(refresh: str) -> login.Tokens:
+        known = {"aud": "flow", "preferred_username": "vera", "sub": "id-vera", "sid": "s1"}
+        if which in {refresh, "both"}:
+            del known[lost]
+        return login.Tokens(REALM, "flow-cli", _jwt(**known), refresh, 1e12, 0.0)
+
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    idp_ = RevokingIdp(monkeypatch)
+    login.save(signed_in("old"), tmp_path)
+    monkeypatch.setattr(login, "device_login", lambda *_a, **_k: signed_in("new"))
+    err = io.StringIO()
+    assert cli.main(["--lang", "de", "login"], out=io.StringIO(), err=err) == cli.OK
+    assert not idp_.forms
+    assert err.getvalue() == cli_words.say("de", "logout.kept") + "\n"
+
+
 def test_a_renewed_token_keeps_where_it_is_revoked() -> None:
     http = DeviceIdp().http
     assert login.refresh(http, _signed_in("vera", "s", url="https://x/r")).revoke_url == (
