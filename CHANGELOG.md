@@ -116,6 +116,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A step with a language model that gets no clear answer (the connection to the
+  gateway breaks off, or the call runs past the time of the step) now takes its
+  error path (`try`, `on_error: continue`) after the last attempt. Before, the
+  run was held for a person although the workflow had an answer for this case.
+  A write with an `idempotency_key` is still held then, also inside a `try`,
+  because the target may have acted (ADR 0157, addendum 1).
 - The relay for other modules tells a call it never sent from one that broke
   off: without a connection to flow-api it answers `503 FLOW-RELAY-NOT-SENT`,
   so a module knows that no run began and may start again without a second

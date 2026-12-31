@@ -364,7 +364,9 @@ Flow repeats a `retryable` error only for a step that names an
 example then files nothing and tells the role `accounting`, who files that
 invoice by hand. With `idempotency_key` a repeat after an unclear answer may
 file a document twice in a target that does not know the key; the tool call
-does not carry it.
+does not carry it. When the last attempt of such a step ends without a clear
+answer, the run is held also inside a `try`, because the target may have
+filed it (ADR 0157, addendum 1).
 
 The bridge of an MCP server (`FLOW_PROVIDER=mcp`) does the same; it needs
 `FLOW_INGRESS_URL`, `FLOW_SIGNING_SECRET` and `FLOW_SERVICE_CA` like the link

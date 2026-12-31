@@ -339,6 +339,69 @@ def test_try_catch_runtime(dsn: str, evaluator: Evaluator) -> None:  # noqa: F81
     run(body())
 
 
+@pytest.mark.parametrize("guard", ["try", "on_error"])
+def test_a_model_step_without_an_answer_takes_its_error_path(
+    dsn: str,  # noqa: F811
+    evaluator: Evaluator,
+    guard: str,
+) -> None:
+    # FLO-31-A4: the connection broke off in every attempt; the run goes on
+    # instead of waiting for a person.
+    ask = "id: ask, type: llm@1, model: m1, prompt: hello, retry: {max_attempts: 2}"
+    tell = (
+        "id: tell, type: notify@1, to: {roles: [ops]}, text: 'no answer: ${steps.ask.error.class}'"
+    )
+    text = definition(
+        f"- {{id: guard, type: try@1, steps: [{{{ask}}}], catch: [{{{tell}}}]}}"
+        if guard == "try"
+        else f"- {{{ask}, on_error: continue}}\n- {{{tell}}}",
+        name="ask",
+    )
+
+    async def body() -> None:
+        async with rig(dsn, evaluator) as r:
+            r.recorder.script(
+                "ask", Result(Outcome.UNKNOWN_OUTCOME), Result(Outcome.UNKNOWN_OUTCOME)
+            )
+            run_id = await r.start(text)
+            await r.drive()
+            view = await r.env.layer.run(run_id)
+            assert (view.state, view.steps[0].status, view.steps[0].attempts) == (
+                "succeeded",
+                "failed",
+                2,
+            )
+            assert r.recorder.calls[-1].config["text"] == "no answer: unknown_outcome"
+
+    run(body())
+
+
+def test_an_unclear_write_with_a_key_is_held_inside_try(dsn: str, evaluator: Evaluator) -> None:  # noqa: F811
+    text = definition(
+        """
+    - id: guard
+      type: try@1
+      steps:
+        - {id: book, type: erp/book@1, connection: erp-main, idempotency_key: "${trigger.id}",
+           retry: {max_attempts: 1}}
+      catch:
+        - {id: tell, type: notify@1, to: {roles: [ops]}, text: "not booked"}
+    """,
+        name="book",
+    )
+
+    async def body() -> None:
+        async with rig(dsn, evaluator) as r:
+            r.recorder.script("book", Result(Outcome.UNKNOWN_OUTCOME))
+            run_id = await r.start(text)
+            await r.drive()
+            view = await r.env.layer.run(run_id)
+            assert (view.state, view.held) == ("paused", True)
+            assert [c.step_id for c in r.recorder.calls] == ["guard/book"]
+
+    run(body())
+
+
 def test_idempotency_key_attribute(dsn: str, evaluator: Evaluator) -> None:  # noqa: F811
     text = definition(
         """
