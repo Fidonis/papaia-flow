@@ -16,7 +16,8 @@ Rules modelled here:
   retryable errors only for them and within ``max_attempts`` (AR-15).
 * Once the attempts are used, or when an ``at_most_once`` step is told to
   try later, the run is held (``paused`` with ``held``) until a person
-  continues it; no kill switch releases it (FL-41, ADR 0157).
+  continues it; no kill switch releases it (FL-41, ADR 0157). Continuing
+  starts both counts of the step again: attempts and calls not sent.
 * Results under an old fence are rejected (AR-14).
 * While a run is paused or waits for re-authentication, leases are extended.
 
@@ -559,7 +560,10 @@ class Model:
         self._move(S.RUNNING, "review_not_occurred")
 
     def _do_continue_held(self) -> None:
-        self.steps[self.position].attempts = 0
+        # Attempts and refused connections count again (ADR 0157, addendum 2).
+        step = self.steps[self.position]
+        step.attempts = 0
+        step.not_sent = 0
         self._move(S.RUNNING, "continue")
 
     def _do_review_cancel(self) -> None:

@@ -175,6 +175,16 @@ def test_held_run_waits_for_a_person() -> None:
     assert m.violations() == []
 
 
+def test_continuing_counts_refused_connections_again() -> None:
+    # ADR 0157, addendum 2: the count starts again, as it does for the attempts.
+    m = Model([StepSpec("a", repeatability="safe", max_attempts=1)])
+    run(m, "claim", "mark", "call_refused", "report")
+    run(m, "claim", "mark", "call_error_retryable", "report")
+    assert (m.held, m.steps[0].attempts, m.steps[0].not_sent) == (True, 1, 1)
+    run(m, "continue_held")
+    assert (m.steps[0].attempts, m.steps[0].not_sent) == (0, 0)
+
+
 def test_unclear_outcome_of_repeatable_step_holds_at_its_budget() -> None:
     m = Model([StepSpec("a", repeatability="safe", max_attempts=2)])
     run(m, "claim", "mark", "call_lost", "report")
