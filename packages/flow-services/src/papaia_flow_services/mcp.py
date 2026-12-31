@@ -494,7 +494,9 @@ class McpSurface:
             return JSONResponse(
                 _error(None, -32001, exc.code),
                 status_code=exc.status,
-                headers={"WWW-Authenticate": "Bearer"},
+                headers={"Retry-After": str(exc.extra["retry_after"])}
+                if "retry_after" in exc.extra
+                else {"WWW-Authenticate": "Bearer"},
             )
         if APPROVAL_SCOPE in who.scopes:
             # The decision scope never reaches the model path (FLO-30-A6, KE-28):

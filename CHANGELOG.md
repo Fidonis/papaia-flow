@@ -127,9 +127,7 @@ file mirrors the published releases.
 ### Fixed
 
 - A request that arrives while flow-api fetches the signing keys of the issuer
-  waits for that fetch instead of getting 401 with a valid token, after a
-  start and after a key change. A failed fetch is tried again after a second,
-  not after a minute.
+  waits for that fetch.
 - Console: the reasons beside "Zur Prüfung einreichen" and the list of
   problems name the step, no longer "{step}".
 - A step whose target cannot be reached is no longer sent again several times a
@@ -197,6 +195,9 @@ file mirrors the published releases.
 
 ### Changed
 
+- Signing keys of the issuer are cached for ten minutes at most, and for one
+  hour while the issuer cannot be reached. Without keys flow-api answers 503
+  (`FLOW-API-KEYS-UNAVAILABLE`) with `Retry-After`.
 - Editor: "Weitere Einstellungen" holds the category of the workflow under Regulation (EU) 2024/1689, with the area of Annex III for a high-risk use and the confirmation of the notice for a use with transparency duties; a prohibited practice is not offered.
 - Step settings: "Das liefert dieser Schritt" names each output with where it is used; what it means, its example and the example of the block open on demand behind the small "i" (ADR 0224).
 - Console: explanations open on demand behind a small "i" button after the

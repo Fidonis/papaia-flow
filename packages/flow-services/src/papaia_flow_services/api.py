@@ -57,6 +57,7 @@ from papaia_flow_access.simulate import what_may
 from papaia_flow_contract import tracing
 from papaia_flow_contract.admin import Catalog, NotFoundError
 from papaia_flow_contract.answer import SafeApp
+from papaia_flow_contract_core.key_set import KeysUnavailableError
 from papaia_flow_definition import conversation, templates
 from papaia_flow_definition import settings as setting_rules
 from papaia_flow_definition.compare import step_changes
@@ -171,7 +172,12 @@ from papaia_flow_services.guard import (
 from papaia_flow_services.health import Probe, ProcessState, health_routes
 from papaia_flow_services.llm_control import LlmControl
 from papaia_flow_services.notifications_api import NotificationApi
-from papaia_flow_services.oidc import OidcVerifier, Principal, TokenError
+from papaia_flow_services.oidc import (
+    OidcVerifier,
+    Principal,
+    TokenError,
+    keys_unavailable,
+)
 from papaia_flow_services.problems import ApiError, language, problem
 from papaia_flow_services.recertification import RecertError, Recertification
 from papaia_flow_services.releases import (
@@ -5766,6 +5772,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             principal = await self.verifier.verify(auth[7:].strip())
         except TokenError as exc:
             raise ApiError("FLOW-API-UNAUTHENTICATED", str(exc)) from exc
+        except KeysUnavailableError as exc:
+            raise keys_unavailable() from exc
         if not _audience_fits(principal, surface):
             raise ApiError("FLOW-API-UNAUTHENTICATED", "token for another surface")
         # A check identity of the smoke carries no realm role; the access
