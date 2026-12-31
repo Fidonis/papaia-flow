@@ -67,7 +67,14 @@ from papaia_flow_engine.interface import (
     WaitView,
     check_scope,
 )
-from papaia_flow_engine.retry import Action, Outcome, backoff_seconds, decide
+from papaia_flow_engine.retry import (
+    NOT_SENT_MAX,
+    Action,
+    Outcome,
+    backoff_seconds,
+    decide,
+    not_sent_pause,
+)
 from papaia_flow_engine.run_identity import MISSING, RunIdentity, RunIdentityError, for_run
 
 XMIN_AGE_ALERT = 1_000_000
@@ -279,10 +286,12 @@ class PgExecutionLayer:
             *args,
         )
 
-    async def _queue_ready(self, con: asyncpg.Connection, run: _Run) -> None:
+    async def _queue_ready(self, con: asyncpg.Connection, run: _Run, pause_s: float = 0.0) -> None:
+        """Ready for a worker, after ``pause_s``: a claim takes due rows only."""
         step = run.step
         await con.execute(
-            "UPDATE flow_exec.queue SET state = 'ready', idx = $2, due_at = clock_timestamp(),"
+            "UPDATE flow_exec.queue SET state = 'ready', idx = $2,"
+            " due_at = clock_timestamp() + make_interval(secs => $7::float8),"
             " lease_until = NULL, fence = NULL, worker = NULL, marked = false, deadline = NULL,"
             " provider = $3, capability = $4, pool = $5, limit_keys = $6 WHERE run_id = $1",
             run.run_id,
@@ -291,6 +300,7 @@ class PgExecutionLayer:
             step.capability,
             step.pool,
             list(step.limit_keys()),
+            pause_s,
         )
 
     @staticmethod
@@ -498,6 +508,42 @@ class PgExecutionLayer:
         # The idempotency key keeps a repeat harmless, but the attempts of the
         # step are used: a person continues (FL-41).
         await self._hold(con, run, error)
+
+    async def _not_sent(self, con: asyncpg.Connection, run: _Run, output: Any) -> None:
+        """The call never reached the target: the attempt does not count.
+
+        It is sent again after a growing pause. After ``NOT_SENT_MAX`` of them
+        a declared error path runs, for a write as well, as long as no call of
+        the step was sent before (ADR 0157, addendum 2). Without an error path
+        the step goes on trying, so a run survives the restart of a service.
+        """
+        await self._step_set(
+            con, run, "status = 'pending', not_sent = not_sent + 1, attempts = attempts - 1"
+        )
+        state = await con.fetchrow(
+            "SELECT s.attempts, s.not_sent, r.holds FROM flow_exec.step_states s"
+            " JOIN flow_exec.runs r USING (run_id) WHERE s.run_id = $1 AND s.idx = $2",
+            run.run_id,
+            run.position,
+        )
+        assert state is not None  # noqa: S101 - the step was just updated
+        # An earlier call may have acted: one of this step, one before the run
+        # was held, or one of the run this one continues with the same key.
+        untouched = (
+            state["attempts"] == 0 and state["holds"] == 0 and run.origin_run in (None, run.run_id)
+        )
+        if (
+            state["not_sent"] >= NOT_SENT_MAX
+            and run.planned
+            and run.step.on_failure == "continue"
+            and (untouched or run.step.repeatability == "safe")
+        ):
+            await self._step_set(
+                con, run, "error = $3", {"class": Outcome.NOT_SENT.value, "detail": output}
+            )
+            await self._step_done(con, run, "report", status="failed")
+            return
+        await self._queue_ready(con, run, not_sent_pause(state["not_sent"], self._rng))
 
     async def _hold(self, con: asyncpg.Connection, run: _Run, error: dict[str, Any]) -> None:
         """Held after the retries of its step (FL-41, FLO-31-A1; ADR 0157).
@@ -1107,10 +1153,7 @@ class PgExecutionLayer:
                 await self._step_set(con, run, "output = $3", output)
                 await self._step_done(con, run, "report")
             elif action is Action.RESEND:
-                await self._step_set(
-                    con, run, "status = 'pending', not_sent = not_sent + 1, attempts = attempts - 1"
-                )
-                await self._queue_ready(con, run)
+                await self._not_sent(con, run, output)
             elif outcome is Outcome.UNKNOWN_OUTCOME:
                 # Review, repeat or hold, as for a lease lost after the mark.
                 await self._unclear(con, run, "report", output)
@@ -1754,7 +1797,7 @@ class PgExecutionLayer:
                 run_id=run_id,
                 detail={"step": run.step.id, "position": run.position},
             )
-            await self._step_set(con, run, "attempts = 0")
+            await self._step_set(con, run, "attempts = 0, not_sent = 0")
             await con.execute(
                 "UPDATE flow_exec.runs SET failed_step = NULL, error_class = NULL,"
                 " error_code = NULL WHERE run_id = $1",

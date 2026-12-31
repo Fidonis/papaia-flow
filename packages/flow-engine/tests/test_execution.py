@@ -105,6 +105,9 @@ def test_not_sent_resends_without_counting(dsn: str) -> None:  # noqa: F811
                 c = await _one(env)
                 await env.layer.mark(c)
                 await env.layer.report(c, Outcome.NOT_SENT)
+                # Not at once: the target gets a pause first.
+                assert await env.layer.claim("w1", 1) == []
+                await env.make_due(run_id)
             step = (await env.layer.run(run_id)).steps[0]
             assert (step.status, step.attempts, step.not_sent) == ("pending", 0, 3)
 

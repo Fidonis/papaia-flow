@@ -9,6 +9,10 @@ FL-41 (ADR 0157): once the attempts of the step are used, or when an
 ``at_most_once`` step is told to try later, the run is held for a person
 instead of failing; an unclear outcome of a repeatable step counts against
 the same attempts.
+
+A call that was never sent (``not_sent``) uses no attempt. It is repeated with
+growing pauses; a declared error path runs after :data:`NOT_SENT_MAX` of them
+(ADR 0157, addendum 2).
 """
 
 from __future__ import annotations
@@ -22,6 +26,13 @@ REPEATABILITY = ("safe", "idempotent", "at_most_once")
 DEFAULT_ATTEMPTS = 3
 BACKOFF_BASE_S = 10.0
 BACKOFF_CAP_S = 300.0
+
+# A call that was never sent does not use an attempt (ADR 0006). It is repeated
+# with growing pauses, and a declared error path runs after so many of a step
+# (ADR 0157, addendum 2): about one to two minutes.
+NOT_SENT_MAX = 8
+NOT_SENT_PAUSE_S = 1.0
+NOT_SENT_PAUSE_CAP_S = 60.0
 
 
 class Outcome(StrEnum):
@@ -66,6 +77,17 @@ def decide(outcome: Outcome, repeatability: str, attempts: int, max_attempts: in
     if attempts >= max_attempts:
         return Action.HOLD
     return Action.RESEND_COUNTED if outcome is Outcome.UNKNOWN_OUTCOME else Action.BACKOFF
+
+
+def not_sent_pause(count: int, rng: random.Random | None = None) -> float:
+    """Pause after the ``count``-th call that was not sent: doubling from 1 s to
+    60 s, of which a random part of up to a half is taken off, so that the runs
+    that wait for the same target do not come back at once."""
+    if count < 1:
+        raise ValueError("count starts at 1")
+    ceiling: float = min(NOT_SENT_PAUSE_CAP_S, NOT_SENT_PAUSE_S * 2.0 ** min(count - 1, 16))
+    # Jitter spreads retries; it is no security measure.
+    return (rng or random).uniform(ceiling / 2, ceiling)
 
 
 def backoff_seconds(

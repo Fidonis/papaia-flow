@@ -17,7 +17,7 @@ from engine_support import Env, dsn, engine, run  # noqa: F401 - fixture
 from interpreter_support import definition
 
 from papaia_flow_engine.interface import ConcurrencyLimitError
-from papaia_flow_engine.retry import Outcome
+from papaia_flow_engine.retry import NOT_SENT_MAX, Outcome
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.executors import (
     Call,
@@ -398,6 +398,31 @@ def test_an_unclear_write_with_a_key_is_held_inside_try(dsn: str, evaluator: Eva
             view = await r.env.layer.run(run_id)
             assert (view.state, view.held) == ("paused", True)
             assert [c.step_id for c in r.recorder.calls] == ["guard/book"]
+
+    run(body())
+
+
+def test_a_target_that_is_away_takes_the_error_path(dsn: str, evaluator: Evaluator) -> None:  # noqa: F811
+    text = definition(
+        """
+    - id: guard
+      type: try@1
+      steps: [{id: store, type: files/write_file@1, connection: share}]
+      catch:
+        - {id: tell, type: notify@1, to: {roles: [ops]}, text: "away: ${steps.store.error.class}"}
+    """,
+        name="away",
+    )
+
+    async def body() -> None:
+        async with rig(dsn, evaluator) as r:
+            r.recorder.script("store", *[Result(Outcome.NOT_SENT)] * NOT_SENT_MAX)
+            run_id = await r.start(text)
+            for _ in range(NOT_SENT_MAX):
+                await r.env.make_due(run_id)
+                await r.drive()
+            assert await r.state(run_id) == "succeeded"
+            assert r.recorder.calls[-1].config["text"] == "away: not_sent"
 
     run(body())
 

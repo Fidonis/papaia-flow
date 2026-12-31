@@ -10,10 +10,12 @@ from papaia_flow_engine.retry import (
     BACKOFF_BASE_S,
     BACKOFF_CAP_S,
     DEFAULT_ATTEMPTS,
+    NOT_SENT_MAX,
     Action,
     Outcome,
     backoff_seconds,
     decide,
+    not_sent_pause,
 )
 
 ALL = list(Outcome)
@@ -52,6 +54,19 @@ def test_ok_advances(repeatability: str) -> None:
 def test_not_sent_is_retried_without_counting(repeatability: str) -> None:
     # A refused connection reached nobody: also at_most_once is sent again (ADR 0006).
     assert decide(Outcome.NOT_SENT, repeatability, attempts=3, max_attempts=3) is Action.RESEND
+
+
+def test_the_pause_after_a_call_that_was_not_sent_grows_to_a_minute() -> None:
+    rng = random.Random(1)
+    ceilings = [1, 2, 4, 8, 16, 32, 60, 60]
+    for count, ceiling in enumerate(ceilings, 1):
+        pauses = [not_sent_pause(count, rng) for _ in range(50)]
+        assert ceiling / 2 <= min(pauses) < max(pauses) <= ceiling
+    # The error path runs after one to two minutes.
+    assert 60 < sum(ceilings[: NOT_SENT_MAX - 1]) / 2 < sum(ceilings[: NOT_SENT_MAX - 1]) < 125
+    assert not_sent_pause(10_000) <= 60
+    with pytest.raises(ValueError, match="starts at 1"):
+        not_sent_pause(0)
 
 
 @pytest.mark.parametrize("outcome", [Outcome.RETRYABLE, Outcome.RATE_LIMITED])
