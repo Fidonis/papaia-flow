@@ -28,13 +28,15 @@ export interface EditorSubmitProps {
   readonly prepare: () => Promise<boolean>;
   /** Counts the saves; every save asks flow-api again. */
   readonly saves: number;
+  /** What a sentence about the place of a finding can name: the step, its field and its kind. */
+  readonly at: (path: string) => Readonly<Record<string, string>>;
   /** A reason the editor already knows (open problems of the draft). */
   readonly blocked: Reason | null;
 }
 
 const REASON_ID = "submit-reason";
 
-export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, saves, blocked }: EditorSubmitProps): ReactElement {
+export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, saves, at, blocked }: EditorSubmitProps): ReactElement {
   const [preview, setPreview] = useState<Preview | null | undefined>(undefined);
   const [latest, setLatest] = useState<Latest | null>(null);
   const [asking, setAsking] = useState<{ readonly definition: string; readonly preview: Preview } | null>(null);
@@ -176,7 +178,7 @@ export function EditorSubmit({ lang, csrf, workflow, api, current, prepare, save
             <ul>
               {refused.map((r, i) => (
                 <li key={`${i}:${r.code}`}>
-                  {validationMessage(lang, r.code, {}).what}
+                  {validationMessage(lang, r.code, at(r.path)).what}
                   {/* The way to the field that fixes it (feedback 2026-12-30); the list closes so it covers nothing. */}
                   {canJump(r) && (
                     <>

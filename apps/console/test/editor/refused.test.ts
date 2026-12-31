@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { refusedUnseen } from "../../src/editor/Editor";
 import { fieldsOf, type Problem } from "../../src/editor/form";
-import type { Definition } from "../../src/editor/structure";
+import { valuesAt } from "../../src/editor/place";
+import type { BlockChoice, Definition } from "../../src/editor/structure";
+import { validationMessage } from "../../src/i18n/validation";
 
 const DEFINITION = {
   apiVersion: "flow.papaia.io/v1beta1",
@@ -15,19 +17,34 @@ const DEFINITION = {
 
 describe("a refused save the editor does not know", () => {
   it("is named at the step and field flow-api points to", () => {
-    expect(refusedUnseen(DEFINITION, ["FLOW-SCHEMA-PATTERN"], "/spec/steps/0/outcomes/0", [])).toEqual([
-      { code: "FLOW-SCHEMA-PATTERN", step: "check", field: "outcomes", values: {} },
+    expect(refusedUnseen(DEFINITION, ["FLOW-SCHEMA-PATTERN"], "/spec/steps/0/outcomes/0", [], [], "de")).toEqual([
+      { code: "FLOW-SCHEMA-PATTERN", step: "check", field: "outcomes", values: { step: "check", kind: "Schritt" } },
     ]);
   });
 
   it("is named for the whole workflow when the pointer names no step", () => {
-    expect(refusedUnseen(DEFINITION, ["FLOW-X"], "/metadata", [])).toEqual([{ code: "FLOW-X", step: "", field: "", values: {}, nowhere: true }]);
+    expect(refusedUnseen(DEFINITION, ["FLOW-X"], "/metadata", [], [], "de")).toEqual([{ code: "FLOW-X", step: "", field: "", values: {}, nowhere: true }]);
   });
 
   it("adds nothing while the list already shows a blocking finding, or without a refusal", () => {
     const shown: Problem[] = [{ code: "FLOW-REQUIRED-MISSING", step: "check", field: "assignees", values: {} }];
-    expect(refusedUnseen(DEFINITION, ["FLOW-SCHEMA-PATTERN"], "/spec/steps/0/outcomes/0", shown)).toEqual([]);
-    expect(refusedUnseen(DEFINITION, [], "", [])).toEqual([]);
+    expect(refusedUnseen(DEFINITION, ["FLOW-SCHEMA-PATTERN"], "/spec/steps/0/outcomes/0", shown, [], "de")).toEqual([]);
+    expect(refusedUnseen(DEFINITION, [], "", [], [], "de")).toEqual([]);
+  });
+});
+
+describe("the place of a finding of flow-api", () => {
+  const blocks = [{ type: "approval@1", name: "Freigabe", settings: "step", schema: { type: "object", properties: { outcomes: { type: "array", title: "Ergebnisse" } } } }] as unknown as BlockChoice[];
+
+  it("fills the sentence with the name of the step, not with its id", () => {
+    const [found] = refusedUnseen(DEFINITION, ["FLOW-REL-UNKNOWN-CONNECTION"], "/spec/steps/0/connection", [], blocks, "de");
+    expect(validationMessage("de", found!.code, found!.values).what).toBe("Die Verbindung im Schritt „Freigabe“ ist in dieser Installation nicht eingerichtet.");
+  });
+
+  it("names step, field and kind, also on a trigger", () => {
+    expect(valuesAt(DEFINITION, "/spec/steps/0/outcomes/0", blocks, "de")).toEqual({ step: "Freigabe", field: "Ergebnisse", kind: "Schritt" });
+    expect(valuesAt(DEFINITION, "/spec/triggers/0", blocks, "de")).toEqual({ step: "start", kind: "Auslöser" });
+    expect(valuesAt(DEFINITION, "/metadata", blocks, "de")).toEqual({});
   });
 });
 

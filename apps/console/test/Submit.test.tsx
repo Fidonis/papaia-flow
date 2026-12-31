@@ -374,6 +374,27 @@ describe("submit from the editor", () => {
     expect(screen.queryByText(/stehen unter „Probleme“/)).toBeNull();
   });
 
+  it("names the step in a reason of the release check, without a placeholder", async () => {
+    const path = "/spec/steps/0/connection";
+    const review = new Review({
+      ...LEVEL_T,
+      allowed: false,
+      reason: "definition_invalid",
+      refused: [
+        { code: "FLOW-REL-UNKNOWN-CONNECTION", path },
+        { code: "FLOW-REL-UNKNOWN-CONNECTION", path: "/spec/steps/99/connection" },
+      ],
+    });
+    await editor(review);
+    fireEvent.click(await screen.findByRole("button", { name: "2 Punkte fehlen vor dem Einreichen" }));
+    const said = [...document.querySelectorAll(".flow-editor-submit-why-list li")].map((li) => li.textContent ?? "");
+    const spec = STORED.spec as { steps: { id: string; title?: string }[] };
+    expect(said[0]).toContain(`Die Verbindung im Schritt „${spec.steps[0]!.title ?? "Werte setzen"}“ ist in dieser Installation nicht eingerichtet.`);
+    // A place that is gone: the general sentence, never "{step}".
+    expect(said[1]).toContain("Im Ablauf stimmt etwas nicht.");
+    expect(said.join()).not.toMatch(/[{}]/);
+  });
+
   it("takes the person from a reason of the release check to the field that fixes it", async () => {
     const review = new Review({ ...LEVEL_T, allowed: false, reason: "definition_invalid", refused: [{ code: "FLOW-COMPLIANCE-CATEGORY-MISSING", path: "/spec" }] });
     await editor(review);

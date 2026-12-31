@@ -213,7 +213,7 @@ describe("the head of one line", () => {
     const user = userEvent.setup();
     const api = { preview: vi.fn(async () => null), submit: vi.fn(), latest: vi.fn(async () => null), stored: vi.fn(async () => null) } as unknown as SubmitApi;
     const prepare = vi.fn(async () => true);
-    render(<EditorSubmit lang="de" csrf="c" workflow="ra1" api={api} current={() => "{}"} prepare={prepare} saves={1} blocked="no_draft" />);
+    render(<EditorSubmit lang="de" csrf="c" workflow="ra1" api={api} current={() => "{}"} prepare={prepare} saves={1} at={() => ({})} blocked="no_draft" />);
     const reason = screen.getByText("Es gibt keinen neuen Entwurf zum Einreichen.");
     expect(reason.hasAttribute("data-told")).toBe(false);
     const submit = screen.getByRole("button", { name: "Zur Prüfung einreichen" });
