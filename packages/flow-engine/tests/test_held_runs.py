@@ -14,8 +14,17 @@ from typing import Any
 import asyncpg
 import pytest
 from engine_support import Env, dsn, engine, plan, run  # noqa: F401 - fixture
+from test_planning import Scripted, start
 
-from papaia_flow_engine.interface import Claim, HeldRun, InvalidTransitionError, StepPlan
+from papaia_flow_engine.interface import (
+    Claim,
+    Complete,
+    Extend,
+    HeldRun,
+    InvalidTransitionError,
+    PlanContext,
+    StepPlan,
+)
 from papaia_flow_engine.retry import Outcome
 
 _OPERATOR = ("P-anna", "target runs again")
@@ -232,5 +241,123 @@ def test_continue_of_a_run_under_a_kill_switch_waits_for_the_switch(dsn: str) ->
             await env.layer.set_kill_switch("global", False)
             await _attempt(env, Outcome.OK)
             assert (await env.layer.run(run_id)).state == "succeeded"
+
+    run(body())
+
+
+# -- a declared error path after an unclear outcome (FLO-31-A4) ----------------------
+
+
+def _guarded(step: StepPlan) -> Scripted:
+    """``step`` with a declared error path: "caught" runs once it failed."""
+
+    def decide(ctx: PlanContext) -> Extend | Complete:
+        if not ctx.steps:
+            return Extend((step,))
+        if len(ctx.steps) == 1 and ctx.steps[0].status == "failed":
+            return Extend((StepPlan("caught"),))
+        return Complete("succeeded")
+
+    return Scripted(decide)
+
+
+async def _lose(env: Env, run_id: int) -> None:
+    """The worker marks the attempt and is never heard of again."""
+    await env.layer.mark(await _one(env))
+    await env.expire_lease(run_id)
+    assert await env.layer.reap() == 1
+
+
+@pytest.mark.parametrize("lost", [False, True], ids=["report", "lease_expiry"])
+def test_an_unclear_reading_step_takes_its_error_path_after_the_last_attempt(
+    dsn: str,  # noqa: F811
+    lost: bool,
+) -> None:
+    held: list[int] = []
+
+    async def on_hold(_con: asyncpg.Connection, run: HeldRun) -> None:
+        held.append(run.run_id)
+
+    step = StepPlan("ask", repeatability="safe", max_attempts=2, model="m1", on_failure="continue")
+    planner = _guarded(step)
+
+    async def body() -> None:
+        async with engine(dsn, planner=planner) as env:
+            env.layer.on_hold = on_hold
+            run_id = await env.layer.start(start())
+            for attempt in (1, 2):
+                assert (await env.layer.run(run_id)).state in ("queued", "running")
+                if lost:
+                    await _lose(env, run_id)
+                else:
+                    await _attempt(env, Outcome.UNKNOWN_OUTCOME)
+                assert (await env.layer.run(run_id)).steps[0].attempts == attempt
+            view = await env.layer.run(run_id)
+            assert (view.state, view.held) == ("running", False)
+            assert [(s.id, s.status) for s in view.steps] == [
+                ("ask", "failed"),
+                ("caught", "pending"),
+            ]
+            # The error path reads the class, as for every other failure.
+            assert planner.seen[-1].steps[0].error == {
+                "class": "unknown_outcome",
+                "detail": None if lost else {"class": "unknown_outcome"},
+            }
+            await _attempt(env, Outcome.OK)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+            assert held == []
+
+    run(body())
+
+
+@pytest.mark.parametrize("lost", [False, True], ids=["report", "lease_expiry"])
+def test_an_unclear_write_is_held_although_it_has_an_error_path(dsn: str, lost: bool) -> None:  # noqa: F811
+    # The target may hold the entry: "failed" would be a guess (ADR 0157).
+    async def body() -> None:
+        async with engine(dsn, planner=_guarded(_write(max_attempts=1, on_failure="continue"))) as (
+            env
+        ):
+            target = Target()
+            run_id = await env.layer.start(start())
+            if lost:
+                await _lose(env, run_id)
+            else:
+                await _attempt(env, Outcome.UNKNOWN_OUTCOME, target)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.held, view.error_class) == ("paused", True, "unknown_outcome")
+            assert [s.id for s in view.steps] == ["archive"]
+            await env.layer.continue_held(run_id, *_OPERATOR)
+            await _attempt(env, Outcome.OK, target)
+            assert (await env.layer.run(run_id)).state == "succeeded"
+            assert len(target.entries) == 1
+
+    run(body())
+
+
+def test_an_unclear_step_that_may_run_once_goes_to_review_despite_an_error_path(
+    dsn: str,  # noqa: F811
+) -> None:
+    async def body() -> None:
+        async with engine(dsn, planner=_guarded(StepPlan("a", on_failure="continue"))) as env:
+            run_id = await env.layer.start(start())
+            await _attempt(env, Outcome.UNKNOWN_OUTCOME)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.steps[0].status) == ("needs_review", "unclear")
+
+    run(body())
+
+
+def test_an_unclear_reading_step_without_an_error_path_is_held(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        step = StepPlan("ask", repeatability="safe", max_attempts=1, model="m1")
+        async with engine(dsn, planner=_guarded(step)) as env:
+            run_id = await env.layer.start(start())
+            await _attempt(env, Outcome.UNKNOWN_OUTCOME)
+            view = await env.layer.run(run_id)
+            assert (view.state, view.held, view.error_code) == (
+                "paused",
+                True,
+                "FLOW-MODEL-UNREACHABLE",
+            )
 
     run(body())

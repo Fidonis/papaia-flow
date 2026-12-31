@@ -464,7 +464,17 @@ class PgExecutionLayer:
             return
         await self._queue_ready(con, run)
 
-    async def _unclear(self, con: asyncpg.Connection, run: _Run, cause: str) -> None:
+    async def _unclear(
+        self, con: asyncpg.Connection, run: _Run, cause: str, output: Any = None
+    ) -> None:
+        """The outcome of a call is unknown: the target may have acted.
+
+        An ``at_most_once`` step goes to review; a repeatable one is sent
+        again while it has attempts. After the last one a declared error path
+        runs for a ``safe`` step only, which changes nothing at its target.
+        An ``idempotent`` step is held even then: its error path would treat
+        a write as failed that may have happened (ADR 0157).
+        """
         if run.step.repeatability == "at_most_once":
             await self._step_set(con, run, "status = 'unclear', reviewed = true")
             await self._move(con, run, "needs_review", cause)
@@ -475,13 +485,19 @@ class PgExecutionLayer:
             run.run_id,
             run.position,
         )
-        await self._step_set(con, run, "status = 'pending'")
         if attempts < run.step.max_attempts:
+            await self._step_set(con, run, "status = 'pending'")
             await self._queue_ready(con, run)
-        else:
-            # The idempotency key keeps a repeat harmless, but the attempts
-            # of the step are used: a person continues (FL-41).
-            await self._hold(con, run, {"class": Outcome.UNKNOWN_OUTCOME.value})
+            return
+        error: dict[str, Any] = {"class": Outcome.UNKNOWN_OUTCOME.value}
+        if run.planned and run.step.on_failure == "continue" and run.step.repeatability == "safe":
+            # try/catch or on_error: continue; the planner decides (FLO-31-A4).
+            await self._step_set(con, run, "error = $3", error | {"detail": output})
+            await self._step_done(con, run, cause, status="failed")
+            return
+        # The idempotency key keeps a repeat harmless, but the attempts of the
+        # step are used: a person continues (FL-41).
+        await self._hold(con, run, error)
 
     async def _hold(self, con: asyncpg.Connection, run: _Run, error: dict[str, Any]) -> None:
         """Held after the retries of its step (FL-41, FLO-31-A1; ADR 0157).
@@ -1097,7 +1113,7 @@ class PgExecutionLayer:
                 await self._queue_ready(con, run)
             elif outcome is Outcome.UNKNOWN_OUTCOME:
                 # Review, repeat or hold, as for a lease lost after the mark.
-                await self._unclear(con, run, "report")
+                await self._unclear(con, run, "report", output)
             elif action is Action.HOLD and not (run.planned and step.on_failure == "continue"):
                 # A declared error path (try, on_error: continue) runs instead (FLO-31-A4).
                 await self._hold(con, run, {"class": outcome.value, "detail": output})

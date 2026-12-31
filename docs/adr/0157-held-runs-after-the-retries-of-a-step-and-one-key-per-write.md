@@ -47,7 +47,8 @@ writing call carries `Idempotency-Key = <run_id>:<step_id>:<attempt_group>`.
   `FLOW-TARGET-UNREACHABLE` (`FLOW-MODEL-UNREACHABLE` for a step with a
   language model). A held run is no failure: no failure handler starts and
   nothing compensates. A declared error path (`try`, `on_error: continue`)
-  runs instead of the hold (FLO-31-A4).
+  runs instead of the hold (FLO-31-A4); for an unclear outcome only when
+  the step reads (addendum 1).
 - **Nothing else releases it.** Neither a released kill switch, a lifted
   restriction (Art. 18) nor an approval moves a held run. Cancelling ends
   it as any paused run.
@@ -83,3 +84,37 @@ writing call carries `Idempotency-Key = <run_id>:<step_id>:<attempt_group>`.
   `retry_run`; the console continues the same run over `/continue`.
 - Open: a bound for repeated `not_sent`; the joint test of
   FLO-31-A1/A2/A5 on a running stack.
+
+## Addendum 1 (2026-12-31): the error path after an unclear outcome
+
+The decision says that a declared error path runs instead of the hold. The
+execution layer did so for `retryable` and `rate_limited`, but held every run
+whose last attempt ended unclear: a call that broke off or ran past the time
+of the step, or a lease lost after the attempt mark. A `try` around a step
+with a language model therefore never saw a gateway that went silent.
+
+After an unclear outcome the target may have acted. What follows depends on
+what the step can have done there:
+
+| Repeatability | After the last attempt, outcome unclear |
+|---|---|
+| `safe` (reads: a model call, `artifact.get`, `state.get`) | the declared error path runs; without one the run is held |
+| `idempotent` (a declared `idempotency_key`, usually a write) | the run is held, also inside `try` or with `on_error: continue` |
+| `at_most_once` | `needs_review`, unchanged; no error path |
+
+- **Reads take the error path.** Whether the target answered changes nothing
+  there, so "no answer" is the whole truth. `catch` and later steps read the
+  error class `unknown_outcome`.
+- **Writes with a key are held.** The error path would treat a write as failed
+  that may have happened: it would tell a person "not filed", or write the same
+  thing another way under another key, and a later compensation would leave the
+  write out, because only finished steps are compensated. Continuing sends the
+  step again with the same key, and the target keeps one entry. This narrows
+  the sentence of the decision for this one case.
+- Both ways to an unclear outcome (the report of the worker and the expiry of
+  the lease) follow the same rule.
+
+Unchanged and open: a write whose last attempt ends `retryable` or
+`rate_limited` takes its error path, even when an earlier attempt of the same
+step ended unclear. The execution layer does not keep the outcome of earlier
+attempts.
