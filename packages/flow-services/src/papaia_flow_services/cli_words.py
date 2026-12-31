@@ -145,6 +145,16 @@ _TEXTS: dict[str, tuple[str, str]] = {
     ),
     "more.link": ("Einzelheiten: flow link show NAME", "Details: flow link show NAME"),
     "decided": ("{name}: {state}.", "{name}: {state}."),
+    "bound": (
+        "Recht {id} vergeben: {subject} ist {role} in {folder}, Umgebung {environment}.",
+        "Right {id} given: {subject} is {role} in {folder}, environment {environment}.",
+    ),
+    "elsewhere": (
+        "Achtung: Diese Installation läuft in der Umgebung {running}. Rechte der Umgebung"
+        " {environment} wirken hier nicht.\nFür diese Installation: --environment {running}",
+        "Warning: this installation runs in the environment {running}. Rights of the environment"
+        " {environment} have no effect here.\nFor this installation: --environment {running}",
+    ),
 }
 _CLASSES = {
     "public": ("öffentlich", "public"),
@@ -298,3 +308,20 @@ def link(data: Any, lang: str) -> str:
 def link_decided(data: Any, lang: str) -> str:
     state = _link_state(data)
     return say(lang, "decided", name=clean(data["addon"]), state=_state(lang, state)) + "\n"
+
+
+def bound(data: Any, lang: str) -> str:
+    named = {k: clean(data.get(k)) for k in ("id", "subject", "role", "folder", "environment")}
+    return say(lang, "bound", **named) + "\n"
+
+
+def elsewhere(data: Any, lang: str) -> str:
+    """A warning when rights of another environment than the running one were
+    given or listed: they have no effect in this installation."""
+    if not isinstance(data, Mapping):
+        return ""
+    environment, running = data.get("environment"), data.get("running_environment")
+    if not environment or not running or environment == running:
+        return ""
+    named = {"environment": clean(environment), "running": clean(running)}
+    return say(lang, "elsewhere", **named) + "\n"

@@ -126,6 +126,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- `flow access bind` without `--environment` gives the right for the
+  environment the installation runs in, no longer for `dev`. The answer names
+  the environment, and a warning says when rights of another one were given or
+  listed. A script that names the option is not affected.
 - A request that arrives while flow-api fetches the signing keys of the issuer
   waits for that fetch.
 - Console: the reasons beside "Zur Prüfung einreichen" and the list of

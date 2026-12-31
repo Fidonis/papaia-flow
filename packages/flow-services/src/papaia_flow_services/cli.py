@@ -412,6 +412,7 @@ def _api(  # noqa: PLR0913, PLR0917 - the parts of one request and its answer
             _dump(got, ctx.out)
         else:
             answer(got, ctx, words)
+        ctx.err.write(cli_words.elsewhere(got, args.lang))
         return OK
 
     return command
@@ -1152,7 +1153,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
         "active bindings of a folder",
     )
     ab.add_argument("--folder", default="/")
-    ab.add_argument("--environment")
+    ab.add_argument(
+        "--environment", help="prod, dev or test; default: the one the installation runs in"
+    )
     bd = _sub(
         ac,
         "bind",
@@ -1164,9 +1167,11 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
                 "subject": a.subject,
                 "folder": a.folder,
                 "role": a.role,
-                "environment": a.environment,
+                # Without the option flow-api takes the one it runs in.
+                **({"environment": a.environment} if a.environment else {}),
             },
             writes=True,
+            words=cli_words.bound,
         ),
         "bind a group, person or service identity to a folder role",
     )
@@ -1174,7 +1179,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
     bd.add_argument("subject")
     bd.add_argument("folder")
     bd.add_argument("role", choices=["viewer", "runner", "editor", "reviewer", "support", "owner"])
-    bd.add_argument("--environment", default="dev")
+    bd.add_argument(
+        "--environment", help="prod, dev or test; default: the one the installation runs in"
+    )
     _writes(bd)
     rk = _sub(
         ac,
@@ -1218,7 +1225,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
     si.add_argument("--role", action="append", help="realm role, repeatable")
     si.add_argument("--group", action="append", help="group, repeatable")
     si.add_argument("--folder", default="/")
-    si.add_argument("--environment")
+    si.add_argument(
+        "--environment", help="prod, dev or test; default: the one the installation runs in"
+    )
     si.add_argument("--run-person")
     si.add_argument("--run-mode")
 

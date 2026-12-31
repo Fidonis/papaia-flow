@@ -5564,7 +5564,11 @@ class FlowApi(NotificationApi, DeadLettersApi):
         folder = self._folder_param(call.query.get("folder", "/"))
         env = self._env_param(call.query.get("environment"))
         call.guard.require(Action.MANAGE_BINDINGS, self._bindings_target(folder, env))
-        return 200, {"bindings": await self.access.listing(folder, env)}
+        return 200, {
+            "bindings": await self.access.listing(folder, env),
+            "environment": env,
+            "running_environment": self.environment.name,
+        }
 
     async def create_binding(self, call: Call) -> tuple[int, Any]:
         folder = self._folder_param(call.body.get("folder"))
@@ -5581,7 +5585,17 @@ class FlowApi(NotificationApi, DeadLettersApi):
             )
         except AccessStoreError as exc:
             raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
-        return 201, {"id": binding_id}
+        # A right counts in its environment only: the answer names it, and the
+        # one this installation runs in, where the right has to be to work here.
+        return 201, {
+            "id": binding_id,
+            "kind": kind.value,
+            "subject": call.body["subject"],
+            "folder": folder,
+            "role": role.value,
+            "environment": env,
+            "running_environment": self.environment.name,
+        }
 
     async def revoke_binding(self, call: Call) -> tuple[int, Any]:
         binding_id = _int(call.params["binding_id"], "binding_id")
