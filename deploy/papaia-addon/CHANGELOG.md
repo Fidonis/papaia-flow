@@ -4,6 +4,14 @@ All notable changes to the papaia Flow add-on bundle.
 
 ## [Unreleased]
 
+### Added
+
+- Two relay routes for Studio's gateway: `GET /api/v1/studio-apps/{app}/workflows`
+  and `GET /api/v1/catalog-operations/{entry}/{operation}/workflows`, the
+  workflows the person may see that use an app or an operation (ADR 0234).
+  `GET /api/v1/runs/{run_id}` names the step a waiting run waits at
+  (`waiting_step`, ADR 0236).
+
 ### Changed
 
 - `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file

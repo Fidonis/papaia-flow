@@ -12,6 +12,14 @@ file mirrors the published releases.
 
 ### Added
 
+- Which workflows use a Studio app: `GET /api/v1/studio-apps/{app}/workflows`
+  lists the workflows with a step served by the app, and
+  `GET /api/v1/catalog-operations/{entry}/{operation}/workflows` those with a
+  step of an operation of the catalog (for example `assign_entry` of
+  `studio.api`), each step with the app its input fixes. Each answer holds
+  only the workflows the caller may see, by the rule of the library, with
+  title, folder, status and the referencing steps; an app nobody uses gives
+  an empty list. Both are relay routes for Studio's gateway (ADR 0234).
 - The state of a run names the step it waits at: `GET /api/v1/runs/{run_id}`
   carries `waiting_step` with the step's id in the run, its title (its id
   when it has none) and what it waits for (`approval`, `form`, `signal`,

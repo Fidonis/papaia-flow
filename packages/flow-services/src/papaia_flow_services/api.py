@@ -113,6 +113,7 @@ from papaia_flow_services import (
     records,
     recovery,
     redaction,
+    references_api,
     relay_routes,
     responsibility_api,
     review_view,
@@ -1930,6 +1931,7 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **library_api.HANDLERS,
     **folders_api.HANDLERS,
     **inventory_api.HANDLERS,
+    **references_api.HANDLERS,
     **responsibility_api.HANDLERS,
     **trial.HANDLERS,
     **figures.HANDLERS,
@@ -1949,6 +1951,7 @@ OPERATIONS += tuple(Op(**spec) for spec in person_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in library_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in folders_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in inventory_api.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in references_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in responsibility_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in start_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in drafts.OPERATIONS)
