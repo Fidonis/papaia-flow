@@ -6,8 +6,9 @@ full RBAC with folders and four-eyes rules is M2. Checks:
 * JWS compact form, algorithm from :attr:`ClaimMapping.algorithms`
   (default ``RS256``; only asymmetric ones, never ``none`` or HMAC), and
   the key must fit the algorithm;
-* key by ``kid`` from the JWKS of the issuer, refreshed at most once per
-  :data:`JWKS_REFRESH_S` when an unknown ``kid`` appears;
+* key by ``kid`` from the JWKS of the issuer, fetched again when an unknown
+  ``kid`` appears, one fetch at a time and with a pause between two
+  (:class:`Jwks`);
 * ``iss`` equals the configured issuer, ``aud`` contains the audience
   (``flow`` in the dev realm), ``exp`` and ``nbf`` with :data:`LEEWAY_S`,
   ``typ`` is ``Bearer`` when present (no ID or refresh tokens).
@@ -22,9 +23,11 @@ claims with ``FLOW_OIDC_ROLES_CLAIM``, ``FLOW_OIDC_GROUPS_CLAIM``,
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import json
+import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
@@ -38,8 +41,16 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
+log = logging.getLogger(__name__)
+
 LEEWAY_S = 30
-JWKS_REFRESH_S = 60.0
+# The pause after a fetch of the keys. An unknown ``kid`` can be made up by
+# anybody, so it bounds the fetches such tokens cause; it is also how long
+# they can hide a key the issuer published right after the last fetch.
+JWKS_REFRESH_S = 5.0
+# The same after a fetch that failed, and how long one fetch may take.
+JWKS_RETRY_S = 1.0
+JWKS_TIMEOUT_S = 5.0
 TOKEN_MAX_BYTES = 16 * 1024
 # person_id (ADR 0069): the Keycloak user id; checked as 1 to 255 printable
 # ASCII characters without spaces or quotes, the bound of the SCIM externalId
@@ -281,26 +292,58 @@ KeyLookup = Callable[[str], Awaitable[PublicKey | None]]
 
 @dataclass
 class Jwks:
-    """Signing keys of the issuer, fetched from its JWKS address."""
+    """Signing keys of the issuer, fetched from its JWKS address.
+
+    A known ``kid`` is answered at once. For an unknown one there is one fetch
+    at a time: a request that arrives meanwhile waits for it, at most
+    :data:`JWKS_TIMEOUT_S`, instead of taking a new key for no key. Between
+    two fetches lies a pause, so made-up ``kid`` values cause no storm. A
+    failed fetch keeps the keys that are known; while there are none, nobody
+    can judge a token, and the caller gets the error and no refusal."""
 
     url: str
     http: httpx.AsyncClient
     clock: Callable[[], float] = time.monotonic
     _keys: dict[str, PublicKey] = field(default_factory=dict)
-    _fetched: float = float("-inf")
+    _next: float = float("-inf")
+    _running: asyncio.Task[None] | None = None
 
     async def __call__(self, kid: str) -> PublicKey | None:
-        if kid not in self._keys and self.clock() - self._fetched >= JWKS_REFRESH_S:
-            self._fetched = self.clock()
-            answer = await self.http.get(self.url)
-            answer.raise_for_status()
-            keys = {}
-            for jwk in answer.json().get("keys", []):
-                key = public_key(jwk) if isinstance(jwk, dict) else None
-                if key is not None and jwk.get("use", "sig") == "sig" and "kid" in jwk:
-                    keys[str(jwk["kid"])] = key
-            self._keys = keys
+        if kid not in self._keys:
+            if self._running is None and self.clock() >= self._next:
+                self._running = asyncio.create_task(self._refresh())
+            if self._running is not None:
+                # A task of its own: a request that is given up ends it for nobody.
+                await asyncio.shield(self._running)
+            if not self._keys:
+                raise httpx.TransportError("the signing keys of the issuer are not available")
         return self._keys.get(kid)
+
+    async def _refresh(self) -> None:
+        pause = JWKS_RETRY_S
+        try:
+            async with asyncio.timeout(JWKS_TIMEOUT_S):
+                self._keys = await self._fetch()
+            pause = JWKS_REFRESH_S
+        except (httpx.HTTPError, TimeoutError, ValueError) as exc:
+            log.warning("signing keys of the issuer not fetched: %s", type(exc).__name__)
+        finally:
+            self._next = self.clock() + pause
+            self._running = None
+
+    async def _fetch(self) -> dict[str, PublicKey]:
+        answer = await self.http.get(self.url)
+        answer.raise_for_status()
+        body = answer.json()
+        listed = body.get("keys") if isinstance(body, dict) else None
+        keys = {}
+        for jwk in listed if isinstance(listed, list) else []:
+            key = public_key(jwk) if isinstance(jwk, dict) else None
+            if key is not None and jwk.get("use", "sig") == "sig" and "kid" in jwk:
+                keys[str(jwk["kid"])] = key
+        if not keys:
+            raise ValueError("no usable key")
+        return keys
 
 
 @dataclass
