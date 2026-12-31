@@ -7,7 +7,7 @@ import argparse
 import sys
 from typing import Any
 
-from papaia_flow_services import cli
+from papaia_flow_services import cli, cli_words
 
 
 def cmd_show(args: argparse.Namespace, ctx: cli.Context) -> int:
@@ -19,7 +19,9 @@ def cmd_show(args: argparse.Namespace, ctx: cli.Context) -> int:
             "version": found["approved_version"],
             "declaration": found["approved_declaration"],
         }
-    cli._dump(found, ctx.out)  # noqa: SLF001 - the CLI's own output
+        cli._dump(found, ctx.out)  # noqa: SLF001 - for the bridge, always JSON
+    else:
+        cli.answer(found, ctx, cli_words.link)
     return cli.OK
 
 
@@ -51,7 +53,7 @@ def cmd_approve(args: argparse.Namespace, ctx: cli.Context) -> int:
         path, body = f"/links/{args.addon}/install-approval", {"addon_version": args.addon_version}
     body |= {"reason": args.reason, "declaration_digest": args.digest}
     key = cli._key(args, ctx.err)  # noqa: SLF001
-    cli._dump(ctx.client().call("POST", path, body, key=key), ctx.out)  # noqa: SLF001
+    cli.answer(ctx.client().call("POST", path, body, key=key), ctx, cli_words.link_decided)
     return cli.OK
 
 
@@ -73,7 +75,12 @@ def register(top: Any) -> Any:
     lk = top.add_parser("link", help="links of add-ons").add_subparsers(
         dest="action", required=True
     )
-    sub(lk, "list", api("GET", lambda a: "/links"), "list the links of add-ons")
+    sub(
+        lk,
+        "list",
+        api("GET", lambda a: "/links", words=cli_words.links),
+        "list the links of add-ons",
+    )
     show = sub(lk, "show", cmd_show, "one link: proposal, what is in force, affected workflows")
     show.add_argument("addon")
     show.add_argument(
@@ -92,6 +99,7 @@ def register(top: Any) -> Any:
                     "declaration_digest": a.digest,
                 },
                 writes=True,
+                words=cli_words.link_decided,
             ),
             f"{verb} the declaration of an add-on (a second person while four eyes are on)",
         )
@@ -127,6 +135,7 @@ def register(top: Any) -> Any:
             lambda a: f"/links/{a.addon}/suspend",
             lambda a: {"reason": a.reason},
             writes=True,
+            words=cli_words.link_decided,
         ),
         "suspend an active link at once",
     )

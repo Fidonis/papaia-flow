@@ -665,6 +665,14 @@ services:
       FLOW_CONSOLE_AUTHORIZE_URL: ${OIDC_ISSUER:?set in .env}/protocol/openid-connect/auth
       FLOW_IDP_TOKEN_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/token
       FLOW_CONSOLE_LOGOUT_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/logout
+      # The command `flow` in this container (ADR 0233): an administrator signs
+      # in with a browser and a code (`flow login`, client flow-cli). The API is
+      # reached over its own TLS listener; the token of the person lies in the
+      # memory file system of the container until `flow logout` or a restart.
+      FLOW_IDP_DEVICE_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/auth/device
+      FLOW_API_URL: https://flow-api:8444
+      FLOW_API_CA: /run/flow/api-ca.pem
+      FLOW_CONFIG_DIR: /tmp/flow-cli
       FLOW_ENVIRONMENT: /etc/flow/environment.json
       FLOW_MODEL_TOOLS_WRITE: ${PAPAIA_FLOW_MODEL_TOOLS_WRITE:-on}
       FLOW_EVALUATION_GATE: ${PAPAIA_FLOW_EVALUATION_GATE:-off}

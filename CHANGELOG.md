@@ -12,6 +12,13 @@ file mirrors the published releases.
 
 ### Added
 
+- `flow login` signs a person in with a browser and a code (device grant of the
+  client `flow-cli`), so an administrator can use the command on a platform. It
+  runs in the container `flow-api`. `flow provider ...` and `flow link ...` speak
+  plain German or English on a terminal or with `--output text`; programs get
+  the JSON as before. New: `flow provider show`. Steps:
+  `docs/operations/connect-an-add-on.md` and `add-on-anbinden.md` (ADR 0233).
+  Needs core 1.16.2 for the scope of the client.
 - Editor: large workflows are quicker to find one's way in. "Schritt
   suchen" in the head, or Ctrl+K (Cmd+K on a Mac) outside a field, opens a
   combobox that finds a step by its title, its block or its id, with its

@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import io
 import json
 import stat
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import parse_qs
 
 import httpx
 import pytest
 
-from papaia_flow_services import cli, login
+from papaia_flow_services import cli, cli_words, login, names
 
 ISSUER = "http://idp.test/realms/flow-dev"
 
@@ -198,3 +201,181 @@ def test_discovery_of_another_issuer_is_refused() -> None:
     http = httpx.Client(transport=httpx.MockTransport(handle))
     with pytest.raises(login.LoginError, match="issuer"):
         login.password_login(http, "u", "pw", issuer=ISSUER)
+
+
+# -- device grant (RFC 8628, ADR 0233) ------------------------------------------------
+
+REALM = "https://idp.test/realms/papaia"
+DEVICE = {
+    "issuer": REALM,
+    "token_endpoint": REALM + "/token",
+    "jwks_uri": REALM + "/certs",
+    "device_authorization_endpoint": REALM + "/device",
+}
+STARTED = {
+    "device_code": "secret-device-code",
+    "user_code": "WDJB-MJHT",
+    "verification_uri": REALM + "/device-page",
+    "verification_uri_complete": REALM + "/device-page?user_code=WDJB-MJHT",
+    "expires_in": 600,
+    "interval": 5,
+}
+
+
+def _jwt(**claims: object) -> str:
+    body = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
+    return f"h.{body}.s"
+
+
+class DeviceIdp:
+    """Answers the token endpoint with ``answers`` in turn, then with a token."""
+
+    def __init__(self, *answers: str, started: object = None, aud: object = "flow") -> None:
+        self.answers = list(answers)
+        self.started = STARTED if started is None else started
+        self.aud = aud
+        self.calls: list[tuple[str, dict[str, list[str]]]] = []
+        self.waits: list[float] = []
+        self.now = 1000.0
+        self.http = httpx.Client(transport=httpx.MockTransport(self.handle))
+
+    def sleep(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.now += seconds
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/.well-known/openid-configuration"):
+            return httpx.Response(200, json=DEVICE)
+        self.calls.append((request.url.path, parse_qs(request.content.decode())))
+        if request.url.path.endswith("/device"):
+            if isinstance(self.started, str):
+                return httpx.Response(400, json={"error": self.started})
+            return httpx.Response(200, json=self.started)
+        if self.answers:
+            return httpx.Response(400, json={"error": self.answers.pop(0)})
+        token = _jwt(aud=self.aud, preferred_username="vera")
+        return httpx.Response(
+            200, json={"access_token": token, "refresh_token": "r", "expires_in": 60}
+        )
+
+    def login(self, show: Callable[[login.DeviceCode], None] = lambda _: None) -> login.Tokens:
+        return login.device_login(
+            self.http, show, issuer=REALM, sleep=self.sleep, clock=lambda: self.now
+        )
+
+
+def test_device_login_shows_the_code_waits_and_keeps_the_token() -> None:
+    idp = DeviceIdp("authorization_pending", "slow_down", "authorization_pending")
+    shown: list[login.DeviceCode] = []
+    tokens = idp.login(shown.append)
+    assert shown == [login.DeviceCode(REALM + "/device-page", "WDJB-MJHT", 10)]
+    assert idp.waits == [5, 5, 10, 10]
+    assert (tokens.client_id, tokens.token_url) == ("flow-cli", REALM + "/token")
+    (_, start), *asked = idp.calls
+    assert (start["client_id"], start["scope"]) == ([names.CLI], ["openid aud-flow"])
+    # PKCE S256: the challenge first, the verifier with every question.
+    verifier = asked[0][1]["code_verifier"][0]
+    digest = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+    assert start["code_challenge"] == [digest.rstrip(b"=").decode()]
+    assert start["code_challenge_method"] == ["S256"]
+    assert {c["device_code"][0] for _, c in asked} == {"secret-device-code"}
+    assert {c["grant_type"][0] for _, c in asked} == {login.DEVICE_GRANT}
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [("access_denied", login.DeniedError), ("expired_token", login.ExpiredError)],
+)
+def test_device_login_ends_when_refused_or_expired(answer: str, error: type[Exception]) -> None:
+    with pytest.raises(error):
+        DeviceIdp("authorization_pending", answer).login()
+
+
+def test_device_login_stops_asking_when_the_code_has_expired() -> None:
+    idp = DeviceIdp(*["authorization_pending"] * 500)
+    with pytest.raises(login.ExpiredError):
+        idp.login()
+    assert sum(idp.waits) == 600
+
+
+def test_a_token_without_the_audience_of_flow_is_not_kept() -> None:
+    with pytest.raises(login.NoAccessError):
+        DeviceIdp(aud=["account"]).login()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"verification_uri": "http://idp.test/device"},
+        {"verification_uri": "https://idp.test/\x1b[2Jdevice"},
+        {"verification_uri": None},
+        {"user_code": "AB\nCD"},
+        {"user_code": "A" * 65},
+    ],
+)
+def test_an_address_or_a_code_that_is_not_safe_to_show_is_refused(
+    change: dict[str, object],
+) -> None:
+    shown: list[login.DeviceCode] = []
+    with pytest.raises(login.LoginError):
+        DeviceIdp(started={**STARTED, **change}).login(shown.append)
+    assert shown == []
+
+
+def test_an_identity_provider_that_refuses_the_client_is_named() -> None:
+    with pytest.raises(login.LoginError, match="invalid_scope"):
+        DeviceIdp(started="invalid_scope").login()
+
+
+def test_an_identity_provider_without_the_device_grant_is_named() -> None:
+    http = idp([])
+    with pytest.raises(login.LoginError, match="no sign-in with a code"):
+        login.device_login(http, lambda _: None, issuer=ISSUER)
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_login_without_a_user_asks_for_the_browser(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lang: str
+) -> None:
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    idp = DeviceIdp()
+    monkeypatch.setattr(httpx, "Client", lambda *_, **__: idp.http)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    out, err = io.StringIO(), io.StringIO()
+    status = cli.main(["--lang", lang, "login", "--issuer", REALM], out=out, err=err)
+    assert status == cli.OK, err.getvalue()
+    assert REALM + "/device-page" in out.getvalue()
+    assert "WDJB-MJHT" in out.getvalue()
+    assert ("Angemeldet als vera" if lang == "de" else "Signed in as vera") in out.getvalue()
+    assert "secret-device-code" not in out.getvalue()
+    stored = login.load(tmp_path)
+    assert stored is not None and stored.client_id == names.CLI
+
+
+def test_login_says_in_words_what_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    idp = DeviceIdp(aud="account")
+    monkeypatch.setattr(httpx, "Client", lambda *_, **__: idp.http)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    err = io.StringIO()
+    status = cli.main(["--lang", "de", "login", "--issuer", REALM], out=io.StringIO(), err=err)
+    assert status == cli.FINDINGS
+    assert err.getvalue().strip() == cli_words.say("de", "login.NoAccessError")
+    assert login.load(tmp_path) is None
+
+
+def test_a_missing_sign_in_is_said_in_the_language_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLOW_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv("FLOW_TOKEN", raising=False)
+    err = io.StringIO()
+    args = ["--api", "https://127.0.0.1:9", "--lang", "de", "provider", "list"]
+    assert cli.main(args, out=io.StringIO(), err=err) == cli.USAGE
+    assert err.getvalue() == cli_words.say("de", "login.NotSignedInError") + "\n"
+    login.save(login.Tokens(REALM, "c", "a", "r", 1.0, 1.0), tmp_path)
+    err = io.StringIO()
+    assert cli.main(args, out=io.StringIO(), err=err) == cli.USAGE
+    assert err.getvalue() == cli_words.say("de", "login.SessionEndedError") + "\n"
