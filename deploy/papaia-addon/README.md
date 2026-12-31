@@ -928,7 +928,8 @@ papaia-ctl addon run papaia-flow enrol-provider
 - The action writes the certificate, its key, the CA certificates and the
   signing key of each provider into `<directory>/<name>`, readable by uid
   10001 only, and prints the endpoint and the public signing key for
-  `flow provider register`. It has no network; the key of the CA stays in the
+  `flow provider register`; how an administrator signs in and enters it is in
+  `docs/operations/connect-an-add-on.md`. It has no network; the key of the CA stays in the
   volume flow-pki.
 - It refuses the providers Flow ships, a provider without a network of its
   own, and a directory in a volume, `$PAPAIA_CONFIG_DIR/addons` or the

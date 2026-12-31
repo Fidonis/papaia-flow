@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import difflib
 import hashlib
 import json
@@ -41,7 +42,7 @@ from papaia_flow_interpreter import regression
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_interpreter.planner import DefinitionNotRunnableError, Interpreter
 from papaia_flow_release.environment import Environment
-from papaia_flow_services import cli_authoring, login, workflows
+from papaia_flow_services import cli_authoring, cli_words, login, names, workflows
 from papaia_flow_services.problems import describe, language
 
 OK, FINDINGS, USAGE, UNREACHABLE = 0, 1, 2, 3
@@ -88,17 +89,23 @@ class Client:
                 " (is --api the base address without /api/v1?)",
             ) from exc
         if answer.status_code >= 400:  # noqa: PLR2004
-            raise CliError(FINDINGS, render_problem(data, self.lang))
+            found = data if isinstance(data, dict) else {}
+            raise CliError(FINDINGS, render_problem(found, self.lang))
         return data
 
 
 def render_problem(data: dict[str, Any], lang: str) -> str:
-    code = str(data.get("code", "FLOW-API-INVALID-REQUEST"))
+    clean = cli_words.clean  # one line per part, whatever a part holds
+    code = clean(data.get("code") or "FLOW-API-INVALID-REQUEST")
     text = describe(code, lang)
     lines = [f"{code}: {text['title']}"]
     if data.get("detail"):
-        lines.append(f"  {data['detail']}")
-    lines += [f"  {i['code']} {i['path']}: {i['message']}" for i in data.get("issues", [])]
+        lines.append(f"  {clean(data['detail'])}")
+    lines += [
+        f"  {clean(i.get('code'))} {clean(i.get('path'))}: {clean(i.get('message'))}"
+        for i in data.get("issues") or []
+        if isinstance(i, dict)
+    ]
     label = ("Ursache", "Nächster Schritt") if lang == "de" else ("Cause", "Next step")
     lines += [f"  {label[0]}: {text['cause']}", f"  {label[1]}: {text['next']}"]
     return "\n".join(lines)
@@ -109,6 +116,8 @@ def _dump(data: Any, out: TextIO) -> None:
 
 
 def _read(path: str) -> str:
+    if path == "-":
+        return sys.stdin.read()
     try:
         return Path(path).read_text(encoding="utf-8")
     except OSError as exc:
@@ -117,7 +126,7 @@ def _read(path: str) -> str:
 
 def _key(args: argparse.Namespace, err: TextIO) -> str:
     key = args.idempotency_key or str(uuid.uuid4())
-    if not args.idempotency_key:
+    if not args.idempotency_key and args.output != "text":
         err.write(f"idempotency-key: {key}\n")
     return key
 
@@ -363,23 +372,46 @@ def cmd_submit(args: argparse.Namespace, ctx: Context) -> int:
     return OK
 
 
-def _api(
+Words = Callable[[Any, str], str]
+
+
+def speaks(ctx: Context) -> bool:
+    """Plain words for a person at a terminal, JSON for a program."""
+    wanted = ctx.args.output
+    return bool(wanted == "text" or (wanted == "auto" and ctx.out.isatty()))
+
+
+def answer(data: Any, ctx: Context, words: Words) -> None:
+    if speaks(ctx):
+        ctx.out.write(words(data, ctx.args.lang))
+    else:
+        _dump(data, ctx.out)
+
+
+def _api(  # noqa: PLR0913, PLR0917 - the parts of one request and its answer
     method: str,
     path: Callable[[argparse.Namespace], str],
     body: Callable[[argparse.Namespace], Any] | None = None,
     query: Callable[[argparse.Namespace], dict[str, Any]] | None = None,
     writes: bool = False,
+    words: Words | None = None,
 ) -> Callable[[argparse.Namespace, Context], int]:
     def command(args: argparse.Namespace, ctx: Context) -> int:
         key = _key(args, ctx.err) if writes else None
-        answer = ctx.client().call(
+        client = ctx.client()
+        if writes and words is not None:
+            ctx.tell_person()
+        got = client.call(
             method,
             path(args),
             body(args) if body else None,
             key=key,
             query=query(args) if query else None,
         )
-        _dump(answer, ctx.out)
+        if words is None:
+            _dump(got, ctx.out)
+        else:
+            answer(got, ctx, words)
         return OK
 
     return command
@@ -397,7 +429,13 @@ def cmd_register(args: argparse.Namespace, ctx: Context) -> int:
         }
     if args.image_digest:
         body["image_digest"] = args.image_digest
-    _dump(ctx.client().call("POST", "/providers", body, key=_key(args, ctx.err)), ctx.out)
+    client, key = ctx.client(), _key(args, ctx.err)
+    ctx.tell_person()
+    got = client.call("POST", "/providers", body, key=key)
+    if speaks(ctx):
+        # What was stored, as the approving person will read it.
+        got = client.call("GET", f"/providers/{got['name']}")
+    answer(got, ctx, cli_words.provider)
     return OK
 
 
@@ -492,6 +530,10 @@ def cmd_doctor(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def cmd_login(args: argparse.Namespace, ctx: Context) -> int:
+    """With a browser and a code; ``--user`` is the password sign-in of the
+    dev stack (ADR 0040)."""
+    if args.user is None:
+        return _device_login(args, ctx)
     password = os.environ.get("FLOW_PASSWORD")
     if password is None:
         import getpass  # noqa: PLC0415 - interactive only
@@ -504,21 +546,84 @@ def cmd_login(args: argparse.Namespace, ctx: Context) -> int:
                 args.user,
                 password,
                 issuer=args.issuer,
-                client_id=args.client,
+                client_id=args.client or login.DEV_CLIENT,
                 token_url=args.token_url or None,
             )
     except login.LoginError as exc:
         raise CliError(FINDINGS, str(exc)) from exc
-    except httpx.TransportError as exc:
+    except httpx.HTTPError as exc:
         raise CliError(UNREACHABLE, f"identity provider not reachable: {exc}") from exc
-    path = login.save(tokens, login.config_dir())
+    path = _keep(tokens, args, ctx)
     ctx.out.write(f"signed in as {args.user}; token stored in {path}\n")
     return OK
 
 
+def _device_login(args: argparse.Namespace, ctx: Context) -> int:
+    lang = args.lang
+
+    def show(code: login.DeviceCode) -> None:
+        ctx.out.write(cli_words.sign_in(code, lang))
+        ctx.out.flush()  # shown before the wait, also through a pipe
+
+    try:
+        with httpx.Client(timeout=30.0) as idp:
+            tokens = login.device_login(
+                idp,
+                show,
+                issuer=args.issuer,
+                client_id=args.client or names.CLI,
+                token_url=args.token_url or None,
+                device_url=args.device_url or None,
+            )
+    except KeyboardInterrupt:
+        raise CliError(FINDINGS, cli_words.say(lang, "login.stopped")) from None
+    except (login.DeniedError, login.ExpiredError, login.NoAccessError) as exc:
+        raise CliError(FINDINGS, cli_words.say(lang, f"login.{type(exc).__name__}")) from exc
+    except login.LoginError as exc:
+        raise CliError(FINDINGS, str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise CliError(UNREACHABLE, f"identity provider not reachable: {exc}") from exc
+    _keep(tokens, args, ctx)
+    ctx.out.write(cli_words.signed_in(login.person(tokens), lang))
+    return OK
+
+
+def _keep(tokens: login.Tokens, args: argparse.Namespace, ctx: Context) -> Path:
+    """Store a new sign-in. One it replaces is revoked, and a person is told
+    when it was somebody else's."""
+    directory = login.config_dir()
+    before = login.load(directory)
+    path = login.save(dataclasses.replace(tokens, revoke_url=args.revoke_url), directory)
+    same = before is None or login.same_session(before, tokens)
+    if before is not None and not same:
+        # Unknown (None): revoking could end the new sign-in, so say instead
+        # that the old one goes on there.
+        gone, was = same is False and _revoke(before), login.person(before)
+        if was != login.person(tokens):
+            name = cli_words.clean(was or None)
+            ctx.err.write(cli_words.say(args.lang, "login.replaced", name=name) + "\n")
+        if not gone:
+            ctx.err.write(cli_words.say(args.lang, "logout.kept") + "\n")
+    return path
+
+
+def _revoke(tokens: login.Tokens) -> bool:
+    with httpx.Client() as idp:
+        return login.revoke(idp, tokens)
+
+
 def cmd_logout(args: argparse.Namespace, ctx: Context) -> int:
-    gone = login.forget(login.config_dir())
-    ctx.out.write("signed out\n" if gone else "not signed in\n")
+    directory = login.config_dir()
+    tokens = login.load(directory)
+    revoked = True
+    try:
+        if tokens is not None:
+            revoked = _revoke(tokens)
+    finally:  # deleted here whatever the identity provider says
+        gone = login.forget(directory)
+    ctx.out.write(cli_words.say(args.lang, "logout" if gone else "logout.none") + "\n")
+    if not revoked:
+        ctx.err.write(cli_words.say(args.lang, "logout.kept") + "\n")
     return OK
 
 
@@ -543,6 +648,14 @@ class Context:
         http: Callable[[argparse.Namespace], httpx.Client] | None,
     ) -> None:
         self.args, self.out, self.err, self._http = args, out, err, http
+        self._person = ""
+
+    def tell_person(self) -> None:
+        """In whose name the command is about to act: a sign-in may be left
+        from somebody else who uses the same account on the server."""
+        if self._person:
+            name = cli_words.clean(self._person)
+            self.err.write(cli_words.say(self.args.lang, "acting", name=name) + "\n")
 
     def client(self) -> Client:
         if self._http is not None:
@@ -555,10 +668,14 @@ class Context:
             try:
                 with httpx.Client(timeout=30.0) as idp:
                     token = login.access_token(login.config_dir(), idp)
+            except (login.NotSignedInError, login.SessionEndedError) as exc:
+                said = cli_words.say(self.args.lang, f"login.{type(exc).__name__}")
+                raise CliError(USAGE, said) from exc
             except login.LoginError as exc:
                 raise CliError(USAGE, str(exc)) from exc
-            except httpx.TransportError as exc:
+            except httpx.HTTPError as exc:
                 raise CliError(UNREACHABLE, f"identity provider not reachable: {exc}") from exc
+        self._person = login.person_of(token)
         http = httpx.Client(
             base_url=self.args.api,
             headers={"Authorization": f"Bearer {token}"},
@@ -605,18 +722,34 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
     p.add_argument("--api", default=os.environ.get("FLOW_API_URL"))
     p.add_argument("--ca", default=os.environ.get("FLOW_API_CA"), help="CA file of the API")
     p.add_argument("--lang", default=language(os.environ.get("LANG", "en").replace("_", "-")))
+    p.add_argument(
+        "--output",
+        choices=["auto", "text", "json"],
+        default=os.environ.get("FLOW_OUTPUT", "auto"),
+        help="providers and links in plain words or as JSON; auto: words on a terminal",
+    )
     top = p.add_subparsers(dest="command", required=True)
     _sub(top, "version", cmd_version, "versions of Flow, format and contract")
-    li = _sub(top, "login", cmd_login, "sign in (dev realm, password from FLOW_PASSWORD or prompt)")
-    li.add_argument("--user", required=True)
+    li = _sub(top, "login", cmd_login, "sign in with a browser and a code")
+    li.add_argument("--user", help="dev stack only: password from FLOW_PASSWORD or prompt")
     li.add_argument("--issuer", default=os.environ.get("FLOW_OIDC_ISSUER", login.DEV_ISSUER))
-    li.add_argument("--client", default=os.environ.get("FLOW_OIDC_CLIENT", login.DEV_CLIENT))
+    li.add_argument("--client", default=os.environ.get("FLOW_OIDC_CLIENT", ""))
     li.add_argument(
         "--token-url",
         default=os.environ.get("FLOW_IDP_TOKEN_URL", ""),
         help="token endpoint; default: from the discovery document of the issuer",
     )
-    _sub(top, "logout", cmd_logout, "forget the stored token")
+    li.add_argument(
+        "--device-url",
+        default=os.environ.get("FLOW_IDP_DEVICE_URL", ""),
+        help="device authorization endpoint; default: as for --token-url",
+    )
+    li.add_argument(
+        "--revoke-url",
+        default=os.environ.get("FLOW_IDP_REVOKE_URL", ""),
+        help="where signing out revokes the token; default: as for --token-url",
+    )
+    _sub(top, "logout", cmd_logout, "revoke and forget the stored token")
     doc = _sub(top, "doctor", cmd_doctor, "check the installation (flow-doctor)")
     doc.add_argument("rest", nargs=argparse.REMAINDER)
 
@@ -831,7 +964,16 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
     _writes(rv)
 
     pv = top.add_parser("provider", help="providers").add_subparsers(dest="action", required=True)
-    _sub(pv, "list", _api("GET", lambda a: "/providers"), "list providers")
+    _sub(
+        pv, "list", _api("GET", lambda a: "/providers", words=cli_words.providers), "list providers"
+    )
+    ps = _sub(
+        pv,
+        "show",
+        _api("GET", lambda a: f"/providers/{a.name}", words=cli_words.provider),
+        "one provider: its state and what workflows can do with it",
+    )
+    ps.add_argument("name")
     reg = _sub(pv, "register", cmd_register, "register a provider from its manifest file")
     reg.add_argument("manifest")
     reg.add_argument("--endpoint")
@@ -859,6 +1001,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
                 lambda a: f"/providers/{a.name}/decision",
                 lambda a: {"decision": a.action, "reason": a.reason},
                 writes=True,
+                words=cli_words.provider_decided,
             ),
             f"{verb} a proposed provider registration",
         )
@@ -1433,7 +1576,8 @@ def main(
     try:
         status: int = args.func(args, Context(args, out, err, http))
     except CliError as exc:
-        err.write(str(exc) + "\n")
+        # Every error ends here: no part of it may steer the terminal.
+        err.write("\n".join(cli_words.printable(line) for line in str(exc).split("\n")) + "\n")
         return exc.status
     return status
 

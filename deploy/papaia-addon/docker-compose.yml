@@ -109,7 +109,7 @@ services:
 
   flow-pki-init:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     restart: "no"
     user: "0:0"
     # Writes keys and hands directories to uid 10001.
@@ -277,7 +277,7 @@ services:
 
   flow-control:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-control"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -580,7 +580,7 @@ services:
 
   flow-api:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-api"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -665,6 +665,15 @@ services:
       FLOW_CONSOLE_AUTHORIZE_URL: ${OIDC_ISSUER:?set in .env}/protocol/openid-connect/auth
       FLOW_IDP_TOKEN_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/token
       FLOW_CONSOLE_LOGOUT_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/logout
+      # The command `flow` in this container (ADR 0233): an administrator signs
+      # in with a browser and a code (`flow login`, client flow-cli). The API is
+      # reached over its own TLS listener; the token of the person lies in the
+      # memory file system of the container until `flow logout` or a restart.
+      FLOW_IDP_DEVICE_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/auth/device
+      FLOW_IDP_REVOKE_URL: https://keycloak:8443/realms/${PAPAIA_FLOW_REALM:-papaia}/protocol/openid-connect/revoke
+      FLOW_API_URL: https://flow-api:8444
+      FLOW_API_CA: /run/flow/api-ca.pem
+      FLOW_CONFIG_DIR: /tmp/flow-cli
       FLOW_ENVIRONMENT: /etc/flow/environment.json
       FLOW_MODEL_TOOLS_WRITE: ${PAPAIA_FLOW_MODEL_TOOLS_WRITE:-on}
       FLOW_EVALUATION_GATE: ${PAPAIA_FLOW_EVALUATION_GATE:-off}
@@ -713,7 +722,7 @@ services:
 
   flow-ingress:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-ingress"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -798,7 +807,7 @@ services:
   # Workers have no database connection (B-04).
   flow-worker:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-worker"]
     stop_grace_period: 15m  # drain (OP-20, GW-21)
     depends_on:
@@ -846,7 +855,7 @@ services:
 
   flow-poller:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-poller"]
     depends_on:
       flow-control:
@@ -875,7 +884,7 @@ services:
 
   provider-files:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -912,7 +921,7 @@ services:
 
   provider-schedule:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -954,7 +963,7 @@ services:
   # doctor's probe; flow-api's way in is on that network already.
   flow-module-relay:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-module-relay"]
     depends_on:
       flow-pki-init:
@@ -1006,7 +1015,7 @@ services:
   # artifacts (a mail attachment) are fetched from flow-ingress (ADR 0096).
   provider-docs:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1043,7 +1052,7 @@ services:
   # the password is redeemed at flow-ingress.
   provider-mail:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1085,7 +1094,7 @@ services:
   # the relay flow-notice-out and never through the proxy.
   provider-http:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1130,7 +1139,7 @@ services:
   # flow-egress and the exit of the platform (ADR 0131, ADR 0199).
   provider-soap:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1170,7 +1179,7 @@ services:
   # the core's proxy ends TLS (ADR 0200).
   provider-webhook:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1210,7 +1219,7 @@ services:
   # kritis, refused without it there. It holds no secret.
   flow-hook-relay:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-hook-relay"]
     depends_on:
       provider-webhook:
@@ -1238,7 +1247,7 @@ services:
   # flow-egress and the exit of the platform (ADR 0131, ADR 0199).
   provider-sql:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1298,7 +1307,7 @@ services:
   provider-link:
     <<: *hardened
     profiles: [flow-link]
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
@@ -1355,7 +1364,7 @@ services:
 
   flow-egress:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     command: ["flow-egress", "/etc/flow/egress.json", "/var/lib/flow/egress/targets.json"]
     environment:
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
@@ -1433,7 +1442,7 @@ services:
 
   flow-doctor:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     profiles: [actions]
     restart: "no"
     # The diagnosis of the bundle (FLO-44-A2): the catalog and the halt
@@ -1474,7 +1483,7 @@ services:
   # session. No depends_on: a stopped database stays stopped (FLO-20-A2).
   flow-smoke:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     profiles: [actions]
     restart: "no"
     user: "10002:10002"
@@ -1512,7 +1521,7 @@ services:
   # writes the public half to a directory of its own.
   flow-federation-key:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     profiles: [actions]
     restart: "no"
     depends_on:
@@ -1536,7 +1545,7 @@ services:
   # read by nobody: the command stops before it opens it.
   flow-provider-enrol:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     profiles: [actions]
     restart: "no"
     depends_on:
@@ -1589,7 +1598,7 @@ services:
   # of Flow starts. Not offered by `addon run`.
   flow-lifecycle:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     entrypoint: ["flow-lifecycle"]
     command: ["journal"]
     depends_on: *flow-ready
@@ -1639,7 +1648,7 @@ services:
   # writes the delegation key, which flow-control reads.
   flow-post-restore:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:14cf950dc8f6118eff8ba4ec79c470224f7b396b7c234520ffb970e11eac64fd}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:a2480cd771b7e2fef7a576871b058f4e4be4471fb2d5744d7e8ffe36d115fe8c}
     profiles: [actions]
     restart: "no"
     entrypoint: ["flow-lifecycle"]
