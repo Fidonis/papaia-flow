@@ -140,6 +140,37 @@ def test_only_the_third_check_identity_is_the_check_owner(dsn: str) -> None:  # 
     run(body())
 
 
+def test_the_check_owner_is_known_without_a_name_in_the_token(dsn: str) -> None:  # noqa: F811
+    def nameless(person_id: str) -> TokenPrincipal:
+        return TokenPrincipal(
+            subject=f"s-{person_id}", roles=frozenset(), name="", person_id=person_id
+        )
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await _check_rig(r)
+            bundled = AccessStore(r.env.pool)
+            assert await bundled.is_check_owner(nameless("P-check-3"))
+            for other in ("P-check-1", "P-alice", "P-unknown", ""):
+                assert not await bundled.is_check_owner(nameless(other)), other
+            env = {ACCOUNTS_ENV: "ops-check-1,ops-check-2,ops-owner"}
+            accounts = [
+                Person(f"P-ops-{n}", f"P-ops-{n}", name, True, (CHECK_GROUP,))
+                for n, name in enumerate(env[ACCOUNTS_ENV].split(","), start=1)
+            ]
+            await Directory(r.env.pool, "idp", check_accounts=accounts_of(env)).reconcile(
+                [ALICE, *accounts]
+            )
+            external = AccessStore(
+                r.env.pool, check_accounts=accounts_of(env), check_owner=owner_of(env)
+            )
+            assert await external.is_check_owner(nameless("P-ops-3"))
+            for other in ("P-ops-1", "P-ops-2", "P-alice", "P-unknown"):
+                assert not await external.is_check_owner(nameless(other)), other
+
+    run(body())
+
+
 async def _submitted(r: ApiRig, n: int, person: Person = CHECK_ONE) -> dict[str, Any]:
     answer = await r.http.post(
         PREFIX + "/releases",

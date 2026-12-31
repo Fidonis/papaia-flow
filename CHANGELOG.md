@@ -116,6 +116,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The smoke accepts its check identities when the token carries no user name, as
+  the tokens of the platform do. Flow then takes the name from its directory of
+  persons by the person's id; before, `flowctl smoke` ended with
+  `FLOW-API-FORBIDDEN` (ADR 0176).
 - A step whose target cannot be reached is no longer sent again several times a
   second without an end. The pauses grow from one second to one minute, and
   after eight calls, about one to two minutes, a declared error path (`try`,
