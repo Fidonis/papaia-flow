@@ -1414,10 +1414,15 @@
   "cause": "Das Relais für andere Module nimmt höchstens 1 MiB je Anfrage an.",
   "next": "Eine kleinere Eingabe senden oder große Dokumente zuerst als Artefakt ablegen."
  },
+ "FLOW-RELAY-NOT-SENT": {
+  "text": "papaia Flow ist nicht erreichbar; es wurde nichts gesendet.",
+  "cause": "Das Relais für andere Module bekam keine Verbindung zu flow-api. flow-api hat diese Anfrage nie erhalten, es hat nichts begonnen.",
+  "next": "Dieselbe Anfrage später erneut senden; der Betrieb prüft, ob flow-api läuft."
+ },
  "FLOW-RELAY-UNAVAILABLE": {
   "text": "papaia Flow ist nicht erreichbar.",
-  "cause": "Das Relais für andere Module hat flow-api nicht erreicht.",
-  "next": "Später erneut versuchen; der Betrieb prüft, ob flow-api läuft."
+  "cause": "Die Verbindung des Relais für andere Module zu flow-api brach ab, oder es kam nicht rechtzeitig eine Antwort. Ob flow-api die Anfrage ausgeführt hat, ist nicht bekannt.",
+  "next": "Später mit demselben Idempotency-Key erneut versuchen; der Betrieb prüft, ob flow-api läuft."
  },
  "FLOW-RUN-IDENTITY-MISSING": {
   "text": "Dieser Lauf hat keine benannte Identität und wird nicht gestartet.",

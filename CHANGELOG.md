@@ -116,6 +116,10 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The relay for other modules tells a call it never sent from one that broke
+  off: without a connection to flow-api it answers `503 FLOW-RELAY-NOT-SENT`,
+  so a module knows that no run began and may start again without a second
+  run. `503 FLOW-RELAY-UNAVAILABLE` stays for everything after that.
 - Services and providers keep an idle connection open for 15 seconds instead
   of 5, longer than their httpx clients reuse one; uploads of a provider no
   longer fail now and then on a connection the server was just closing (#264).

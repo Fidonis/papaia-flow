@@ -166,16 +166,58 @@ async def test_a_body_beyond_the_limit_is_refused() -> None:
     assert upstream.seen == []
 
 
-@_sync
-async def test_an_unreachable_flow_api_is_unavailable() -> None:
-    def down(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("down", request=request)
+async def _start_through(inner: httpx.AsyncClient, upstream: str = UPSTREAM) -> httpx.Response:
+    transport = httpx.ASGITransport(app=ModuleRelay(upstream, inner).app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://relay") as client:
+        return await client.post("/api/v1/runs", json={"workflow": "x"}, headers=bearer())
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as inner:
-        transport = httpx.ASGITransport(app=ModuleRelay(UPSTREAM, inner).app())
-        async with httpx.AsyncClient(transport=transport, base_url="http://relay") as client:
-            answer = await client.post("/api/v1/runs", json={"workflow": "x"}, headers=bearer())
-    assert answer.status_code == 503  # noqa: PLR2004
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (httpx.ConnectError, "FLOW-RELAY-NOT-SENT"),
+        (httpx.ConnectTimeout, "FLOW-RELAY-NOT-SENT"),
+        # From here on flow-api may have received the call and acted on it.
+        (httpx.ReadTimeout, "FLOW-RELAY-UNAVAILABLE"),
+        (httpx.WriteTimeout, "FLOW-RELAY-UNAVAILABLE"),
+        (httpx.ReadError, "FLOW-RELAY-UNAVAILABLE"),
+        (httpx.WriteError, "FLOW-RELAY-UNAVAILABLE"),
+        (httpx.RemoteProtocolError, "FLOW-RELAY-UNAVAILABLE"),
+        (httpx.PoolTimeout, "FLOW-RELAY-UNAVAILABLE"),
+    ],
+)
+@_sync
+async def test_the_relay_tells_a_call_it_never_sent_from_one_that_broke_off(
+    error: type[httpx.TransportError], code: str
+) -> None:
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise error("down", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(fail)) as inner:
+        answer = await _start_through(inner)
+    assert (answer.status_code, answer.json()["code"]) == (503, code)
+
+
+@_sync
+async def test_only_a_refused_connection_counts_as_not_sent() -> None:
+    """On real sockets: nobody listens, then somebody who reads the call and hangs up."""
+    received: list[bytes] = []
+
+    async def reads_and_leaves(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        received.append(await reader.read(16))
+        writer.close()
+
+    server = await asyncio.start_server(reads_and_leaves, "127.0.0.1", 0)
+    address = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+    async with httpx.AsyncClient(trust_env=False) as inner:
+        broken = await _start_through(inner, address)
+    server.close()
+    await server.wait_closed()
+    async with httpx.AsyncClient(trust_env=False) as inner:
+        refused = await _start_through(inner, address)
+    assert broken.json()["code"] == "FLOW-RELAY-UNAVAILABLE"
+    assert received and received[0].startswith(b"POST")
+    assert refused.json()["code"] == "FLOW-RELAY-NOT-SENT"
 
 
 @_sync
