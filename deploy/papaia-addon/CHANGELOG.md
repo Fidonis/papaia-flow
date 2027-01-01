@@ -36,6 +36,9 @@ All notable changes to the papaia Flow add-on bundle.
 - `provider-link` calls flow-ingress directly (`NO_PROXY`), as every other
   provider does. Its requests went to flow-egress, which opens no way there,
   so the key of a connection could not be redeemed.
+- The action `send_signal` declares the largest `run_id` as 2^53-1. The larger
+  number did not fit the canonical JSON of the platform catalog, and the core
+  stopped every add-on command with it (ADR 0238).
 ### Added
 
 - The command `flow` works in the container `flow-api` without further
