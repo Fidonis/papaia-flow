@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.papaia.de/telemetry/rating-v1.json",
+  "title": "Rating of one trace",
+  "description": "The last message received for a trace wins; withdrawn removes the rating.",
+  "type": "object",
+  "properties": {
+    "trace_id": {
+      "description": "The W3C trace id of the rated run or answer.",
+      "type": "string",
+      "pattern": "^(?!0{32})[0-9a-f]{32}(?![\\s\\S])"
+    },
+    "rating": {
+      "enum": [
+        "up",
+        "down",
+        "withdrawn"
+      ]
+    }
+  },
+  "required": [
+    "trace_id",
+    "rating"
+  ],
+  "additionalProperties": false
+}

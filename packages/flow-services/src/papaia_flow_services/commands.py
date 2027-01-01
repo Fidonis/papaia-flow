@@ -90,6 +90,7 @@ from papaia_flow_services import (
     platform_halt,
     recovery,
     responsibility,
+    run_ratings,
     schedule_calendar,
     service_accounts,
     subject_rights,
@@ -174,6 +175,7 @@ UNSTORED = frozenset(
         "trial_read_wait",
         *me_settings.UNSTORED,
         *me_delegations.UNSTORED,
+        *run_ratings.UNSTORED,
     }
 )
 TIMEOUT_S = 30.0
@@ -351,6 +353,8 @@ class LocalControl:
     traced: trace_modes.TraceModes | None = None
     # Requests and releases of debug (ADR 0241); flow-control shares its own.
     trace_debug: TraceDebug = field(init=False)
+    # The ratings of results (ADR 0245); None: without a receiver of them.
+    ratings: run_ratings.RunRatings | None = None
     notifications: Notifications = field(init=False)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
     access: AccessStore = field(init=False)
@@ -474,6 +478,7 @@ class LocalControl:
             ),
             **trace_modes.commands(self.pool, lambda: self.traced),
             **trace_debug.commands(self.trace_debug, self._refuse_stopped, self._settled),
+            **run_ratings.commands(lambda: self.ratings),
             **run_limits.commands(self.quotas),
             **channels.commands(
                 self.pool,

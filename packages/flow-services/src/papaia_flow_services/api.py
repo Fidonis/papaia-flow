@@ -120,6 +120,7 @@ from papaia_flow_services import (
     relay_routes,
     responsibility_api,
     review_view,
+    run_ratings,
     run_view,
     start_api,
     state_store,
@@ -1971,6 +1972,7 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **workflow_settings.HANDLERS,
     **trace_modes.HANDLERS,
     **trace_debug.HANDLERS,
+    **run_ratings.HANDLERS,
     **api_limits.HANDLERS,
     **channels.HANDLERS,
     **me_settings.HANDLERS,
@@ -1994,6 +1996,7 @@ OPERATIONS += tuple(Op(**spec) for spec in figures.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in workflow_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trace_modes.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trace_debug.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in run_ratings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in api_limits.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in channels.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in me_settings.OPERATIONS)

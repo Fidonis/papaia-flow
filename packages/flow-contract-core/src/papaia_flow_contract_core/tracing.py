@@ -53,6 +53,8 @@ HEADER = "traceparent"
 ENV_ENDPOINT = "FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"
 ENV_CERTIFICATE = "FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"
 ENV_SECRET = "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE"  # noqa: S105 - name of a variable, no value
+# The secret of Flow for ratings, another one than that of the traces (ADR 0245).
+ENV_RATINGS_SECRET = "FLOW_TRACE_RATINGS_SECRET_FILE"  # noqa: S105 - as above
 USER = "flow"
 _SECRET = re.compile(r"[!-~]{32,128}")
 
@@ -321,7 +323,7 @@ def _otlp_value(value: Any) -> dict[str, Any]:
     return {"stringValue": str(value)}
 
 
-def _check_endpoint(endpoint: str) -> str:
+def _check_endpoint(endpoint: str, path: str = "/v1/traces") -> str:
     try:
         parts = urlsplit(endpoint)
         httpx.URL(endpoint)
@@ -336,7 +338,7 @@ def _check_endpoint(endpoint: str) -> str:
         raise ValueError(f"the OTLP endpoint names no user; the secret goes into {ENV_SECRET}")
     if "?" in endpoint or "#" in endpoint:
         raise ValueError("the OTLP endpoint has no query and no fragment")
-    return endpoint.rstrip("/") + "/v1/traces"
+    return endpoint.rstrip("/") + path
 
 
 # The mode of each run that may leave something now; a run that is missing
@@ -483,17 +485,17 @@ class _NoExportError(Exception):
     """A setting of the collector is not usable; names the variable only."""
 
 
-def _sign_in(path: str) -> dict[str, str]:
-    """The ``Authorization`` header with the secret in the file ``path``. An
-    empty file says that the collector asks for none."""
+def _sign_in(path: str, variable: str = ENV_SECRET) -> dict[str, str]:
+    """The ``Authorization`` header with the secret in the file ``path``, which
+    ``variable`` names. An empty file says that the collector asks for none."""
     try:
         secret = Path(path).read_text(encoding="ascii").strip()
     except (OSError, UnicodeDecodeError) as exc:
-        raise _NoExportError(f"{ENV_SECRET} ({type(exc).__name__})") from None
+        raise _NoExportError(f"{variable} ({type(exc).__name__})") from None
     if not secret:
         return {}
     if not _SECRET.fullmatch(secret):
-        raise _NoExportError(f"{ENV_SECRET} (not 32 to 128 characters without spaces)")
+        raise _NoExportError(f"{variable} (not 32 to 128 characters without spaces)")
     return {"Authorization": "Basic " + base64.b64encode(f"{USER}:{secret}".encode()).decode()}
 
 
@@ -519,16 +521,39 @@ def from_env(env: Mapping[str, str], service: str) -> Tracer:
         return Tracer(service)
     secret_file = env.get(ENV_SECRET, "").strip()
     try:
-        try:
-            _check_endpoint(endpoint)
-        except ValueError as exc:
-            raise _NoExportError(f"{ENV_ENDPOINT} ({exc})") from None
         headers = _sign_in(secret_file) if secret_file else {}
-        tls = _trust(env.get(ENV_CERTIFICATE, "").strip())
+        http = _client(env, endpoint, headers)
     except _NoExportError as exc:
         log.error("span export is off: %s", exc)
         return Tracer(service)
+    return Tracer(service, OtlpExporter(http, endpoint))
+
+
+def _client(env: Mapping[str, str], endpoint: str, headers: dict[str, str]) -> httpx.AsyncClient:
+    try:
+        _check_endpoint(endpoint)
+    except ValueError as exc:
+        raise _NoExportError(f"{ENV_ENDPOINT} ({exc})") from None
+    tls = _trust(env.get(ENV_CERTIFICATE, "").strip())
     # No proxy from the environment: a provider's HTTPS_PROXY is its way to
     # its targets, not to the collector.
-    http = httpx.AsyncClient(verify=tls, trust_env=False, follow_redirects=False, headers=headers)
-    return Tracer(service, OtlpExporter(http, endpoint))
+    return httpx.AsyncClient(verify=tls, trust_env=False, follow_redirects=False, headers=headers)
+
+
+def ratings_from_env(env: Mapping[str, str]) -> tuple[httpx.AsyncClient, str] | None:
+    """The signed-in client and the address ratings of runs go to (ADR 0245):
+    at the collector of the traces, with a secret of their own. None without a
+    collector, without that secret, or while a setting is not usable."""
+    endpoint = env.get(ENV_ENDPOINT, "").strip()
+    secret_file = env.get(ENV_RATINGS_SECRET, "").strip()
+    if not endpoint or not secret_file:
+        return None
+    try:
+        headers = _sign_in(secret_file, ENV_RATINGS_SECRET)
+        if not headers:
+            return None
+        http = _client(env, endpoint, headers)
+    except _NoExportError as exc:
+        log.error("ratings of runs are off: %s", exc)
+        return None
+    return http, _check_endpoint(endpoint, "/v1/ratings")

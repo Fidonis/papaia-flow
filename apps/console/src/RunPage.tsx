@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import "./editor/canvas.css";
+import type { Fetch } from "./api";
 import { NO_NAMES, readBlockNames, type BlockNames } from "./blockNames";
 import { Confirm } from "./Confirm";
 import { Copyable, CopyButton } from "./Copy";
@@ -10,6 +11,7 @@ import { text, type TextKey } from "./i18n";
 import { Alert, Dl, ErrorBlock, Loading, Message, StatePage, type ErrorParts } from "./kit";
 import { formatDuration, formatWhen } from "./labels";
 import { outcomeState } from "./outcomes";
+import { RunRating } from "./RunRating";
 import { RunTree } from "./RunTree";
 import { runStateText, StateBadge, who } from "./runState";
 import { transcripts, type CallState, type Transcript } from "./toolTranscript";
@@ -52,6 +54,8 @@ export interface RunPageProps {
   readonly details?: (runId: string) => Promise<DetailsAnswer>;
   /** The names of the blocks, for steps without a title; the catalogue by default. */
   readonly names?: (lang: Language) => Promise<BlockNames>;
+  /** For the rating of the result. */
+  readonly fetcher?: Fetch | undefined;
 }
 
 const STEP_STATES: Readonly<Record<string, TextKey>> = {
@@ -838,7 +842,7 @@ function UnreachedNotices({ lang, items, named }: { readonly lang: Language; rea
   );
 }
 
-export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, details = readDetails, names = readBlockNames }: RunPageProps) {
+export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, details = readDetails, names = readBlockNames, fetcher }: RunPageProps) {
   const [answer, setAnswer] = useState<RunAnswer | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
@@ -1044,6 +1048,7 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
       ) : (
         <Actions lang={lang} run={run} named={named} busy={busy} onAct={onAct} />
       )}
+      {run.state === "succeeded" && <RunRating lang={lang} runId={run.runId} csrf={csrf} fetcher={fetcher} />}
       {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} names={titles ?? undefined} />}
       <UnreachableApprovals lang={lang} items={run.unreachable ?? []} named={named} />
       <UnreachedNotices lang={lang} items={run.unreached ?? []} named={named} />
