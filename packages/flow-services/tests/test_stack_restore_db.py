@@ -11,7 +11,6 @@ ends; a service-account run goes on. Needs ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import json
 import uuid
 from collections.abc import Iterator
@@ -195,6 +194,29 @@ def test_a_journal_with_a_gap_keeps_flow_down(
     run(body())
 
 
+def test_tel_05_post_restore_ends_debug_and_says_that_the_traces_are_off(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+) -> None:
+    """ADR 0241: what was switched off since the backup is not known."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, _store, _clock):
+            unused = await stack_restore.post_restore(r.env.pool, r.env.layer, None)
+            assert (unused.traces, unused.notice) == (trace_modes.Restored(), "")
+            await r.env.sql(
+                "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at)"
+                " VALUES ('hello', 'x', 'P-a', clock_timestamp())"
+            )
+            done = await stack_restore.post_restore(r.env.pool, r.env.layer, None)
+            assert done.traces == trace_modes.Restored(switched_off=True, debug_ended=1)
+            assert "Einstellungen > Telemetrie" in done.notice
+            assert await r.env.val("SELECT ended FROM flow_api.trace_debug") == "restore"
+            assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
+
+    run(body())
+
+
 def test_sa11_delegations_of_the_restore_point_hold_until_the_person_grants_again(
     dsn: str,  # noqa: F811
     journal: dict[str, str],
@@ -214,20 +236,9 @@ def test_sa11_delegations_of_the_restore_point_hold_until_the_person_grants_agai
             assert (await r.env.layer.run(waiting)).state == "waiting"
             service = await r.env.layer.enqueue(plan(StepPlan("a")))
 
-            await r.env.sql(
-                "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at)"
-                " VALUES ('hello', 'x', 'P-a', clock_timestamp())"
-            )
-
             done = await stack_restore.post_restore(r.env.pool, r.env.layer, key_file)
 
             assert (done.delegations, done.runs) == (1, 1)
-            # TEL-05: debug ends, and the traces wait for an administrator (ADR 0241).
-            assert done.traces == trace_modes.Restored(switched_off=True, debug_ended=1)
-            assert "Einstellungen > Telemetrie" in done.notice
-            assert dataclasses.replace(done, traces=trace_modes.Restored()).notice == ""
-            assert await r.env.val("SELECT ended FROM flow_api.trace_debug") == "restore"
-            assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
             assert done.key_id != SEALER.key_id
             (row,) = await store.of_person(ANNA)
             assert (row.state, row.reason) == ("revoked", "restore")

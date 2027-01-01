@@ -94,6 +94,9 @@ off while its action ran.
   of the worker. Without the settings of the collector it sends nothing itself.
 - A provider on the back channel has a span too, with the times of the worker.
 - While flow-control does not answer, workers drop their spans.
+- A process that ends sends for at most 3 seconds more, also with a full queue and a
+  collector that is slow or silent. The rest is lost. So flow-control gives up the
+  leadership in time.
 - Migration `0060` of flow-api adds one empty table. A backup taken after it goes
   back into this release or a later one. So does migration `0027` of the engine,
   which adds a column.
@@ -116,4 +119,4 @@ off while its action ran.
 ## References
 
 - ADR 0044, ADR 0064, ADR 0078, ADR 0117, ADR 0237
-- OP-29; TEL-04, TEL-10
+- OP-29; TEL-04, TEL-07, TEL-10

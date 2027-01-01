@@ -22,7 +22,7 @@ from engine_support import dsn, require_dsn, run  # noqa: F401 - fixture
 from interpreter_support import definition
 from services_support import Rig, rig
 from test_run_traces import EVENT, PERSON, Traced, models, no_debug, traced
-from trace_contract_support import violations
+from trace_contract_support import quality, violations
 
 from papaia_flow_contract import tracing
 from papaia_flow_interpreter.evaluator import Evaluator
@@ -388,9 +388,8 @@ def test_tel_11_it_is_sent_in_the_background_and_once_more_at_the_stop() -> None
             while not receiver.taken:  # noqa: ASYNC110 - a stand-in, no event
                 await asyncio.sleep(0.01)
         stop.set()
-        await asyncio.wait_for(task, 1)
         s.add(2, trace_id(2), "down")
-        await s.last_ask()
+        await asyncio.wait_for(task, 1)
         await s.close()
         assert [t for t, _ in receiver.taken] == [trace_id(1), trace_id(2)]
 
@@ -419,9 +418,51 @@ def test_tel_11_a_silent_or_slow_receiver_does_not_hold_up_the_stop(takes_s: flo
         began = loop.time()
         stop.set()
         await task
-        assert loop.time() - began < 0.5  # noqa: PLR2004
+        assert loop.time() - began < run_ratings.LAST_ASK_S + 0.5
         assert s.waiting == 100  # noqa: PLR2004
-        await s.last_ask()
+        await s.close()
+        assert loop.time() - began < 5  # noqa: PLR2004
+
+    run(body())
+
+
+def test_tel_11_traces_and_ratings_end_together_within_five_seconds() -> None:
+    """Both at their worst: the collector answers neither, the queue of the
+    spans is full, and the database is slow to say what may still leave."""
+
+    async def body() -> None:
+        receiver, stop = Receiver(), asyncio.Event()
+
+        async def silent(_trace: str) -> int:
+            await asyncio.sleep(3600)
+            return 202
+
+        async def hangs(_request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(3600)
+            return httpx.Response(200)
+
+        async def slow(_run: int, _rating: str) -> bool:
+            await asyncio.sleep(0.05)
+            return True
+
+        receiver.answer = silent
+        s = sender(receiver, slow)
+        http = httpx.AsyncClient(transport=httpx.MockTransport(hangs))
+        exporter = tracing.OtlpExporter(http, "https://otel:4318", modes=quality)
+        tracer = tracing.Tracer("flow-control", exporter)
+        for n in range(1, tracing.MAX_QUEUE + 1):
+            with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=n):
+                pass
+            if n <= 1000:  # noqa: PLR2004 - the bound of the ratings
+                s.add(n, trace_id(n), "up")
+        # As flow-control does: both, then the lead is given up, then the last try.
+        both = asyncio.gather(tracer.run(stop, every_s=0.0), s.run(stop))
+        await asyncio.sleep(0.1)
+        loop = asyncio.get_running_loop()
+        began = loop.time()
+        stop.set()
+        await both
+        assert loop.time() - began < tracing.END_S + 0.5
         await s.close()
         assert loop.time() - began < 5  # noqa: PLR2004
 
@@ -430,7 +471,7 @@ def test_tel_11_a_silent_or_slow_receiver_does_not_hold_up_the_stop(takes_s: flo
 
 def test_tel_11_the_last_try_sends_only_what_was_known_to_be_allowed() -> None:
     async def body() -> None:
-        receiver = Receiver()
+        receiver, stop = Receiver(), asyncio.Event()
 
         async def one(run: int, _rating: str) -> bool:
             if run == 3:  # noqa: PLR2004
@@ -440,7 +481,8 @@ def test_tel_11_the_last_try_sends_only_what_was_known_to_be_allowed() -> None:
         s = sender(receiver, one)
         for n in (1, 2, 3):
             s.add(n, trace_id(n), "up")
-        await s.last_ask()
+        stop.set()
+        await s.run(stop)
         await s.close()
         assert [t for t, _ in receiver.taken] == [trace_id(1)]
 

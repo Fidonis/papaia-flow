@@ -35,7 +35,6 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_engine.run_lines import RunOrigin
 from papaia_flow_services import four_eyes, governance
 from papaia_flow_services.problems import ApiError
-from papaia_flow_services.responsibility import Deputies
 
 if TYPE_CHECKING:
     from papaia_flow_services.api import Call, FlowApi
@@ -59,6 +58,7 @@ REASON_MAX = 500
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 ALONE = "FLOW-TRACE-DEBUG-ALONE"
+APPOINTED = "FLOW-TRACE-DEBUG-APPOINTED"
 CLOSED = "FLOW-TRACE-DEBUG-CLOSED"
 DESIGNATION = "FLOW-TRACE-DEBUG-DESIGNATION"
 PENDING = "FLOW-TRACE-DEBUG-PENDING"
@@ -250,20 +250,27 @@ class TraceDebug:
             number,
         )
 
-    async def request(self, workflow: str, reason: str, person: str) -> dict[str, Any]:
+    async def request(
+        self, workflow: str, reason: str, person: str, *, deputy: bool = False
+    ) -> dict[str, Any]:
+        """``deputy``: ``person`` asks as deputy of the workflow only."""
         await self.settle()
         async with self.pool.acquire() as con, con.transaction():
             await con.execute(LOCK)
             await _need_traces(con, workflow)
             if await self._open(con, workflow) is not None:
                 raise ApiError(PENDING, workflow)
+            appointed_by = await appointer(con, workflow, person) if deputy else None
+            if deputy and appointed_by is None:
+                raise ApiError("FLOW-API-FORBIDDEN", "no deputy named by somebody else")
             number = await con.fetchval(
-                "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at)"
-                " VALUES ($1, $2, $3, $4) RETURNING id",
+                "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at,"
+                " appointed_by) VALUES ($1, $2, $3, $4, $5) RETURNING id",
                 workflow,
                 reason,
                 person,
                 self.clock(),
+                appointed_by,
             )
         return {"id": number, "workflow": workflow}
 
@@ -286,6 +293,8 @@ class TraceDebug:
                 raise ApiError(SAME_PERSON, "the person who asked cannot release it")
             if rule.self_approval and not admin:
                 raise ApiError(ALONE, "only an administrator releases alone")
+            if second and row["appointed_by"] == person:
+                raise ApiError(APPOINTED, "the person who asked is the deputy you named")
             if second and not admin and not await _independent(con, row, person):
                 raise ApiError(DESIGNATION, "designated by or after the request")
             await con.execute(
@@ -309,6 +318,20 @@ class TraceDebug:
             if row is None or (row["approved_at"] is not None) != released:
                 raise ApiError(CLOSED, workflow)
             await self._end(con, number, "hand" if released else "declined", person)
+
+
+async def appointer(
+    con: asyncpg.Connection | asyncpg.Pool, workflow: str, person: str
+) -> str | None:
+    """Who made ``person`` the deputy of ``workflow``; None when they are not, or
+    when they named themselves, which makes nobody responsible."""
+    found: str | None = await con.fetchval(
+        "SELECT set_by FROM flow_api.workflow_deputies"
+        " WHERE workflow = $1 AND deputy = $2 AND set_by <> $2",
+        workflow,
+        person,
+    )
+    return found
 
 
 async def _independent(con: asyncpg.Connection, row: asyncpg.Record, person: str) -> bool:
@@ -342,8 +365,9 @@ async def of_person(pool: asyncpg.Pool, person: str, limit: int) -> list[dict[st
     rows = await pool.fetch(
         "SELECT id, workflow, CASE WHEN requested_by = $1 THEN reason END AS reason,"
         " requested_by = $1 AS requested, requested_at, approved_by = $1 AS approved,"
-        " approved_at, ended_by = $1 AS ended_it, ended_at, ended FROM flow_api.trace_debug"
-        " WHERE $1 IN (requested_by, approved_by, ended_by) ORDER BY id LIMIT $2",
+        " approved_at, ended_by = $1 AS ended_it, appointed_by = $1 AS named_the_deputy,"
+        " ended_at, ended FROM flow_api.trace_debug"
+        " WHERE $1 IN (requested_by, approved_by, ended_by, appointed_by) ORDER BY id LIMIT $2",
         person,
         limit,
     )
@@ -370,8 +394,8 @@ async def erase_person(con: asyncpg.Connection, person: str) -> None:
         "UPDATE flow_api.trace_debug SET"
         " reason = CASE WHEN requested_by = $1 THEN NULL ELSE reason END,"
         " requested_by = nullif(requested_by, $1), approved_by = nullif(approved_by, $1),"
-        " ended_by = nullif(ended_by, $1)"
-        " WHERE $1 IN (requested_by, approved_by, ended_by)",
+        " ended_by = nullif(ended_by, $1), appointed_by = nullif(appointed_by, $1)"
+        " WHERE $1 IN (requested_by, approved_by, ended_by, appointed_by)",
         person,
     )
 
@@ -406,7 +430,10 @@ def commands(
     async def request(args: dict[str, Any]) -> dict[str, Any]:
         person = person_of(args)
         await refuse_stopped()
-        return await debug.request(str(args["workflow"]), str(args["reason"]), person)
+        deputy = args.get("deputy") is True
+        return await debug.request(
+            str(args["workflow"]), str(args["reason"]), person, deputy=deputy
+        )
 
     async def approve(args: dict[str, Any]) -> dict[str, Any]:
         person = person_of(args)
@@ -492,11 +519,13 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
 
 @dataclass(frozen=True)
 class Rights:
-    """What a person may do here; ``admin``: as administrator of the folder."""
+    """What a person may do here; ``admin``: as administrator of the folder,
+    ``deputy``: they ask as deputy of the workflow only."""
 
     request: bool
     approve: bool
     admin: bool
+    deputy: bool
 
 
 async def _rights(api: FlowApi, call: Call) -> Rights:
@@ -515,13 +544,20 @@ async def _rights(api: FlowApi, call: Call) -> Rights:
         call.guard.visible(Action.VIEW_WORKFLOW, target)
     if not api.collector or not in_use():
         raise ApiError("FLOW-API-NOT-FOUND", "no debug of traces")
-    responsible = {str(history[-1]["created_by"]), await Deputies(api.access.pool).of(name)}
+    # The owner saved the first version; that is never handed to somebody else.
+    owner = person == str(history[-1]["created_by"])
+    deputy = await appointer(api.access.pool, name, person) is not None
     admin = call.guard.allows(Action.MANAGE_BINDINGS, target)
     # An owner or deputy without any right in the folder is neither any more.
-    asks = admin or (person in responsible and call.guard.allows(Action.VIEW_WORKFLOW, target))
+    asks = admin or ((owner or deputy) and call.guard.allows(Action.VIEW_WORKFLOW, target))
     if call.principal.service or not person or not (asks or dpo):
         raise ApiError("FLOW-API-FORBIDDEN", "owner, deputy, administrator or data protection")
-    return Rights(request=asks, approve=admin or dpo, admin=admin)
+    return Rights(
+        request=asks,
+        approve=admin or dpo,
+        admin=admin,
+        deputy=deputy and not owner and not admin,
+    )
 
 
 def _state(row: asyncpg.Record) -> str:
@@ -558,14 +594,18 @@ async def _shown(api: FlowApi, call: Call, rights: Rights) -> dict[str, Any]:
             },
             "ended": row["ended"],
         }
-    own = row is not None and row["requested_by"] == call.principal.person_id
+    person = call.principal.person_id
+    own = row is not None and row["requested_by"] == person
+    named = row is not None and row["appointed_by"] == person
     return {
         "workflow": name,
         # The traces are off: it can be neither asked for nor released.
         "available": not off,
         "four_eyes": second,
         "may_request": rights.request,
-        "may_approve": rights.approve and not (own and (second or not rights.admin)),
+        "may_approve": rights.approve
+        and not (own and (second or not rights.admin))
+        and not (named and second),
         "version": await active_version(pool, name),
         "latest": latest,
     }
@@ -621,7 +661,7 @@ async def request_trace_debug(api: FlowApi, call: Call) -> tuple[int, Any]:
     text = reason.strip() if isinstance(reason, str) else ""
     if not _plain(text) or set(call.body) != {"reason"}:
         raise ApiError("FLOW-API-INVALID-REQUEST", f"reason has 1 to {REASON_MAX} characters")
-    await _send(api, call, "request_trace_debug", reason=text)
+    await _send(api, call, "request_trace_debug", reason=text, deputy=rights.deputy)
     return 201, await _changed(api, call)
 
 

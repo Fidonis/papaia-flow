@@ -136,6 +136,9 @@ EXPORT_INTERVAL_S = 2.0
 MAX_QUEUE = 2048
 # How long asking for the modes and sending a batch may take together.
 SEND_S = 5.0
+# How long a process that ends may still work for its traces, all in all: it
+# holds up nobody, and flow-control keeps the leadership until it has ended.
+END_S = 3.0
 # The collector bounds the parts of a request; 256 spans stay well below.
 MAX_BATCH = 256
 
@@ -422,6 +425,25 @@ class OtlpExporter:
         return "", sum(len(spans) for spans in by_service.values())
 
 
+async def until_ended(stop: asyncio.Event, work: Awaitable[None]) -> None:
+    """Runs ``work``, and once ``stop`` is set at most :data:`END_S` longer,
+    whatever it waits for. What is left then is lost."""
+
+    async def watch() -> None:
+        await stop.wait()
+        limit.reschedule(asyncio.get_running_loop().time() + END_S)
+
+    try:
+        async with asyncio.timeout(None) as limit:
+            watching = asyncio.create_task(watch())
+            try:
+                await work
+            finally:
+                watching.cancel()
+    except TimeoutError:
+        log.warning("spans not sent before the end")
+
+
 @dataclass
 class Tracer:
     """Spans of one process; exported only with an exporter."""
@@ -474,11 +496,16 @@ class Tracer:
         return await self.exporter.flush()
 
     async def run(self, stop: asyncio.Event, every_s: float = EXPORT_INTERVAL_S) -> None:
-        """Exports in the background until ``stop``; a last flush at the end."""
-        while not stop.is_set():
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), every_s)
-            await self.flush()
+        """Exports in the background until ``stop``; a last flush at the end,
+        also of a full queue no longer than :data:`END_S`."""
+
+        async def work() -> None:
+            while not stop.is_set():
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), every_s)
+                await self.flush()
+
+        await until_ended(stop, work())
 
 
 class _NoExportError(Exception):
