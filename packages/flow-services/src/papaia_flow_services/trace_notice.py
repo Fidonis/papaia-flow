@@ -43,6 +43,7 @@ from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
     from papaia_flow_services.api import Call, FlowApi
+    from papaia_flow_services.notifications import Notifications
 
 log = logging.getLogger("papaia.flow.traces")
 
@@ -125,6 +126,70 @@ class Notices:
         topmost run."""
         line = (await lines(self.pool, [run_id])).get(run_id)
         return None if line is None else await self.told_at(line.top.digest, shown)
+
+
+# -- the second person ---------------------------------------------------------------------
+
+
+async def approvers(
+    con: asyncpg.Connection, row: asyncpg.Record, folder: str, environment: str, *, second: bool
+) -> set[str]:
+    """Who can release the request ``row`` by the rules of :meth:`TraceDebug.approve`,
+    as far as the directory knows: an administrator whose roles it does not record is
+    missing. Never the person who asked."""
+    place = "/" + folder.strip("/")
+    owners = await con.fetch(
+        "SELECT DISTINCT p.person_id FROM flow_directory.persons p JOIN flow_access.bindings b"
+        " ON b.revoked_at IS NULL AND b.role = 'owner' AND ($1 = '' OR b.environment = $1)"
+        " AND (b.folder = '/' OR b.folder = $2 OR left($2, length(b.folder) + 1) = b.folder || '/')"
+        " AND (b.kind = 'person' AND b.subject = p.person_id OR b.kind = 'group' AND EXISTS ("
+        "  SELECT 1 FROM flow_directory.memberships m WHERE m.person_id = p.person_id"
+        "  AND m.group_name = b.subject))"
+        " WHERE p.active AND coalesce(p.roles, '{}') && ARRAY['flow-admin']",
+        environment,
+        place,
+    )
+    officers = await con.fetch(
+        "SELECT DISTINCT p.person_id FROM flow_directory.persons p"
+        " JOIN flow_access.designations d ON d.person = p.person_id AND d.kind = 'dpo'"
+        " AND d.revoked_at IS NULL WHERE p.active"
+    )
+    found = {r["person_id"] for r in owners}
+    if not second and row["requested_by"] in found:
+        return set()  # releases it alone
+    for officer in (r["person_id"] for r in officers):
+        if not second or await trace_debug.independent(con, row, officer):
+            found.add(officer)
+    return found - {row["requested_by"]} - ({row["appointed_by"]} if second else set())
+
+
+async def tell(debug: trace_debug.TraceDebug, notifications: Notifications, number: int) -> None:
+    """Tell who can release the request ``number``. It stands also when nobody
+    is reached: whoever opens the page of the workflow sees it."""
+    try:
+        async with debug.pool.acquire() as con, con.transaction():
+            row = await con.fetchrow("SELECT * FROM flow_api.trace_debug WHERE id = $1", number)
+            folder = await con.fetchval(
+                "SELECT folder FROM flow_api.deployments WHERE workflow = $1"
+                " ORDER BY state = 'active' DESC, id DESC LIMIT 1",
+                row["workflow"],
+            )
+            persons = await approvers(
+                con, row, folder, notifications.environment, second=bool(debug.against())
+            )
+            if persons:
+                await notifications.trace_debug_waits(
+                    con,
+                    request=number,
+                    workflow=row["workflow"],
+                    folder=folder,
+                    persons=persons,
+                )
+            else:
+                log.warning("request for debug %s: nobody to tell is known", number)
+    except Exception as exc:  # noqa: BLE001 - see above
+        log.warning("request for debug %s: not told (%s)", number, type(exc).__name__)
+
 
 
 # -- the page -----------------------------------------------------------------------------

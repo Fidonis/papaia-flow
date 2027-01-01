@@ -486,7 +486,7 @@ class LocalControl:
                 self.trace_debug,
                 self._refuse_stopped,
                 self._settled,
-                lambda: self.notifications,
+                lambda number: trace_notice.tell(self.trace_debug, self.notifications, number),
             ),
             **run_ratings.commands(lambda: self.ratings),
             **run_limits.commands(self.quotas),
