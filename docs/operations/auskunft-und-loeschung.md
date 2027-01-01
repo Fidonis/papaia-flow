@@ -39,7 +39,11 @@ Datei danach.
 **Läufe, die nicht von Hand gestartet wurden.** Manche Abläufe laufen unter dem Konto einer Person, aber ein Ereignis oder
 ein Zeitplan startet sie, zum Beispiel eine Nachricht an ein gemeinsames Postfach. Was darin steht, kann von anderen
 Menschen kommen. In der Datei stehen diese Läufe für sich, unter `event_runs`, und der Befehl nennt ihre Nummern. Prüfen Sie
-jeden und nehmen Sie heraus, was nicht zu der Person gehört.
+jeden und nehmen Sie heraus, was nicht zu der Person gehört. Dazu zählen auch solche Läufe, die die Person wiederholt hat,
+Läufe eines Fehler-Workflows und Läufe, bei denen sich nicht mehr sagen lässt, wie sie begonnen haben.
+
+Hat die Person einen Lauf wiederholt, den jemand anderes von Hand gestartet hat, zählt er als ihr eigener. Auch darin können
+Daten anderer stehen.
 
 Kommt die Person auch ohne Konto vor, zum Beispiel als Kundin mit ihrer Mailadresse, suchen Sie danach mit:
 `--identifier anna@example.org`. Sie können mehrere Werte angeben. Gefunden wird nur der genaue Wert als ganzes

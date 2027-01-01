@@ -37,7 +37,11 @@ can be named in it: read it before you give it out, and delete the file afterwar
 **Runs nobody started by hand.** Some workflows run under the account of a person while an event or a schedule
 starts them, for example a message to a shared mailbox. What is in them can come from other people. In the file
 these runs are on their own, under `event_runs`, and the command names their numbers. Check each one and take out
-what is not about the person.
+what is not about the person. Such runs the person repeated count as well, runs of a
+failure workflow, and runs of which nobody can tell any more how they began.
+
+If the person repeated a run that somebody else started by hand, it counts as the person's own. Data of others can be
+in it too.
 
 If the person also appears without an account, for example as a customer with a mail address, look for it
 with `--identifier anna@example.org`. You can name several values. Only the exact value of a whole field is

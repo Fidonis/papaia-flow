@@ -223,8 +223,12 @@ and erasure are proposed to the suite in `docs/upstream/suite-p03-data-subject-r
    these runs along, and with them the data of other people. `by_itself` of the
    overview and of the export now tells them apart: an event or a schedule
    started the run, or its input is the event of a subscription. So a
-   repetition by hand counts as such a run too, and a chunk run follows the run
-   it belongs to. The sender is not known to Flow, so the command cannot tell
+   repetition by hand counts as such a run too. A chunk or subflow run follows
+   the run it belongs to, through the input Flow itself wrote; where that run is gone or erased and its start cannot be
+   told, it counts as one the officer decides about, as does the run of a
+   failure workflow. A run another person started by hand and the person
+   repeated by hand still counts as the person's own: Flow keeps no link
+   between the two. The sender is not known to Flow, so the command cannot tell
    whose data it is, and it decides nothing: it shows these runs before the
    question, leaves them, and erases them only when the officer names them
    (`--run`) or takes all (`--event-runs`). Afterwards they are left to do, with

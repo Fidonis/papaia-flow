@@ -405,7 +405,8 @@ class FoundRun(RunSummary):
 
     ``by_itself``: an event or a schedule started it, not a person's hand. A
     run that repeats such a run keeps it, whoever asked for the repetition:
-    it works on the same event. So does a chunk run of it."""
+    it works on the same event. So do a chunk run and a subflow run of it, and
+    so does a run whose origin can no longer be told."""
 
     by_itself: bool = False
 

@@ -154,6 +154,32 @@ TARGET_UNREACHABLE = "FLOW-TARGET-UNREACHABLE"
 MODEL_UNREACHABLE = "FLOW-MODEL-UNREACHABLE"
 
 
+# Whether an event or a schedule started the run ``r``. An input with
+# ``flowsubscription`` is the event of a subscription, also in a repetition by
+# hand: the answer is yes and no parent is looked up. The parent of a chunk or
+# subflow run is taken from the input Flow built, and is an older run. One gone,
+# or erased where a repetition by hand cannot be told from a start by hand,
+# leaves it open: then the answer is yes, and a person looks at the run. So
+# does the run of a failure workflow, which tells of another run.
+_BY_ITSELF = (
+    "(WITH RECURSIVE up AS ("
+    " SELECT r.run_id, r.input, r.trigger_kind, true AS there, false AS erased"
+    " UNION ALL"
+    " SELECT p.run_id, p.input, p.trigger_kind, p.run_id IS NOT NULL, p.erased_at IS NOT NULL"
+    " FROM (SELECT up.run_id, CASE WHEN up.input #>> '{parent,run_id}' ~ '^[1-9][0-9]{0,17}$'"
+    "   THEN (up.input #>> '{parent,run_id}')::bigint END AS parent FROM up"
+    "  WHERE up.there AND NOT up.input ? 'flowsubscription' AND up.input ->> 'source'"
+    "   IN ('urn:papaia:flow:batch', 'urn:papaia:flow:subflow')) AS c"
+    " LEFT JOIN flow_exec.runs p ON p.run_id = c.parent AND p.run_id < c.run_id)"
+    " SELECT bool_or(NOT up.there"
+    "  OR coalesce(up.trigger_kind IN ('event', 'schedule'), false)"
+    "  OR coalesce(up.input ? 'flowsubscription', false)"
+    "  OR coalesce(up.input ->> 'source' = 'urn:papaia:flow:failure', false)"
+    "  OR (up.erased AND coalesce(up.trigger_kind, 'manual') = 'manual'))"
+    " FROM up)"
+)
+
+
 async def restricted_runs(
     con: asyncpg.Connection | asyncpg.Pool, run_ids: Iterable[int]
 ) -> frozenset[int]:
@@ -2519,20 +2545,10 @@ class PgExecutionLayer:
         if not started_by and not wanted:
             return []
         rows = await self._pool.fetch(
-            "SELECT r.run_id, r.workflow, r.folder, r.deployment_digest, r.state,"
+            "SELECT r.run_id, r.workflow, r.folder, r.deployment_digest, r.state,"  # noqa: S608
             " r.wait_reason, r.created_at, r.finished_at, r.started_by, r.run_mode,"
             " r.restricted,"
-            # Each run with the runs it is a chunk of: an event or a schedule
-            # started one of them, or its input is the event of a subscription,
-            # which a repetition by hand takes over.
-            " (WITH RECURSIVE up AS ("
-            "  SELECT r.input, r.trigger_kind"
-            "  UNION ALL SELECT p.input, p.trigger_kind FROM up JOIN flow_exec.runs p"
-            "   ON p.run_id = CASE WHEN up.input ->> 'type' = 'batch'"
-            "    AND jsonb_typeof(up.input -> 'parent' -> 'run_id') = 'number'"
-            "    THEN (up.input -> 'parent' ->> 'run_id')::bigint END)"
-            "  SELECT coalesce(bool_or(up.trigger_kind IN ('event', 'schedule')"
-            "   OR up.input ? 'flowsubscription'), false) FROM up) AS by_itself"
+            f" {_BY_ITSELF} AS by_itself"
             " FROM flow_exec.runs r"
             " WHERE ($4::bigint IS NULL OR r.run_id < $4)"
             " AND (($1::text <> '' AND r.started_by = $1)"

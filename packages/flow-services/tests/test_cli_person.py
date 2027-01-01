@@ -29,6 +29,7 @@ from papaia_flow_contract.registry import Binding
 from papaia_flow_contract.spec import manifest_digest
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_engine.run_identity import RunIdentity, for_run
+from papaia_flow_interpreter.planner import BATCH_SOURCE
 from papaia_flow_services import cli, cli_person, subject_rights
 from papaia_flow_services.check_identity import CHECK_GROUP
 from papaia_flow_services.directory import (
@@ -38,6 +39,7 @@ from papaia_flow_services.directory import (
     Person,
     listing_failure,
 )
+from papaia_flow_services.failure_handler import FAILURE_SOURCE, SUBFLOW_SOURCE
 from papaia_flow_services.recovery import retry_start
 
 REF = ("--reference", "DSAR-7")
@@ -328,7 +330,9 @@ def test_what_is_found_again_is_left_and_never_called_not_ended() -> None:
     }
 
 
-async def _by_event(r: ApiRig, ident: str, owner: str = ADA) -> int:
+async def _by_event(
+    r: ApiRig, ident: str, owner: str = ADA, more: dict[str, Any] | None = None
+) -> int:
     """A run the consumer starts for an event, as the owner of the workflow
     (ADR 0214): the way of a shared mailbox. Without an owner
     it runs as the service account."""
@@ -365,6 +369,7 @@ async def _by_event(r: ApiRig, ident: str, owner: str = ADA) -> int:
     await r.registry.assign_leases()
     subs = {s.id: s for s in (await contract.ingress.subscriptions(inst)).subscriptions}
     sent = event(ident, source=f"urn:demo:{sub}", data={"text": "sent by somebody else"})
+    sent |= more or {}
     await contract.ingress.deliver(inst, sub, subs[sub].epoch, [sent], None)
     await Consumer(pool, r.env.layer, identify=identify, owner_ready=ready).run_once()
     run_id = max(x.run_id for x in await r.env.layer.runs())
@@ -430,7 +435,7 @@ def test_runs_an_event_started_are_apart_and_go_only_when_they_are_named(
     run(body())
 
 
-def test_a_repetition_and_a_chunk_of_such_a_run_stay_with_it(dsn: str) -> None:  # noqa: F811
+def test_a_repetition_and_the_runs_below_such_a_run_stay_with_it(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:
             configure(r)
@@ -440,11 +445,63 @@ def test_a_repetition_and_a_chunk_of_such_a_run_stay_with_it(dsn: str) -> None: 
             start = retry_start(await r.env.layer.run(parent), ADA)
             again = await r.env.layer.start(start)
             assert start.identity is not None and start.identity.trigger == "manual"
-            chunk = {"type": "batch", "data": {"rows": [1]}, "parent": {"run_id": again}}
-            part = await r.env.layer.start(dataclasses.replace(start, input=chunk))
-            mine = await _start(r, "quick", {"type": "batch", "parent": {"run_id": parent}})
-            found = {x.run_id: x.by_itself for x in await r.env.layer.find_runs(started_by=ADA)}
-            assert found == {again: True, part: True, mine: False}
+
+            async def below(source: str, run_id: Any) -> int:
+                """A run Flow built the input of, repeated by Ada's hand."""
+                made = {"source": source, "data": {}, "parent": {"run_id": run_id}}
+                return await r.env.layer.start(dataclasses.replace(start, input=made))
+
+            part = await below(BATCH_SOURCE, again)
+            nested = await below(SUBFLOW_SOURCE, part)
+            direct = await below(SUBFLOW_SOURCE, parent)
+            failure = await r.env.layer.start(
+                dataclasses.replace(start, input={"source": FAILURE_SOURCE, "data": {}})
+            )
+            # What a person sends lies in ``data`` and decides nothing.
+            sent = {"source": BATCH_SOURCE, "parent": {"run_id": parent}}
+            mine = await _finished(r, sent)
+            hers = await below(BATCH_SOURCE, mine)
+            gone = await below(BATCH_SOURCE, 1_000_000)
+            odd = [await below(BATCH_SOURCE, n) for n in (1e30, -1, "x", None)]
+
+            async def found() -> dict[int, bool]:
+                runs = await r.env.layer.find_runs(started_by=ADA)
+                return {x.run_id: x.by_itself for x in runs}
+
+            yes = (again, part, nested, direct, failure, gone, *odd)
+            assert await found() == {**dict.fromkeys(yes, True), mine: False, hers: False}
+            # A parent without its input: started or repeated by hand, nobody knows.
+            for n in (mine, again):
+                await r.env.layer.erase_run(n, actor="t", reason="t")
+            assert await found() == dict.fromkeys((*yes[1:], hers), True)
+
+    run(body())
+
+
+def test_fields_an_event_brings_along_are_not_followed(dsn: str) -> None:  # noqa: F811
+    """Only an input Flow built names a parent; an event is found as an event."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            configure(r)
+            await r.apply(QUICK)
+            first = await _by_event(r, "m-0")
+            runs = [first]
+            for n, parent in enumerate((first + 1, first + 3, first + 2, 1e30, "1e30"), start=1):
+                more = {"type": "batch", "parent": {"run_id": parent}}
+                runs.append(await _by_event(r, f"m-{n}", more=more))
+            assert runs == list(range(first, first + 6))
+            inputs = [(await r.env.layer.run(n)).input for n in runs[1:]]
+            assert inputs[0]["type"] == "batch"
+            assert inputs[0]["parent"] == {"run_id": runs[1]}
+
+            async with asyncio.timeout(10):
+                found = await r.env.layer.find_runs(started_by=ADA)
+            assert {x.run_id: x.by_itself for x in found} == dict.fromkeys(runs, True)
+            erase = ("person", "erase", ADA, *REF, "--confirm", ADA)
+            status, out, err = await flow(r, *erase, "--event-runs")
+            assert status in {cli.OK, cli_person.LEFT}, err
+            assert sorted(json.loads(out)["erased_runs"]) == runs
 
     run(body())
 
