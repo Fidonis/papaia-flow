@@ -73,12 +73,12 @@ class Ca:
         self.bundle = root / f"{name}.crt"
         self.bundle.write_bytes(self.cert.public_bytes(serialization.Encoding.PEM))
 
-    def server(self) -> tuple[Path, Path]:
+    def server(self, name: str = "localhost") -> tuple[Path, Path]:
         now = dt.datetime.now(dt.UTC)
         key = ec.generate_private_key(ec.SECP256R1())
         cert = (
             x509.CertificateBuilder()
-            .subject_name(_name("localhost"))
+            .subject_name(_name(name))
             .issuer_name(self.cert.subject)
             .public_key(key.public_key())
             .serial_number(x509.random_serial_number())
@@ -90,7 +90,7 @@ class Ca:
                 x509.AuthorityKeyIdentifier.from_issuer_public_key(self.key.public_key()),
                 critical=False,
             )
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
             .sign(self.key, hashes.SHA256())
         )
         cert_file, key_file = self.root / "server.crt", self.root / "server.key"
@@ -105,10 +105,10 @@ class Ca:
         return cert_file, key_file
 
 
-async def _server(ca: Ca) -> tuple[asyncio.Server, int, list[bytes]]:
-    """A TLS server under ``localhost``; ``heads`` holds every request head
+async def _server(ca: Ca, name: str = "localhost") -> tuple[asyncio.Server, int, list[bytes]]:
+    """A TLS server under ``name``; ``heads`` holds every request head
     that arrived after a completed handshake."""
-    cert, key = ca.server()
+    cert, key = ca.server(name)
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     context.load_cert_chain(cert, key)
     heads: list[bytes] = []
