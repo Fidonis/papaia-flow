@@ -42,7 +42,6 @@ from papaia_flow_contract import tracing
 from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.evaluator import Evaluator
-from papaia_flow_services import trace_modes
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.trace_modes import INSTALLATION, TraceModes, scope_of, store
 from papaia_flow_services.worker import ProviderCaller, StepResult
@@ -376,8 +375,8 @@ def test_tel_10_the_switch_waits_until_no_answer_can_be_used(
 
     async def go() -> None:
         nonlocal now
-        modes = TraceModes(None, clock=lambda: now)  # type: ignore[arg-type]
-        monkeypatch.setattr(trace_modes.asyncio, "sleep", sleep)
+        modes = TraceModes(None, clock=lambda: now)
+        monkeypatch.setattr(asyncio, "sleep", sleep)
         now += tracing.SEND_S + 1
         await modes.settled()
         await modes.now([1])  # not readable without a database, but asked
