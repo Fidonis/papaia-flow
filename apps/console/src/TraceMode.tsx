@@ -91,6 +91,8 @@ export function TraceModeCard({ lang, csrf = "", workflow, fetcher, read = trace
           </div>
         </form>
       )}
+      {/* Always there, so a screen reader reads the text when it comes. */}
+      <p role="status">{busy && chosen === "off" && text(lang, "traces.saving")}</p>
       {done !== null && (
         <Alert tone={done === "saved" ? "success" : "error"}>
           <Message>{done === "saved" ? text(lang, "traces.saved") : done.failed}</Message>

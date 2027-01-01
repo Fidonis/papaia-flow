@@ -30,7 +30,13 @@ import asyncpg
 
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_engine.interface import ExecutionLayer
-from papaia_flow_services import governance, notifications, secret_files, subject_rights
+from papaia_flow_services import (
+    governance,
+    notifications,
+    secret_files,
+    subject_rights,
+    trace_modes,
+)
 from papaia_flow_services.access_store import AccessStore, AccessStoreError
 
 GENESIS = "0" * 64
@@ -235,6 +241,9 @@ class Restore:
             return True
         if not await diverged(self.pool, self.log):
             return False
+        # What was switched off or ended since the backup is not known (ADR 0241).
+        # Before the hold: a start that breaks off after it does not come back here.
+        await trace_modes.after_restore(self.pool, RESTORE_ACTOR)
         await self.hold("restore_detected")
         failed = await self.reapply()
         if failed:

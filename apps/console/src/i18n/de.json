@@ -1935,7 +1935,7 @@
   "traces.saved": "Gespeichert.",
   "traces.failed": "Der Modus wurde nicht gespeichert. Versuchen Sie es erneut.",
   "debug.title": "Debug",
-  "debug.about": "Die Telemetrie neuer Läufe dieses Ablaufs wird als Debug gekennzeichnet. Inhalte werden noch nicht aufgezeichnet. Es endet nach 7 Tagen oder vorher von Hand und lässt sich nicht verlängern.",
+  "debug.about": "Die Telemetrie neuer Läufe dieses Ablaufs wird als Debug gekennzeichnet. Inhalte werden noch nicht aufgezeichnet. Es endet nach 7 Tagen oder vorher von Hand und lässt sich nicht verlängern. Eine neue Version des Ablaufs beendet es nicht.",
   "debug.about.one": "Eine Person aus der Verwaltung genügt für die Freigabe. Das steht so im Audit-Log.",
   "debug.about.two": "Eine zweite Person aus der Verwaltung oder dem Datenschutz muss es freigeben.",
   "debug.state": "Stand",
@@ -1960,5 +1960,10 @@
   "debug.decline": "Ablehnen",
   "debug.withdraw": "Zurückziehen",
   "debug.end": "Beenden",
-  "debug.failed": "Das hat nicht geklappt. Versuchen Sie es erneut."
+  "debug.failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
+  "debug.state.restore": "Beendet: Die Datenbank wurde wiederhergestellt",
+  "debug.version": "Version",
+  "debug.versionGoesOn": "Gilt jetzt für {now}, freigegeben bei {then}",
+  "debug.ending": "Wird beendet, das dauert etwa 5 Sekunden.",
+  "traces.saving": "Wird gespeichert, das dauert etwa 5 Sekunden."
 }

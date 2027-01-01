@@ -1853,5 +1853,15 @@
   "text": "With the four-eyes principle on, the person who asked for debug cannot release it.",
   "cause": "The four-eyes principle is on (profile kritis or setting of the installation), or the setting cannot be read right now.",
   "next": "Ask another person from administration or data protection to release it."
+ },
+ "FLOW-TRACE-DEBUG-ALONE": {
+  "text": "Without a second person only administration can release debug.",
+  "cause": "You asked for the debug yourself and are not an administrator of the folder of the workflow.",
+  "next": "Ask another person from administration or data protection to release it."
+ },
+ "FLOW-TRACE-DEBUG-DESIGNATION": {
+  "text": "You cannot release this request as data protection officer.",
+  "cause": "Your designation is newer than the request or was made by the person who asked for the debug. With the four-eyes principle the second person has to be independent.",
+  "next": "Ask a person from administration to release it, or a data protection officer somebody else designated before the request."
  }
 }

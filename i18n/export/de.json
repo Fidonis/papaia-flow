@@ -9681,7 +9681,7 @@
   },
   {
     "key": "console.debug.about",
-    "text": "Die Telemetrie neuer Läufe dieses Ablaufs wird als Debug gekennzeichnet. Inhalte werden noch nicht aufgezeichnet. Es endet nach 7 Tagen oder vorher von Hand und lässt sich nicht verlängern.",
+    "text": "Die Telemetrie neuer Läufe dieses Ablaufs wird als Debug gekennzeichnet. Inhalte werden noch nicht aufgezeichnet. Es endet nach 7 Tagen oder vorher von Hand und lässt sich nicht verlängern. Eine neue Version des Ablaufs beendet es nicht.",
     "kind": "text"
   },
   {
@@ -9807,6 +9807,31 @@
   {
     "key": "console.debug.failed",
     "text": "Das hat nicht geklappt. Versuchen Sie es erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.restore",
+    "text": "Beendet: Die Datenbank wurde wiederhergestellt",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.versionGoesOn",
+    "text": "Gilt jetzt für {now}, freigegeben bei {then}",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.ending",
+    "text": "Wird beendet, das dauert etwa 5 Sekunden.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.saving",
+    "text": "Wird gespeichert, das dauert etwa 5 Sekunden.",
     "kind": "text"
   },
   {

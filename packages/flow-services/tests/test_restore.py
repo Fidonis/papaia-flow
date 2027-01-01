@@ -10,7 +10,7 @@ from engine_support import dsn, event_identity, run  # noqa: F401 - fixture
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_contract.actions import PgActions
 from papaia_flow_contract.consumer import Consumer
-from papaia_flow_services import blocklog
+from papaia_flow_services import blocklog, trace_modes
 from papaia_flow_services.control import ControlLoops
 
 KILL = "folder:demo"
@@ -83,6 +83,8 @@ def test_restore_holds_until_block_protocol_is_applied_and_released(  # noqa: PL
 
             # Leader start after the restore: hold, apply the lost entries again.
             assert await restore.start() is True
+            # What was switched off since the backup is not known (ADR 0241).
+            assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
             assert await access.binding(bid) is None
             assert await r.env.layer.kill_switches() == ["folder:demo", "global"]
             chain = [
@@ -93,7 +95,7 @@ def test_restore_holds_until_block_protocol_is_applied_and_released(  # noqa: PL
                     backup,
                 )
             ]
-            assert _actions(chain)[0] == "restore.held"
+            assert _actions(chain)[:2] == ["trace_mode.set", "restore.held"]
             assert _actions(chain).count("restore.reapplied") == 2  # noqa: PLR2004
 
             # On hold: no trigger starts a run (the event came before the

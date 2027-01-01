@@ -27,7 +27,10 @@ as ``docker compose run --rm flow-lifecycle <action>`` with
     a new delegation, their runs continue and can be decided (the grant
     calls :meth:`release_after_restore`; :func:`release_granted` in the
     control loop catches a release the grant could not make). Service-account
-    runs go on. Ending the offline
+    runs go on. Debug of traces that was open at the restore point ends, and the
+    traces of the installation are off until an administrator switches them on
+    again: what was ended or switched off since the backup is not known any
+    more (ADR 0241). Ending the offline
     sessions at the identity provider and the realm's "not before" are the
     core's part of the step.
 
@@ -89,6 +92,7 @@ from papaia_flow_services import (
     secret_files,
     subject_rights,
     trace_debug,
+    trace_modes,
     workflow_requests,
 )
 
@@ -338,6 +342,7 @@ class PostRestored:
     key_id: str | None
     delegations: int
     runs: int
+    debug_ended: int
 
 
 async def post_restore(
@@ -360,6 +365,7 @@ async def post_restore(
                 actor=ACTOR,
                 detail={"module": run_delegation.MODULE, "reason": "restore"},
             )
+    debug = await trace_modes.after_restore(pool, ACTOR)
     halted = await layer.hold_after_restore()
     runs = sum(len(ids) for ids in halted.values())
     await governance.append(
@@ -368,9 +374,14 @@ async def post_restore(
         object_kind="installation",
         object_id=erasure_journal.MODULE,
         actor=ACTOR,
-        detail={"delegations": len(ended), "runs": runs, "new_key": key_id is not None},
+        detail={
+            "delegations": len(ended),
+            "runs": runs,
+            "new_key": key_id is not None,
+            "debug_ended": debug,
+        },
     )
-    return PostRestored(key_id, len(ended), runs)
+    return PostRestored(key_id, len(ended), runs, debug)
 
 
 async def release_granted(pool: asyncpg.Pool, layer: ExecutionLayer) -> int:
@@ -477,7 +488,12 @@ async def run_action(
             }
         key_file = env.get(run_delegation.KEY_ENV, "").strip()
         restored = await post_restore(pool, layer, Path(key_file) if key_file else None)
-        return {"delegations": restored.delegations, "runs": restored.runs}
+        return {
+            "delegations": restored.delegations,
+            "runs": restored.runs,
+            "debug_ended": restored.debug_ended,
+            "traces": "off until an administrator switches them on again",
+        }
     finally:
         await pool.close()
         await leader.release()
