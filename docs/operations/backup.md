@@ -39,6 +39,12 @@ must not contain.
 Release the hold with `flow-restore release` once the block protocol has been
 applied again.
 
+With a collector of traces, or if the backup knows a mode or a debug of traces, the
+traces are off after a restore, and every debug of a workflow has ended (ADR 0241):
+the database does not know what was switched off
+since the backup. Switch off again the workflows that were switched off since
+then, and only after that set *Einstellungen › Telemetrie* to "Qualität".
+
 ## In the stack (add-on)
 
 The core takes the backup and runs the restore; the manifest names what each
@@ -64,7 +70,11 @@ the database.
   spielt Flow das Löschjournal ein (`erasure-replay`), löscht die Laufdaten,
   deren Aufbewahrungsfrist seit der Sicherung abgelaufen ist, samt Ereignissen
   und Dateien, und macht die Vollmachten aus der Sicherung ungültig
-  (`post-restore`). Schlägt ein Schritt fehl, bleibt Flow aus; der nächste
+  (`post-restore`). Die Telemetrie ist danach ausgeschaltet und jedes Debug
+  beendet, weil die Datenbank nicht weiß, was seit der Sicherung ausgeschaltet
+  wurde. Zuerst die Abläufe wieder ausschalten, die seitdem ausgeschaltet
+  wurden, dann unter „Einstellungen“ die Telemetrie auf „Qualität“ stellen. Wurde
+  die Telemetrie nie genutzt, bleibt alles, wie es war. Schlägt ein Schritt fehl, bleibt Flow aus; der nächste
   Start wiederholt ihn.
 - **Ohne Löschjournal am Sicherungsziel** (Profil `lifecycle` des Kerns aus,
   Vorgabe) spielt Flow die lokale Kopie ein (Volume `papaia-erasure`). Ein

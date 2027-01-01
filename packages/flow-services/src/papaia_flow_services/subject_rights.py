@@ -418,7 +418,8 @@ class SubjectRights:
             # Her requests for workflows with their texts (ADR 0235).
             await workflow_requests.erase_person(self.pool, req.person_id)
             # Debug of traces she asked for, released or ended (ADR 0241).
-            await trace_debug.erase_person(self.pool, req.person_id)
+            async with self.pool.acquire() as con, con.transaction():
+                await trace_debug.erase_person(con, req.person_id)
         return {
             "erased_runs": erased,
             "erased_before": before,

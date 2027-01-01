@@ -9681,7 +9681,7 @@
   },
   {
     "key": "console.debug.about",
-    "text": "The telemetry of new runs of this workflow is marked as debug. Content is not recorded yet. It ends after 7 days or earlier by hand and cannot be extended.",
+    "text": "The telemetry of new runs of this workflow is marked as debug. Content is not recorded yet. It ends after 7 days or earlier by hand and cannot be extended. A new version of the workflow does not end it.",
     "kind": "text"
   },
   {
@@ -9807,6 +9807,31 @@
   {
     "key": "console.debug.failed",
     "text": "That did not work. Try again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.restore",
+    "text": "Ended: the database was restored",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.versionGoesOn",
+    "text": "Applies to {now} now, released with {then}",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.ending",
+    "text": "Ending, this takes about 5 seconds.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.saving",
+    "text": "Saving, this takes about 5 seconds.",
     "kind": "text"
   },
   {

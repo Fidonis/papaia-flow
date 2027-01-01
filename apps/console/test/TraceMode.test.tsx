@@ -65,4 +65,23 @@ describe("the mode of the traces", () => {
     });
     expect(screen.getByText("Nicht erlaubt.")).toBeTruthy();
   });
+
+  it("TEL-10 says that switching off takes a moment, also to a screen reader", async () => {
+    let answer: (value: Response) => void = () => undefined;
+    const fetcher = vi.fn(async (_path: string, init?: RequestInit) =>
+      init?.method === "POST" ? new Promise<Response>((done) => (answer = done)) : Response.json({ mode: "quality" }),
+    );
+    await shown(fetcher);
+    const live = screen.getByRole("status");
+    expect(live.textContent).toBe("");
+    fireEvent.change(screen.getByLabelText("Modus"), { target: { value: "off" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    });
+    expect(live.textContent).toBe("Wird gespeichert, das dauert etwa 5 Sekunden.");
+    await act(async () => {
+      answer(Response.json({ mode: "off" }));
+    });
+    expect(live.textContent).toBe("");
+  });
 });

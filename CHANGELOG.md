@@ -36,6 +36,9 @@ file mirrors the published releases.
   the four-eyes setting and ended; it ends by itself after 7 days (ADR 0241). **It
   is locked in this version:** Flow does not yet tell the people who use a
   workflow that debug is on. Until then nothing of it is visible or has an effect.
+- After a restore the traces are off until an administrator switches them on again
+  (ADR 0241): the database does not know what was switched off since the backup.
+  An installation that never used them does not change.
 - Providers no longer send traces. The worker sends the span of an action, also
   of a provider on the back channel, as the service `flow-provider` (ADR 0240).
   Providers get neither the endpoint nor the CA or the secret of a collector, and

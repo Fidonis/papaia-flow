@@ -54,6 +54,7 @@ off while its action ran.
    run above with each run it starts that way (`runs.above_run`, migration `0027`
    of the engine), and a run continued at its failed step takes it over. If it is
    not known, as for runs from before the migration, nothing is sent.
+   A failed subflow that a person starts anew from the beginning is a run of its own.
 6. **What only follows a run has a mode of its own.** The workflow of an error path
    (`on_failure`) and one started by an event of a run (`emit`) are runs of their
    own workflow. If that one is traced, its trace can tell that the workflow that is
@@ -73,7 +74,9 @@ off while its action ran.
 9. **The worker sends the span of a provider's action.** A provider no longer
    sends and gets no setting of the collector: no endpoint, no CA, no secret. The
    worker sends `flow.provider.action`, still as the service `flow-provider`, for
-   every action a provider was called for, also over the back channel.
+   every action of a provider whose call came to an end, also over the back channel.
+   A call the worker breaks off (a halt, its deadline, a lost lease) gives no such
+   span; its step says what happened.
 10. **Nothing in that span is a word of the provider.** Workflow, provider and action
    come from flow-control. The outcome comes from the answer, and its error class
    only if the contract names it, else `other`. The SDK answers a call that carries
@@ -85,6 +88,8 @@ off while its action ran.
 ## Consequences
 
 - What was sent before the switch stays at the collector.
+- After a restore the installation is off until an administrator switches it on
+  again (ADR 0241).
 - A provider with an older SDK, or one of somebody else, has its span with the times
   of the worker. Without the settings of the collector it sends nothing itself.
 - A provider on the back channel has a span too, with the times of the worker.

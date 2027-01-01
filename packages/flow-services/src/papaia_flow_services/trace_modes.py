@@ -37,7 +37,7 @@ from papaia_flow_access.matrix import Action
 from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S, Mode
 from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.run_lines import RunLine, RunOrigin, lines
-from papaia_flow_services import trace_debug
+from papaia_flow_services import governance, trace_debug
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -80,8 +80,49 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
         )
         if mode == OFF:
             workflow = None if scope == INSTALLATION else scope.partition(":")[2]
-            await trace_debug.end_for_off(con, workflow)
+            await trace_debug.end_open(con, "off", workflow)
     return True
+
+
+@dataclass(frozen=True)
+class Restored:
+    """What a restore did to the traces: whether it switched them off, and how
+    many requests and releases of debug it ended."""
+
+    switched_off: bool = False
+    debug_ended: int = 0
+
+
+async def after_restore(pool: asyncpg.Pool, actor: str, *, collector: bool) -> Restored:
+    """A restored database does not know what was switched off or ended since the
+    backup. So everything is off until an administrator sets the installation
+    to ``quality`` again, and what was open of debug ends. Only where traces can
+    leave (``collector``) or somebody set a mode or used debug before the
+    backup; anywhere else nothing changes."""
+    async with pool.acquire() as con, con.transaction():
+        await con.execute(trace_debug.LOCK)
+        if not collector and not await con.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM flow_api.trace_modes)"
+            " OR EXISTS (SELECT 1 FROM flow_api.trace_debug)"
+        ):
+            return Restored()
+        ended = await trace_debug.end_open(con, "restore")
+        await con.execute(
+            "INSERT INTO flow_api.trace_modes (scope, mode) VALUES ($1, $2)"
+            " ON CONFLICT (scope) DO UPDATE SET mode = EXCLUDED.mode,"
+            " changed_at = clock_timestamp()",
+            INSTALLATION,
+            OFF,
+        )
+        await governance.append(
+            con,
+            "trace_mode.set",
+            object_kind="scope",
+            object_id=f"{INSTALLATION}={OFF}",
+            actor=actor,
+            detail={"why": "restore"},
+        )
+    return Restored(switched_off=True, debug_ended=ended)
 
 
 async def traced(

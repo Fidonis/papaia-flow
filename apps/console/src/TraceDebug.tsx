@@ -25,7 +25,7 @@ function state(lang: Language, latest: DebugRequest): string {
   return latest.ended === null ? text(lang, "debug.state.open") : text(lang, `debug.state.${latest.ended}`);
 }
 
-function Latest({ lang, latest }: { readonly lang: Language; readonly latest: DebugRequest }) {
+function Latest({ lang, latest, version }: { readonly lang: Language; readonly latest: DebugRequest; readonly version: string | null }) {
   const nobody = text(lang, "debug.erased");
   const by = (name: string | null, when: string) => `${name ?? nobody}, ${formatWhen(lang, when)}`;
   const rows: (readonly [string, string])[] = [[text(lang, "debug.state"), state(lang, latest)]];
@@ -37,6 +37,9 @@ function Latest({ lang, latest }: { readonly lang: Language; readonly latest: De
     const who = by(latest.approvedBy, latest.approvedAt);
     rows.push([text(lang, "debug.approvedBy"), latest.selfApproved ? text(lang, "debug.selfApproved", { who }) : who]);
   }
+  if (latest.state === "active" && version !== null && version !== latest.approvedVersion) {
+    rows.push([text(lang, "debug.version"), text(lang, "debug.versionGoesOn", { now: version, then: latest.approvedVersion ?? "–" })]);
+  }
   return <Dl items={rows} />;
 }
 
@@ -45,6 +48,8 @@ export function TraceDebugCard({ lang, csrf, workflow, fetcher }: TraceDebugProp
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // Ending waits until nothing can be sent any more.
+  const [waiting, setWaiting] = useState(false);
   const load = useCallback(() => traceDebug(lang, workflow, fetcher), [lang, workflow, fetcher]);
   useEffect(() => {
     let live = true;
@@ -65,15 +70,16 @@ export function TraceDebugCard({ lang, csrf, workflow, fetcher }: TraceDebugProp
   const send = async (action: DebugAction) => {
     setBusy(true);
     setFailed(null);
+    setWaiting(action.kind === "end");
     const answer = await changeTraceDebug(action, csrf, lang, workflow, fetcher);
     if (answer.ok) {
-      setDebug(answer.value);
       setReason("");
     } else {
       setFailed(answer.text || text(lang, "debug.failed"));
-      // Somebody else may have decided meanwhile.
-      setDebug((await load()) ?? debug);
     }
+    // Also after a refusal: somebody else may have decided meanwhile.
+    setDebug((await load()) ?? debug);
+    setWaiting(false);
     setBusy(false);
   };
   const ask = (event: FormEvent) => {
@@ -92,8 +98,9 @@ export function TraceDebugCard({ lang, csrf, workflow, fetcher }: TraceDebugProp
         </Help>
       }
     >
-      {latest !== null && <Latest lang={lang} latest={latest} />}
+      {latest !== null && <Latest lang={lang} latest={latest} version={debug.version} />}
       {!debug.available && <p>{text(lang, "debug.off")}</p>}
+      <p role="status">{waiting && text(lang, "debug.ending")}</p>
       {failed !== null && (
         <Alert tone="error">
           <Message>{failed}</Message>

@@ -15,11 +15,14 @@ const OPEN = {
   approved_at: null,
   self_approved: false,
   expires_at: null,
+  approved_version: null,
   ended_at: null,
   ended: null,
 };
-const ACTIVE = { ...OPEN, state: "active", approved_by: "Ben Beispiel", approved_at: "2027-01-01T11:00:00+00:00", expires_at: "2027-01-08T11:00:00+00:00" };
-const BASE = { workflow: "ra1", available: true, four_eyes: true, may_request: true, may_approve: false, latest: null };
+const ACTIVE = { ...OPEN, state: "active", approved_by: "Ben Beispiel", approved_at: "2027-01-01T11:00:00+00:00", expires_at: "2027-01-08T11:00:00+00:00", approved_version: "1.2" };
+const BASE = { workflow: "ra1", available: true, four_eyes: true, may_request: true, may_approve: false, version: "1.2", latest: null };
+/** The answer to a change: it names neither the reason nor a person. */
+const CHANGED = { workflow: "ra1", id: 7, state: "open" };
 
 /** flow-api with these answers, one after the other; the last one stays. */
 function api(...answers: { status?: number; body: Record<string, unknown> }[]) {
@@ -51,7 +54,7 @@ describe("debug of a workflow", () => {
   });
 
   it("TEL-15 is asked for with a reason that names nobody", async () => {
-    const fetcher = api({ body: BASE }, { status: 201, body: { ...BASE, latest: OPEN } });
+    const fetcher = api({ body: BASE }, { status: 201, body: CHANGED }, { body: { ...BASE, latest: OPEN } });
     await shown(fetcher);
     const field = screen.getByLabelText("Begründung");
     expect(document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Bitte keine Namen nennen.");
@@ -68,7 +71,7 @@ describe("debug of a workflow", () => {
   });
 
   it("TEL-15 is released by who may, or turned down", async () => {
-    const fetcher = api({ body: { ...BASE, may_approve: true, latest: OPEN } }, { body: { ...BASE, latest: { ...ACTIVE, self_approved: true } } });
+    const fetcher = api({ body: { ...BASE, may_approve: true, latest: OPEN } }, { body: CHANGED }, { body: { ...BASE, latest: { ...ACTIVE, self_approved: true } } });
     await shown(fetcher);
     expect(screen.getByRole("button", { name: "Ablehnen" })).toBeTruthy();
     await press("Freigeben");
@@ -92,6 +95,14 @@ describe("debug of a workflow", () => {
     expect(screen.queryByText("Wartet auf die Freigabe")).toBeNull();
     expect(screen.getByText("Stand")).toBeTruthy();
     expect(screen.getByText(/^gelöschte Person/)).toBeTruthy();
+  });
+
+  it("TEL-05 says that it goes on with a new version", async () => {
+    const { unmount } = await shown(api({ body: { ...BASE, latest: ACTIVE } }));
+    expect(screen.queryByText("Version")).toBeNull();
+    unmount();
+    await shown(api({ body: { ...BASE, version: "1.3", latest: ACTIVE } }));
+    expect(screen.getByText("Gilt jetzt für 1.3, freigegeben bei 1.2")).toBeTruthy();
   });
 
   it("TEL-05 cannot be asked for while the traces are off", async () => {

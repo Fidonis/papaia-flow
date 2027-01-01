@@ -2,18 +2,19 @@
 limited time on top of the mode ``quality``.
 
 The person responsible for the workflow asks with a reason, or an
-administrator. An administrator or the data protection officer of the folder
-releases it, by the one four-eyes setting of the platform
+administrator. An administrator or the data protection officer of the
+installation releases it, by the one four-eyes setting of the platform
 (:mod:`papaia_flow_services.four_eyes`): a second person while it is on, always
 under ``kritis``, and while it cannot be read. While it is off one
 administrator does both, and the audit flags it. What one person released
 alone ends once a second one is needed.
 
-A release ends by hand, after 7 days, or when the traces of the workflow are
-switched off; its end is set once. A request nobody decides on lapses after 7
-days. Why it ended is kept; the reason is forgotten 90 days after the end.
-Only runs created after the release belong to it, and the runs of its subflows
-do not.
+A release ends by hand, after 7 days, when the traces of the workflow are
+switched off, or with a restore of the database; its end is set once. It is for
+the workflow and goes on with a new version of it. A request nobody decides on
+lapses after 7 days. Why it ended is kept; the reason is forgotten 90 days after
+the end. Only runs created after the release belong to it, and the runs of its
+subflows do not.
 
 **Not in use yet**: see :data:`NOTICE_SHOWN`. Spans carry the release, but no
 content.
@@ -23,8 +24,9 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
 import asyncpg
@@ -53,7 +55,12 @@ OPEN = dt.timedelta(days=7)
 REASON_KEPT = dt.timedelta(days=90)
 REASON_MAX = 500
 
+# Line breaks and tabs are allowed; other control characters are not.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+ALONE = "FLOW-TRACE-DEBUG-ALONE"
 CLOSED = "FLOW-TRACE-DEBUG-CLOSED"
+DESIGNATION = "FLOW-TRACE-DEBUG-DESIGNATION"
 PENDING = "FLOW-TRACE-DEBUG-PENDING"
 SAME_PERSON = "FLOW-TRACE-DEBUG-SAME-PERSON"
 TRACES_OFF = "FLOW-TRACE-DEBUG-OFF"
@@ -70,17 +77,57 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
-async def end_for_off(con: asyncpg.Connection, workflow: str | None) -> None:
-    """``off`` goes first: ends what is open for ``workflow``, or for all. In the
-    transaction that changes the mode."""
+async def end_open(
+    con: asyncpg.Connection, why: str, workflow: str | None = None, *, alone: bool = False
+) -> int:
+    """End what is open for ``workflow``, or for all, in the transaction that
+    gives the reason. ``alone``: only what one person released alone."""
     rows = await con.fetch(
-        "UPDATE flow_api.trace_debug SET ended = 'off', ended_at = clock_timestamp()"
-        " WHERE ended_at IS NULL AND ($1::text IS NULL OR workflow = $1)"
-        " RETURNING workflow, approved_at",
+        "UPDATE flow_api.trace_debug SET ended = $1, ended_at = clock_timestamp()"
+        " WHERE ended_at IS NULL AND ($2::text IS NULL OR workflow = $2)"
+        " AND (self_approved OR NOT $3) RETURNING workflow, approved_at",
+        why,
         workflow,
+        alone,
     )
     for row in rows:
-        await _ended_by_itself(con, row["workflow"], "off", released=row["approved_at"] is not None)
+        await _ended_by_itself(con, row["workflow"], why, released=row["approved_at"] is not None)
+    return len(rows)
+
+
+async def second_person_needed(con: asyncpg.Connection) -> None:
+    """Four eyes were switched on, told in the transaction that records it: it
+    counts also if they are off again before the next round."""
+    await con.execute(LOCK)
+    await end_open(con, "four_eyes", alone=True)
+
+
+async def active_version(con: asyncpg.Connection | asyncpg.Pool, workflow: str) -> str | None:
+    found: str | None = await con.fetchval(
+        "SELECT version_major || '.' || version_minor FROM flow_api.deployments"
+        " WHERE workflow = $1 AND state = 'active'",
+        workflow,
+    )
+    return found
+
+
+async def goes_on(con: asyncpg.Connection, workflow: str, version: str, actor: str) -> None:
+    """A new version goes live while debug is on: the release is for the
+    workflow and goes on, and the chain says so, in the same transaction."""
+    row = await con.fetchrow(
+        "SELECT approved_version FROM flow_api.trace_debug WHERE workflow = $1"
+        " AND ended_at IS NULL AND expires_at > clock_timestamp()",
+        workflow,
+    )
+    if row is not None:
+        await governance.append(
+            con,
+            "trace_debug.continued",
+            object_kind="workflow",
+            object_id=workflow,
+            actor=actor,
+            detail={"version": version, "released_with": row["approved_version"] or "none"},
+        )
 
 
 async def _ended_by_itself(
@@ -104,6 +151,21 @@ class TraceDebug:
     # Why one person is not enough; empty while it is (``Setting.against_one``).
     against_one: Callable[[], str]
     clock: Callable[[], dt.datetime] = now
+    # A reason seen since the last :meth:`settle`. It counts also if it is gone
+    # again before that.
+    _seen: str = field(default="", init=False)
+    _times: int = field(default=0, init=False)
+
+    def _against(self) -> str:
+        found = self.against_one()
+        if found:
+            self._seen, self._times = found, self._times + 1
+        return found
+
+    def _dealt_with(self, times: int) -> None:
+        """Forget what was seen up to ``times``, not what was seen meanwhile."""
+        if self._times == times:
+            self._seen = ""
 
     async def standing(self, runs: Mapping[int, RunOrigin]) -> dict[int, int]:
         """The end, in Unix seconds, of the release each of ``runs`` belongs to.
@@ -116,7 +178,7 @@ class TraceDebug:
             " AND (NOT self_approved OR $3)",
             sorted({run.workflow for run in runs.values()}),
             self.clock(),
-            not self.against_one(),
+            not (self._against() or self._seen),
         )
         releases = {r["workflow"]: r for r in rows}
         out = {}
@@ -129,16 +191,21 @@ class TraceDebug:
     async def settle(self) -> int:
         """Write down what has ended by itself, so that it stays ended whatever
         the clock or the setting says later."""
+        against = self._against() or self._seen
+        times = self._times
         if not await self.pool.fetchval(
             "SELECT EXISTS (SELECT 1 FROM flow_api.trace_debug WHERE ended_at IS NULL)"
         ):
+            self._dealt_with(times)
             return 0
         async with self.pool.acquire() as con, con.transaction():
             await con.execute(LOCK)
-            return await self._settle(con)
+            moved = await self._settle(con, against)
+        self._dealt_with(times)
+        return moved
 
-    async def _settle(self, con: asyncpg.Connection) -> int:
-        against, moment, moved = self.against_one(), self.clock(), 0
+    async def _settle(self, con: asyncpg.Connection, against: str) -> int:
+        moment, moved = self.clock(), 0
         for row in await con.fetch("SELECT * FROM flow_api.trace_debug WHERE ended_at IS NULL"):
             released = row["approved_at"] is not None
             why = ""
@@ -200,7 +267,11 @@ class TraceDebug:
             )
         return {"id": number, "workflow": workflow}
 
-    async def approve(self, workflow: str, number: int, person: str) -> dict[str, Any]:
+    async def approve(
+        self, workflow: str, number: int, person: str, *, admin: bool
+    ) -> dict[str, Any]:
+        """``admin``: ``person`` decides as administrator of the folder; else as
+        data protection officer."""
         await self.settle()
         async with self.pool.acquire() as con, con.transaction():
             await con.execute(LOCK)
@@ -209,18 +280,23 @@ class TraceDebug:
             # Without the person who asked nobody can tell a second one.
             if row is None or row["approved_at"] is not None or row["requested_by"] is None:
                 raise ApiError(CLOSED, workflow)
-            rule = four_eyes.person_rule(
-                bool(self.against_one()), earlier=[row["requested_by"]], approver=person
-            )
+            second = bool(self._against())
+            rule = four_eyes.person_rule(second, earlier=[row["requested_by"]], approver=person)
             if not rule.allowed:
                 raise ApiError(SAME_PERSON, "the person who asked cannot release it")
+            if rule.self_approval and not admin:
+                raise ApiError(ALONE, "only an administrator releases alone")
+            if second and not admin and not await _independent(con, row, person):
+                raise ApiError(DESIGNATION, "designated by or after the request")
             await con.execute(
                 "UPDATE flow_api.trace_debug SET approved_by = $2, self_approved = $3,"
-                " approved_at = clock_timestamp(), expires_at = $4 WHERE id = $1",
+                " approved_at = clock_timestamp(), expires_at = $4, approved_version = $5"
+                " WHERE id = $1",
                 number,
                 person,
                 rule.self_approval,
                 self.clock() + LASTS - RESERVE,
+                await active_version(con, workflow),
             )
         return {"id": number, "workflow": workflow, **rule.detail()}
 
@@ -233,6 +309,19 @@ class TraceDebug:
             if row is None or (row["approved_at"] is not None) != released:
                 raise ApiError(CLOSED, workflow)
             await self._end(con, number, "hand" if released else "declined", person)
+
+
+async def _independent(con: asyncpg.Connection, row: asyncpg.Record, person: str) -> bool:
+    """Whether ``person`` was data protection officer before the request and was
+    not made one by the person who asked. Else one person could name the second."""
+    found: bool = await con.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM flow_access.designations WHERE kind = 'dpo'"
+        " AND person = $1 AND revoked_at IS NULL AND created_at < $2 AND created_by <> $3)",
+        person,
+        row["created_at"],
+        row["requested_by"],
+    )
+    return found
 
 
 async def _need_traces(con: asyncpg.Connection, workflow: str) -> None:
@@ -264,15 +353,21 @@ async def of_person(pool: asyncpg.Pool, person: str, limit: int) -> list[dict[st
     ]
 
 
-async def erase_person(con: asyncpg.Pool | asyncpg.Connection, person: str) -> None:
-    """Erasure (Art. 17): the person and the reason they wrote go. A request of
-    theirs that waits is withdrawn; a release goes on until its end."""
+async def erase_person(con: asyncpg.Connection, person: str) -> None:
+    """Erasure (Art. 17) in the caller's transaction: the person and the reason
+    they wrote go. A request of theirs that waits is withdrawn, which the chain
+    says without naming them; a release goes on until its end."""
+    await con.execute(LOCK)
+    withdrawn = await con.fetch(
+        "UPDATE flow_api.trace_debug SET ended = 'declined', ended_at = clock_timestamp()"
+        " WHERE requested_by = $1 AND ended_at IS NULL AND approved_at IS NULL"
+        " RETURNING workflow",
+        person,
+    )
+    for row in withdrawn:
+        await _ended_by_itself(con, row["workflow"], "person_erased", released=False)
     await con.execute(
         "UPDATE flow_api.trace_debug SET"
-        " ended = CASE WHEN ended IS NULL AND approved_at IS NULL AND requested_by = $1"
-        "  THEN 'declined' ELSE ended END,"
-        " ended_at = CASE WHEN ended IS NULL AND approved_at IS NULL AND requested_by = $1"
-        "  THEN clock_timestamp() ELSE ended_at END,"
         " reason = CASE WHEN requested_by = $1 THEN NULL ELSE reason END,"
         " requested_by = nullif(requested_by, $1), approved_by = nullif(approved_by, $1),"
         " ended_by = nullif(ended_by, $1)"
@@ -316,7 +411,8 @@ def commands(
     async def approve(args: dict[str, Any]) -> dict[str, Any]:
         person = person_of(args)
         await refuse_stopped()
-        return await debug.approve(str(args["workflow"]), int(args["id"]), person)
+        admin = args.get("admin") is True
+        return await debug.approve(str(args["workflow"]), int(args["id"]), person, admin=admin)
 
     async def end(args: dict[str, Any]) -> dict[str, Any]:
         # Also while everything is halted: ending is always possible.
@@ -396,16 +492,18 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
 
 @dataclass(frozen=True)
 class Rights:
-    """What a person may do here."""
+    """What a person may do here; ``admin``: as administrator of the folder."""
 
     request: bool
     approve: bool
+    admin: bool
 
 
 async def _rights(api: FlowApi, call: Call) -> Rights:
     """The person responsible for the workflow asks, an administrator as owner
-    of its folder does both, the data protection officer of the folder
-    releases. Nobody else learns whether there is debug."""
+    of its folder does both, the data protection officer of the installation
+    releases, also without a role in the folder. Nobody else learns whether
+    there is debug."""
     name, person = call.params["name"], call.principal.person_id
     history = await api.deployments.history(name)
     if not history:
@@ -423,7 +521,7 @@ async def _rights(api: FlowApi, call: Call) -> Rights:
     asks = admin or (person in responsible and call.guard.allows(Action.VIEW_WORKFLOW, target))
     if call.principal.service or not person or not (asks or dpo):
         raise ApiError("FLOW-API-FORBIDDEN", "owner, deputy, administrator or data protection")
-    return Rights(request=asks, approve=admin or dpo)
+    return Rights(request=asks, approve=admin or dpo, admin=admin)
 
 
 def _state(row: asyncpg.Record) -> str:
@@ -453,6 +551,7 @@ async def _shown(api: FlowApi, call: Call, rights: Rights) -> dict[str, Any]:
             "reason": row["reason"],
             **{k: names.get(v, v) or None for k, v in people.items()},
             "self_approved": row["self_approved"],
+            "approved_version": row["approved_version"],
             **{
                 k: row[k].isoformat() if row[k] is not None else None
                 for k in ("requested_at", "approved_at", "expires_at", "ended_at")
@@ -466,9 +565,21 @@ async def _shown(api: FlowApi, call: Call, rights: Rights) -> dict[str, Any]:
         "available": not off,
         "four_eyes": second,
         "may_request": rights.request,
-        "may_approve": rights.approve and not (own and second),
+        "may_approve": rights.approve and not (own and (second or not rights.admin)),
+        "version": await active_version(pool, name),
         "latest": latest,
     }
+
+
+async def _changed(api: FlowApi, call: Call) -> dict[str, Any]:
+    """The answer to a change. It is kept for a day under its idempotency key,
+    so it holds neither the reason nor a person; the page reads them anew."""
+    row = await api.access.pool.fetchrow(
+        "SELECT id, approved_at, ended FROM flow_api.trace_debug WHERE workflow = $1"
+        " ORDER BY id DESC LIMIT 1",
+        call.params["name"],
+    )
+    return {"workflow": call.params["name"], "id": row["id"], "state": _state(row)}
 
 
 async def _send(api: FlowApi, call: Call, command: str, **args: Any) -> None:
@@ -487,6 +598,17 @@ def _number(call: Call) -> int:
     return int(text)
 
 
+def _plain(text: str) -> bool:
+    """Text the database can keep: no control character, no half character."""
+    if not 1 <= len(text) <= REASON_MAX or _CONTROL.search(text):
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 async def get_trace_debug(api: FlowApi, call: Call) -> tuple[int, Any]:
     return 200, await _shown(api, call, await _rights(api, call))
 
@@ -497,27 +619,27 @@ async def request_trace_debug(api: FlowApi, call: Call) -> tuple[int, Any]:
         raise ApiError("FLOW-API-FORBIDDEN", "owner, deputy or administrator")
     reason = call.body.get("reason")
     text = reason.strip() if isinstance(reason, str) else ""
-    if not text or len(text) > REASON_MAX or set(call.body) != {"reason"}:
+    if not _plain(text) or set(call.body) != {"reason"}:
         raise ApiError("FLOW-API-INVALID-REQUEST", f"reason has 1 to {REASON_MAX} characters")
     await _send(api, call, "request_trace_debug", reason=text)
-    return 201, await _shown(api, call, rights)
+    return 201, await _changed(api, call)
 
 
 async def approve_trace_debug(api: FlowApi, call: Call) -> tuple[int, Any]:
     rights = await _rights(api, call)
     if not rights.approve:
         raise ApiError("FLOW-API-FORBIDDEN", "administrator or data protection officer")
-    await _send(api, call, "approve_trace_debug", id=_number(call))
-    return 200, await _shown(api, call, rights)
+    await _send(api, call, "approve_trace_debug", id=_number(call), admin=rights.admin)
+    return 200, await _changed(api, call)
 
 
 async def end_trace_debug(api: FlowApi, call: Call) -> tuple[int, Any]:
-    rights = await _rights(api, call)
+    await _rights(api, call)
     released = call.body.get("released")
     if not isinstance(released, bool) or set(call.body) != {"released"}:
         raise ApiError("FLOW-API-INVALID-REQUEST", "released is true or false")
     await _send(api, call, "end_trace_debug", id=_number(call), released=released)
-    return 200, await _shown(api, call, rights)
+    return 200, await _changed(api, call)
 
 
 Handler = Callable[["FlowApi", "Call"], Awaitable[tuple[int, Any]]]

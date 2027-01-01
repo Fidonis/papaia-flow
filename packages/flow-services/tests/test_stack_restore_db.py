@@ -11,6 +11,7 @@ ends; a service-account run goes on. Needs ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import uuid
 from collections.abc import Iterator
@@ -27,7 +28,7 @@ from test_subject_rights import restore_payload
 
 from papaia_flow_engine.interface import ReviewDecision, StepPlan
 from papaia_flow_engine.retry import Outcome
-from papaia_flow_services import erasure_journal, stack_restore
+from papaia_flow_services import erasure_journal, stack_restore, trace_modes
 from papaia_flow_services.erasure_copy import LocalCopy
 from papaia_flow_services.retention import RunPurge
 from papaia_flow_services.run_delegation import DelegationError, DelegationVault, Sealer
@@ -213,9 +214,20 @@ def test_sa11_delegations_of_the_restore_point_hold_until_the_person_grants_agai
             assert (await r.env.layer.run(waiting)).state == "waiting"
             service = await r.env.layer.enqueue(plan(StepPlan("a")))
 
+            await r.env.sql(
+                "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at)"
+                " VALUES ('hello', 'x', 'P-a', clock_timestamp())"
+            )
+
             done = await stack_restore.post_restore(r.env.pool, r.env.layer, key_file)
 
             assert (done.delegations, done.runs) == (1, 1)
+            # TEL-05: debug ends, and the traces wait for an administrator (ADR 0241).
+            assert done.traces == trace_modes.Restored(switched_off=True, debug_ended=1)
+            assert "Einstellungen > Telemetrie" in done.notice
+            assert dataclasses.replace(done, traces=trace_modes.Restored()).notice == ""
+            assert await r.env.val("SELECT ended FROM flow_api.trace_debug") == "restore"
+            assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
             assert done.key_id != SEALER.key_id
             (row,) = await store.of_person(ANNA)
             assert (row.state, row.reason) == ("revoked", "restore")

@@ -1942,7 +1942,7 @@
   "traces.saved": "Saved.",
   "traces.failed": "The mode was not saved. Try again.",
   "debug.title": "Debug",
-  "debug.about": "The telemetry of new runs of this workflow is marked as debug. Content is not recorded yet. It ends after 7 days or earlier by hand and cannot be extended.",
+  "debug.about": "The telemetry of new runs of this workflow is marked as debug. Content is not recorded yet. It ends after 7 days or earlier by hand and cannot be extended. A new version of the workflow does not end it.",
   "debug.about.one": "One person from administration is enough to release it. The audit log says so.",
   "debug.about.two": "A second person from administration or data protection has to release it.",
   "debug.state": "State",
@@ -1967,5 +1967,10 @@
   "debug.decline": "Turn down",
   "debug.withdraw": "Withdraw",
   "debug.end": "End",
-  "debug.failed": "That did not work. Try again."
+  "debug.failed": "That did not work. Try again.",
+  "debug.state.restore": "Ended: the database was restored",
+  "debug.version": "Version",
+  "debug.versionGoesOn": "Applies to {now} now, released with {then}",
+  "debug.ending": "Ending, this takes about 5 seconds.",
+  "traces.saving": "Saving, this takes about 5 seconds."
 }

@@ -30,40 +30,61 @@ platform (ADR 0151, ADR 0205).
 
 1. **For one named workflow.** A release belongs to one workflow and to its runs
    created after the release. It reaches neither the runs of its subflows nor
-   those from before. At most one request or release per workflow is open.
+   those from before. At most one request or release per workflow is open. A new
+   version of the workflow does not end it: the limit `internal` holds for each
+   content, whatever the version. The chain says so (`trace_debug.continued`, with
+   both versions), and the page shows which version it was released with.
 2. **Who asks.** The person responsible for the workflow (its owner or the
    deputy, ADR 0167), or flow-admin as owner of its folder. A reason is
    required. The form asks not to name anybody.
-3. **Who releases.** flow-admin as owner of the folder, or the designated data
-   protection officer (`dpo`) of the folder. `person_rule` decides: while four
-   eyes are on, and always under `kritis`, the person who asked cannot release
-   it. While they are off one administrator does both, and the entry carries
-   `selbstfreigabe`. Anybody else gets a 403 and no hint.
-4. **Not readable means a second person.** The setting goes on with the last
+3. **Who releases.** flow-admin as owner of the folder, or a data protection
+   officer (`dpo`). That designation is for the whole installation, so they may
+   release debug of every workflow, also without a role in its folder.
+   `person_rule` decides: while four eyes are on, and always under `kritis`, the
+   person who asked cannot release it. While they are off one administrator does
+   both, and the entry carries `selbstfreigabe`. Somebody who is responsible for
+   the workflow and data protection officer, but no administrator, still needs a
+   second person. Anybody else gets a 403 and no hint.
+4. **The second person is not made for the request.** While a second person is
+   needed, a designation counts only if it was made before the request and not by
+   the person who asked. Otherwise an administrator could designate another
+   account after asking and have two names in the audit. flow-control checks it in
+   the transaction of the release.
+5. **Not readable means a second person.** The setting goes on with the last
    valid state of the platform catalog while the file cannot be read. For
    debug that is not enough: `Setting.against_one` asks for a second person
    then. Without a platform catalog the default `off` holds, as everywhere.
-5. **How it ends.** After 7 days, by hand, or with the mode `off`, which goes
+6. **How it ends.** After 7 days, by hand, or with the mode `off`, which goes
    first. What one person released alone ends as soon as four eyes are on or
-   the setting cannot be read. The end is set once, one minute below 7 days for
+   the setting cannot be read, also if that lasted only a moment between two
+   rounds of flow-control. The end is set once, one minute below 7 days for
    a collector whose clock is behind, and nothing moves it. A request nobody
    decides on lapses after 7 days. Ending is possible while the platform is
    halted, asking and releasing are not.
-6. **Right at every moment.** The answer that lets spans leave (ADR 0240) checks
+7. **A restore.** A restored database does not know what was ended or switched off
+   after the backup. So a restore ends every request and release with the reason
+   `restore` and switches the traces of the installation off. They send again once
+   an administrator sets *Einstellungen › Telemetrie* to `quality`. `post-restore`
+   tells the person so in plain words. This holds only where an OTLP endpoint is
+   set or the backup holds a mode or a debug. Anywhere else nothing changes, and an
+   add-on that comes later begins with `quality`. Workflows that were switched off after the backup have to be
+   switched off again before that.
+8. **Right at every moment.** The answer that lets spans leave (ADR 0240) checks
    the clock and the setting each time. flow-control writes down in every round
    what has ended by itself, with the reason, so neither a clock nor a setting
    that goes back revives it. The page shows why it ended.
-7. **What spans carry.** `papaia.mode` `debug`, `papaia.debug.scope` `central`, the
+9. **What spans carry.** `papaia.mode` `debug`, `papaia.debug.scope` `central`, the
    end and `max_class` `internal`. The fields are set when a span is sent, not
    when it is made. Content is not sent yet.
-8. **Locked until the notice exists.** Everybody who uses a workflow has to see
+10. **Locked until the notice exists.** Everybody who uses a workflow has to see
    that debug is on, and Flow does not tell them yet. Until then
    `trace_debug.NOTICE_SHOWN` is False: the operations answer 404, flow-control
    refuses the commands, the console shows nothing, and a release in the
    database has no effect. It is a constant, not a setting, and a test holds it.
-9. **Traces of the decision.** `trace_debug.requested`, `trace_debug.approved`,
-   `trace_debug.ended` and `trace_debug.lapsed` in the governance chain, without
-   the reason. Flow forgets the reason 90 days after the end. Erasing a person
+11. **Traces of the decision.** `trace_debug.requested`, `trace_debug.approved`,
+   `trace_debug.continued`, `trace_debug.ended` and `trace_debug.lapsed` in the
+   governance chain, without the reason. The answer to a change does not repeat the
+   reason or a name, because it is kept for a day under its idempotency key. Flow forgets the reason 90 days after the end. Erasing a person
    removes them and the reason they wrote, and withdraws a request of theirs
    that waits; the export of a person names what they asked for and decided.
 
@@ -76,6 +97,12 @@ platform (ADR 0151, ADR 0205).
 - The change that adds the notice sets the constant and its test.
 - The data protection officer needs a role in the folder to open the page of
   the workflow in the console; over the API the designation is enough.
+- **The limit of two persons.** Flow tells accounts apart, not people. Somebody who
+  has two accounts that both may release passes for two persons. Accounts are the
+  matter of the identity provider. A second administrator is taken as independent,
+  whoever gave them the right in the folder.
+- If the platform catalog cannot be read when flow-control starts, a release by one
+  person ends for good. Two persons, or one once it can be read, begin anew.
 - Nobody is notified of a request yet.
 - Migration `0061` of flow-api adds one empty table.
 
@@ -87,6 +114,10 @@ platform (ADR 0151, ADR 0205).
   workflow; who may see content of runs must not change with them.
 - **Release with the request while one person is enough.** One click less, but one
   entry for two decisions.
+- **Ending debug with every new version.** A fault is often looked for over several
+  versions, and the limit of the content does not depend on the version.
+- **Keeping the modes and releases of the backup after a restore.** What was switched
+  off since would send again without anybody noticing.
 - **Extending a release.** A new request with a new reason is the same effort
   and leaves a trace.
 

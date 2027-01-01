@@ -9,15 +9,21 @@ CREATE TABLE flow_api.trace_debug (
     reason text CHECK (char_length(reason) BETWEEN 1 AND 500),
     requested_by text,
     requested_at timestamptz NOT NULL,
+    -- The clock of the database, as the designations have it: only one from
+    -- before the request makes an independent second person.
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     approved_by text,
     -- The clock of the database, as runs have it: only runs created after it count.
     approved_at timestamptz,
+    -- The version that was active then. The release goes on with later ones.
+    approved_version text,
     self_approved boolean NOT NULL DEFAULT false,
     -- Set once with the release and never moved.
     expires_at timestamptz,
     ended_at timestamptz,
     ended text CHECK (ended IN
-        ('declined', 'lapsed', 'hand', 'expired', 'four_eyes', 'unreadable', 'off')),
+        ('declined', 'lapsed', 'hand', 'expired', 'four_eyes', 'unreadable', 'off',
+         'restore')),
     ended_by text,
     CHECK ((approved_at IS NULL) = (expires_at IS NULL)),
     CHECK ((ended_at IS NULL) = (ended IS NULL))
