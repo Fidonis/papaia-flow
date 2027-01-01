@@ -332,14 +332,7 @@ put_secret FLOW_EVENT_SECRETS "$PKI/control/event-secrets" 10001:10001 optional
 # that the collector asks for none.
 put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/control/otlp.secret" 10001:10001 optional
 put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/worker/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-files/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-http/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-mail/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-docs/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-soap/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-sql/otlp.secret" 10001:10001 optional
-put_secret PAPAIA_FLOW_OTLP_SECRET "$PKI/provider-link/otlp.secret" 10001:10001 optional
-for dir in control worker provider-files provider-http provider-mail provider-docs provider-soap provider-sql provider-link; do
+for dir in control worker; do
     if [ ! -e "$PKI/$dir/otlp.secret" ]; then
         (umask 077 && : > "$PKI/$dir/otlp.secret")
         chown 10001:10001 "$PKI/$dir/otlp.secret"

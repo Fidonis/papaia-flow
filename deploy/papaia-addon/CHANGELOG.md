@@ -24,6 +24,9 @@ All notable changes to the papaia Flow add-on bundle.
   longer sent. New: `PAPAIA_FLOW_OTLP_SECRET` for a collector that asks for a
   sign-in. An endpoint with a user, a query or a fragment is refused; a missing CA or
   secret file only switches the export off.
+- Only flow-control and flow-worker send traces and hold the secret; providers
+  do not (ADR 0240). Administrators switch the traces off for the installation
+  or for one workflow in the console.
 - `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file
   of the run while it hands it to an action (ADR 0228).
 

@@ -23,6 +23,16 @@ file mirrors the published releases.
   asks for a sign-in. An endpoint with a user, a query or a fragment is refused;
   a missing CA or secret file only switches the export off. Without an endpoint
   everything stays as it was.
+- With an OTLP endpoint set, administrators switch the traces off, for the
+  installation under *Einstellungen* or for one workflow on its page (ADR 0240;
+  `/trace-mode` and `/workflows/{name}/trace-mode`). Off holds at once, also for
+  runs that are going on or wait and for spans that wait to be sent; switching
+  back counts for new runs only. Runs of a subflow and of a batch follow the
+  workflow that started them. Each change is audited.
+- A provider no longer sends its spans itself: it answers when its action ran
+  (header `flow-action-time`), and the worker sends the span (ADR 0240).
+  Providers do not get the secret of the collector. `ProviderTelemetry` of the
+  SDK has no `tracer` any more.
 - A signal can name the run it is for: `run_id` on
   `POST /api/v1/workflows/{name}/signals` wakes only that run of the caller, or
   the run that continues it, and the answer says `delivered`, `gone` or, as

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import datetime as dt
 import logging
 import os
@@ -40,7 +41,7 @@ import re
 import signal
 import ssl
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -85,6 +86,19 @@ TARGET_FORBIDDEN = "FLOW-TARGET-FORBIDDEN"
 # The shape of a reason code of a provider's refusal (SDK, FLOW-112).
 REASON = re.compile(r"[a-z][a-z0-9_]{1,63}")
 _HTTP_FORBIDDEN = 403
+# The service every action of a provider is sent as (ADR 0237).
+PROVIDERS = "flow-provider"
+
+
+@dataclass(frozen=True)
+class ActionRun:
+    """An action as it ran inside a provider: its time in Unix nanoseconds,
+    the outcome of the span and ``error.type`` (ADR 0240)."""
+
+    start_ns: int
+    end_ns: int
+    outcome: str
+    error_type: str
 
 
 @dataclass(frozen=True)
@@ -92,6 +106,8 @@ class StepResult:
     outcome: Outcome
     output: Any = None
     retry_after: float | None = None
+    # Only of a provider that ran the action and said when.
+    ran: ActionRun | None = None
 
 
 LocalExecutor = Callable[[dict[str, Any]], Awaitable[StepResult]]
@@ -144,6 +160,17 @@ def answer_result(answer: dict[str, Any] | None) -> StepResult:
             output["code"] = TARGET_FORBIDDEN
         return StepResult(outcome, output, error.get("retry_after_s"))
     return StepResult(Outcome.UNKNOWN_OUTCOME, {"class": "unknown_outcome", "status": status})
+
+
+def action_run(header: str | None, result: StepResult) -> ActionRun | None:
+    """The run of an action from the time a provider answered it with."""
+    time_ns = tracing.action_time(header)
+    if time_ns is None:
+        return None
+    output = result.output if isinstance(result.output, dict) else {}
+    named = "succeeded" if result.outcome is Outcome.OK else output.get("class")
+    known = named if named in tracing.ERROR_CLASSES else tracing.OTHER
+    return ActionRun(*time_ns, tracing.outcome_of(str(named)), known)
 
 
 STANDIN_LLM_TEXT = "Stand-in summary: fixed text, no model was called."
@@ -288,7 +315,8 @@ class ProviderCaller:
             and isinstance(result.output, dict)
             and result.output.get("status") == "accepted"
         ):
-            return await self._wait_callback(callback_id, proof, deadline)
+            answered = await self._wait_callback(callback_id, proof, deadline)
+            return dataclasses.replace(answered, ran=result.ran)
         return result
 
     async def _direct(  # noqa: PLR0911 - one return per answer kind
@@ -327,10 +355,14 @@ class ProviderCaller:
             return StepResult(
                 Outcome.UNKNOWN_OUTCOME, {"class": "unknown_outcome", "error": type(exc).__name__}
             )
-        if r.status_code == 202:  # noqa: PLR2004
-            return StepResult(Outcome.OK, {"status": "accepted"})
-        if r.status_code == 200:  # noqa: PLR2004
-            return answer_result(r.json())
+        if r.status_code in (200, 202):
+            result = (
+                answer_result(r.json())
+                if r.status_code == 200  # noqa: PLR2004
+                else StepResult(Outcome.OK, {"status": "accepted"})
+            )
+            ran = action_run(r.headers.get(tracing.ACTION_TIME), result)
+            return dataclasses.replace(result, ran=ran)
         if r.status_code >= 500:  # noqa: PLR2004
             return StepResult(
                 Outcome.UNKNOWN_OUTCOME, {"class": "unknown_outcome", "http": r.status_code}
@@ -417,6 +449,8 @@ class RemoteWorker:
             self._tracer = tracing.Tracer("flow-worker")
             return
         self._tracer = self.telemetry.tracer
+        if self._tracer.exporter is not None:
+            self._tracer.exporter.modes = self._modes
         reg = self.telemetry.registry
         self._steps = reg.counter(
             "flow_steps_total", "Steps executed by this worker.", ["step_type", "outcome"]
@@ -544,12 +578,16 @@ class RemoteWorker:
 
         async def execute(context: tracing.TraceContext) -> StepResult:
             header = context.header if passed else None
-            return await self._guarded(
+            result = await self._guarded(
                 path, proof, self._execute({**step, "traceparent": header}, proof)
             )
+            if own and parent is not None and result.ran is not None:
+                self._ran(context, result.ran, names, run)
+            return result
 
+        run = int(call.get("run_id") or 0)
         with self._tracer.span(
-            tracing.STEP, parent, tracing.CLIENT, attributes, export=own
+            tracing.STEP, parent, tracing.CLIENT, attributes, export=own, run=run
         ) as span:
             if inner is None:
                 result = await execute(span.context)
@@ -557,12 +595,45 @@ class RemoteWorker:
                 name, more = inner
                 more["gen_ai.operation.name"] = name
                 with self._tracer.span(
-                    name, span.context, tracing.CLIENT, more, export=own and parent is not None
+                    name,
+                    span.context,
+                    tracing.CLIENT,
+                    more,
+                    export=own and parent is not None,
+                    run=run,
                 ) as called:
                     result = await execute(called.context)
                     self._end(called, result)
             self._end(span, result)
         return result
+
+    def _ran(
+        self, above: tracing.TraceContext, ran: ActionRun, names: dict[str, Any], run: int
+    ) -> None:
+        """The span of the action inside a provider. The worker sends it, in
+        the name of the providers: only the worker can ask flow-control whether
+        the run may leave one (ADR 0240)."""
+        span = tracing.Span(
+            tracing.ACTION,
+            above.child(),
+            above.span_id,
+            tracing.SERVER,
+            ran.start_ns,
+            ran.end_ns,
+            run=run,
+        )
+        for key in ("provider", "action"):
+            if key in names:
+                span.set(f"flow.{key}", names[key])
+        span.end(ran.outcome, ran.error_type)
+        self._tracer.add(span, PROVIDERS)
+
+    async def _modes(self, runs: Collection[int]) -> dict[int, str]:
+        """What the runs may leave at the collector now, from flow-control."""
+        answer = await self.control.post(
+            "trace-modes", {"runs": sorted(runs)}, limit_s=tracing.SEND_S
+        )
+        return {int(run): str(mode) for run, mode in answer["modes"].items()}
 
     def _end(self, span: tracing.Span, result: StepResult) -> None:
         output = result.output if isinstance(result.output, dict) else {}

@@ -161,6 +161,9 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "decide_approval",
         "set_calendar",
         "set_approval_rules",
+        # What runs send to the collector of traces (ADR 0240).
+        "set_trace_mode",
+        "set_workflow_trace_mode",
         "grant_use_right",
         "revoke_use_right",
         # Rights on service accounts of workflows (ADR 0152).
@@ -451,6 +454,24 @@ async def _set_approval_rules(r: ApiRig) -> Any:
         return await r.env.pool.fetchval("SELECT version FROM flow_api.approval_rules")
 
     return "/approval-rules", {"document": {"tiers": {"T": {"mode": "none"}}}}, effect
+
+
+def _trace_modes(r: ApiRig) -> Callable[[], Awaitable[Any]]:
+    async def effect() -> Any:
+        rows = await r.env.pool.fetch("SELECT scope, changed_at FROM flow_api.trace_modes")
+        return [tuple(row) for row in rows]
+
+    r.api.collector = True
+    return effect
+
+
+async def _set_trace_mode(r: ApiRig) -> Any:
+    return "/trace-mode", {"mode": "off"}, _trace_modes(r)
+
+
+async def _set_workflow_trace_mode(r: ApiRig) -> Any:
+    await r.apply(HELLO, state="draft")
+    return "/workflows/hello/trace-mode", {"mode": "off"}, _trace_modes(r)
 
 
 async def _set_deputy(r: ApiRig) -> Any:
@@ -1556,6 +1577,8 @@ SETUPS: dict[str, Setup] = {
     "submit_task_form": _submit_task_form,
     "set_calendar": _set_calendar,
     "set_approval_rules": _set_approval_rules,
+    "set_trace_mode": _set_trace_mode,
+    "set_workflow_trace_mode": _set_workflow_trace_mode,
     "set_deputy": _set_deputy,
     "create_subject_request": _subject_request,
     "propose_lookup": _propose_lookup,

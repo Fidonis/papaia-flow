@@ -9625,6 +9625,56 @@
     "kind": "text"
   },
   {
+    "key": "console.traces.title",
+    "text": "Telemetrie",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.mode",
+    "text": "Modus",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.mode.quality",
+    "text": "Qualität",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.mode.off",
+    "text": "Aus",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.about.quality",
+    "text": "Qualität: Von jedem Lauf werden Schritte, Modelle, Werkzeuge, Dauer, Tokens und Fehlercodes an die Telemetrie gesendet. Keine Inhalte und keine Personen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.about.off",
+    "text": "Aus: Es wird nichts gesendet, auch nicht von Läufen, die schon laufen oder warten. Was schon gesendet wurde, bleibt dort. Wird wieder eingeschaltet, gilt das nur für neue Läufe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.installationOff",
+    "text": "Für die ganze Installation ausgeschaltet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.save",
+    "text": "Speichern",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.saved",
+    "text": "Gespeichert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.failed",
+    "text": "Der Modus wurde nicht gespeichert. Versuchen Sie es erneut.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

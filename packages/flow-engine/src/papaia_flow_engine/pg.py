@@ -23,7 +23,7 @@ import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol
 
 import asyncpg
 
@@ -161,6 +161,16 @@ class _Run:
 AuditForward = Callable[[asyncpg.Connection, str, str, int | None, str | None], Awaitable[None]]
 # Called with (connection, run id, start) inside the transaction that creates a run.
 StartForward = Callable[[asyncpg.Connection, int, RunStart], Awaitable[None]]
+# Whether a run may have a trace of its own (ADR 0237, ADR 0240), asked in the
+# transaction that creates it or takes its next step. It must not raise.
+
+
+class OwnTraces(Protocol):
+    async def starts(self, con: asyncpg.Connection, start: RunStart) -> bool: ...
+
+    async def goes_on(self, con: asyncpg.Connection, run_id: int) -> bool: ...
+
+
 # Called with the run id once the transaction that ended the run is committed;
 # it must not wait or raise.
 FinishedForward = Callable[[int], None]
@@ -255,8 +265,8 @@ class PgExecutionLayer:
         # by a transaction are kept under its connection until then.
         self.on_finished: FinishedForward | None = None
         self._ended: dict[int, list[int]] = {}
-        # Whether runs get a trace of their own: only with an OTLP endpoint.
-        self.own_traces = False
+        # Which runs get a trace of their own; None without an OTLP endpoint.
+        self.own_traces: OwnTraces | None = None
 
     # -- transaction and helpers ----------------------------------------------
 
@@ -323,7 +333,9 @@ class PgExecutionLayer:
     async def _own_trace(self, con: asyncpg.Connection, run: _Run) -> None:
         """Give ``run`` its own trace if it was created without an OTLP
         endpoint. Once drawn it stays, whoever claims the next step."""
-        if self.own_traces and run.own_trace is None:
+        if self.own_traces is None or run.own_trace is not None:
+            return
+        if await self.own_traces.goes_on(con, run.run_id):
             run.own_trace = _new_trace()
             await con.execute(
                 "UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1",
@@ -859,6 +871,7 @@ class PgExecutionLayer:
                         )
                 else:
                     admitted = False
+        traced = self.own_traces is not None and await self.own_traces.starts(con, start)
         await con.execute("SELECT set_config('flow_exec.cause', 'created', true)")
         run_id: int = await con.fetchval(
             "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, deadline,"
@@ -896,7 +909,7 @@ class PgExecutionLayer:
             identity.initiator_azp,
             identity.initiator_sub,
             start.correlation_id,
-            _new_trace() if self.own_traces else None,
+            _new_trace() if traced else None,
         )
         if seed is not None:
             # The records of the earlier attempt: succeeded, with the

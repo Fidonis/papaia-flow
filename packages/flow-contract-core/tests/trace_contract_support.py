@@ -13,7 +13,7 @@ checks them together, as the add-on sees them.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -327,6 +327,11 @@ class Collector:
     @property
     def text(self) -> str:
         return json.dumps(self.bodies, ensure_ascii=False)
+
+
+async def quality(runs: Collection[int]) -> dict[int, str]:
+    """Every run may leave its measurements (ADR 0240)."""
+    return dict.fromkeys(runs, "quality")
 
 
 def conforming(bodies: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -1,6 +1,6 @@
 """Metrics and spans of a provider (OP-27, OP-29, OP-87; ADR 0081).
 
-The provider continues the trace of the worker's ``traceparent`` and counts
+The provider says when an action of a traced run ran and counts
 its actions by outcome and its events by delivery outcome, with the same
 label rules as Flow's own services.
 """
@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import time
 from typing import Any
 
 import httpx
 import pytest
-from trace_contract_support import Collector, conforming
 
 from papaia_flow_contract_core import tracing
 from papaia_flow_contract_core.metrics import Registry
@@ -40,10 +40,10 @@ def _call(key: str, data: Any) -> dict[str, Any]:
     }
 
 
-def test_an_action_continues_the_trace_and_is_counted() -> None:
-    collector = Collector()
-    exporter = tracing.OtlpExporter(collector.http, "https://otel:4318")
-    tel = ProviderTelemetry(Registry(), tracing.Tracer("flow-provider", exporter))
+def test_an_action_is_counted_and_says_when_it_ran() -> None:
+    """The worker sends the span of it; the provider only answers the time,
+    and only to a call that carries a trace (ADR 0240)."""
+    tel = ProviderTelemetry(Registry())
 
     async def echo(data: Any, _call: dict[str, Any]) -> Any:
         if data.get("fail"):
@@ -51,41 +51,40 @@ def test_an_action_continues_the_trace_and_is_counted() -> None:
         return {"echo": data}
 
     app = provider_app(MANIFEST, actions={"echo": echo}, telemetry=tel)
+    ran: list[tuple[int, int] | None] = []
 
     async def go() -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://p") as c:
-            for key, data in (("a", {"x": 1}), ("b", {"fail": "forbidden"})):
+            for key, data, trace in (
+                ("a", {"x": 1}, {"traceparent": PARENT}),
+                ("b", {"fail": "forbidden"}, {"traceparent": PARENT}),
+                # Answered from the memory of the provider: nothing ran.
+                ("a", {"x": 1}, {"traceparent": PARENT}),
+                # Called for no run (a delivery, a test run): no trace.
+                ("c", {}, {}),
+            ):
                 r = await c.post(
                     "/v1/actions/echo",
                     json=_call(key, data),
-                    headers={"Idempotency-Key": key, "traceparent": PARENT},
+                    headers={"Idempotency-Key": key, **trace},
                 )
                 assert r.status_code == 200  # noqa: PLR2004
-            # Called for no run (a delivery, a test run): no trace.
-            r = await c.post(
-                "/v1/actions/echo", json=_call("c", {}), headers={"Idempotency-Key": "c"}
-            )
-            assert r.status_code == 200  # noqa: PLR2004
-        await tel.tracer.flush()
+                ran.append(tracing.action_time(r.headers.get(tracing.ACTION_TIME)))
 
+    before = time.time_ns()
     asyncio.run(go())
     lines = tel.registry.metrics["flow_provider_actions_total"].lines()
     assert 'flow_provider_actions_total{action="echo",outcome="succeeded"} 2' in lines
     assert 'flow_provider_actions_total{action="echo",outcome="forbidden"} 1' in lines
-    spans = conforming(collector.bodies)
-    assert {s["traceId"] for s in spans} == {TRACE}
-    assert {s["parentSpanId"] for s in spans} == {PARENT.split("-")[2]}
-    assert {s["service"] for s in spans} == {"flow-provider"}
-    common = {"papaia.mode": "quality", "flow.provider": "reference", "flow.action": "echo"}
-    assert [s["attributes"] for s in spans] == [
-        {**common, "papaia.outcome": "ok"},
-        {**common, "papaia.outcome": "refused", "error.type": "forbidden"},
-    ]
+    first, second, *others = ran
+    assert first is not None and second is not None
+    assert before <= first[0] <= first[1] <= second[0] <= second[1] <= time.time_ns()
+    assert others == [None, None]
 
 
 def test_events_are_counted_delivered_throttled_and_refused_by_a_full_buffer() -> None:
-    tel = ProviderTelemetry(Registry(), tracing.Tracer("provider-bad"))
+    tel = ProviderTelemetry(Registry())
     answers = iter([429, 200])
 
     def flow(request: httpx.Request) -> httpx.Response:

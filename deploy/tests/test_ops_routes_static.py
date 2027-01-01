@@ -131,11 +131,8 @@ def test_siem_credentials_are_file_references_in_the_config_directory() -> None:
 # -- OTLP ---------------------------------------------------------------------------
 
 
-SENDERS = {
-    "flow-control",
-    "flow-worker",
-    *(f"provider-{name}" for name in ("docs", "files", "http", "link", "mail", "soap", "sql")),
-}
+# The spans of a provider's action are sent by the worker (ADR 0240).
+SENDERS = {"flow-control", "flow-worker"}
 
 
 def test_every_process_can_export_spans_but_is_off_by_default() -> None:

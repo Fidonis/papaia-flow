@@ -379,6 +379,16 @@ def test_start_with_a_start_key_is_idempotent(dsn: str) -> None:  # noqa: F811
     run(body())
 
 
+class Every:
+    """Every run may have a trace of its own."""
+
+    async def starts(self, _con: Any, _start: Any) -> bool:
+        return True
+
+    async def goes_on(self, _con: Any, _run_id: int) -> bool:
+        return True
+
+
 def test_a_run_gets_a_trace_of_its_own_only_when_asked(dsn: str) -> None:  # noqa: F811
     # ADR 0237: off without an OTLP endpoint; drawn at the start, or at the
     # first claim of a run created before. The trace of its start stays.
@@ -388,7 +398,7 @@ def test_a_run_gets_a_trace_of_its_own_only_when_asked(dsn: str) -> None:  # noq
         async with engine(dsn, planner=Scripted(linear("a", "b"))) as env:
             before = await env.layer.start(start(workflow="w1", traceparent=parent))
             assert (await env.layer.run(before)).own_trace is None
-            env.layer.own_traces = True
+            env.layer.own_traces = Every()
             runs = [
                 before,
                 *[

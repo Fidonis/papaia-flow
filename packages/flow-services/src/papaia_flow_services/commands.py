@@ -93,6 +93,7 @@ from papaia_flow_services import (
     schedule_calendar,
     service_accounts,
     subject_rights,
+    trace_modes,
     webhook_answers,
     workflow_events,
     workflow_requests,
@@ -286,6 +287,7 @@ def _error(code: str, detail: str = "", **extra: Any) -> ApiError:
 
 
 GOVERNED.update(workflow_settings.GOVERNED)
+GOVERNED.update(trace_modes.GOVERNED)
 GOVERNED.update(me_settings.GOVERNED)
 GOVERNED.update(run_limits.GOVERNED)
 
@@ -341,6 +343,9 @@ class LocalControl:
     # Reading steps of test runs on a worker (ADR 0180); the same queue as
     # the worker protocol's. None: a test run reads nothing live.
     trial_reads: TrialReads | None = None
+    # The modes of the traces flow-control follows (ADR 0240); None: without
+    # an OTLP endpoint.
+    traced: trace_modes.TraceModes | None = None
     notifications: Notifications = field(init=False)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
     access: AccessStore = field(init=False)
@@ -453,6 +458,7 @@ class LocalControl:
                 lambda: self.environment.connections,
                 self.four_eyes_on,
             ),
+            **trace_modes.commands(self.pool, lambda: self.traced),
             **run_limits.commands(self.quotas),
             **channels.commands(
                 self.pool,

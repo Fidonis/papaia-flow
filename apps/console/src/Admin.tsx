@@ -10,6 +10,7 @@ import { ApprovalRulesCard } from "./ApprovalRules";
 import { text } from "./i18n";
 import type { TextKey } from "./i18n";
 import { Alert, Badge, ButtonLink, Card, Dl, Empty, Loading, Message, Section, StatePage, type Tone } from "./kit";
+import { TraceModeCard } from "./TraceMode";
 import { AccountUseDialog, accountRightOps, type AccountRightOps } from "./ServiceAccountUse";
 import { serviceAccounts, settings, type Loaded, type ServiceAccount, type Settings } from "./startApi";
 
@@ -175,6 +176,7 @@ export function SettingsPage({ lang, fetcher, csrf }: SettingsProps) {
         />
       </Card>
       <ApprovalRulesCard lang={lang} csrf={csrf} fetcher={fetcher} />
+      <TraceModeCard lang={lang} csrf={csrf} fetcher={fetcher} />
     </div>
   );
 }

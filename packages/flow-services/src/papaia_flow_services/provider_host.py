@@ -84,6 +84,7 @@ from papaia_flow_contract import link, spec
 from papaia_flow_contract.context import ContextVerifier, jwks_keys
 from papaia_flow_contract.signing import SigningAuth
 from papaia_flow_contract.tls import MTLSProtocol, client_context, server_context
+from papaia_flow_contract.tracing import ENV_ENDPOINT
 from papaia_flow_providers import (
     docs,
     files,
@@ -364,12 +365,10 @@ def stream_client(env: dict[str, str], limits: httpx.Limits | None = None) -> ht
 
 def provider_telemetry(env: dict[str, str]) -> Telemetry:
     """The telemetry of a hosted provider: the SDK's registry, served
-    at ``/metrics`` (OP-27, OP-87), and the tracer from the environment.
-    Every provider is the service ``flow-provider``; which one it is stands
-    in ``flow.provider`` of its spans (ADR 0237)."""
-    telemetry = Telemetry.from_env(env, "flow-provider", TELEMETRY.registry)
-    TELEMETRY.tracer = telemetry.tracer
-    return telemetry
+    at ``/metrics`` (OP-27, OP-87). It sends no spans: the worker does, with
+    the times the provider answers (ADR 0240)."""
+    quiet = {k: v for k, v in env.items() if k != ENV_ENDPOINT}
+    return Telemetry.from_env(quiet, "flow-provider", TELEMETRY.registry)
 
 
 async def serve_action(

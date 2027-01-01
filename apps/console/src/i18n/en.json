@@ -1923,5 +1923,15 @@
   "requests.declined": "Request “{title}” declined.",
   "requests.linked": "Request “{title}” is linked to the workflow and done.",
   "requests.failed": "The decision was not saved.",
-  "requests.open": "Requests"
+  "requests.open": "Requests",
+  "traces.title": "Telemetry",
+  "traces.mode": "Mode",
+  "traces.mode.quality": "Quality",
+  "traces.mode.off": "Off",
+  "traces.about.quality": "Quality: of every run, the steps, models, functions, durations, amount of text and result codes are sent to the telemetry. No content and no persons.",
+  "traces.about.off": "Off: nothing is sent, not even of runs that are going on or waiting. What was already sent stays there. Switching it on again counts for new runs only.",
+  "traces.installationOff": "Switched off for the whole installation.",
+  "traces.save": "Save",
+  "traces.saved": "Saved.",
+  "traces.failed": "The mode was not saved. Try again."
 }

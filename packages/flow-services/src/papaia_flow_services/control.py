@@ -169,6 +169,7 @@ from papaia_flow_services.siem import SiemExporter, sinks_from_env
 from papaia_flow_services.state_store import StateStore
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.tokens import LeaseProofs
+from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.trial_reads import TrialReads, exchange_audit
 from papaia_flow_services.watchdog import Watchdog, WatchdogMetrics
 from papaia_flow_services.workflow_settings import pin_runs
@@ -668,9 +669,11 @@ def trace_runs(
     def routed(model: str) -> bool:
         return protocol.llm is not None and protocol.llm.routes.route(model) is not None
 
-    traces = RunTraces(telemetry.tracer, layer, private, routed)
+    modes = TraceModes(access.pool)
+    traces = RunTraces(telemetry.tracer, layer, modes, private, routed)
+    telemetry.tracer.exporter.modes = modes.now
     protocol.traces = traces
-    layer.own_traces = True
+    layer.own_traces = modes
     layer.on_finished = traces.finished
     return traces
 
@@ -1168,6 +1171,8 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     traces = trace_runs(telemetry, AccessStore(pool), environment.name, layer, protocol)
     if traces is not None:
         serving.append(asyncio.create_task(traces.run(stop)))
+        if "FLOW_COMMAND_PORT" in env:
+            commands.traced = traces.modes
     if audit_ingest is not None:
         # The one delivery loop of the audit outbox: in order, a row is
         # deleted only after the audit of the platform acknowledged it.

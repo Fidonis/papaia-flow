@@ -33,9 +33,10 @@ x-hardened: &hardened
 
 # Span export of a process (OP-29, ADR 0081): off until the operator names an
 # https collector; the CA file lies under $PAPAIA_CONFIG_DIR/certs (/certs).
-# flow-pki-init writes PAPAIA_FLOW_OTLP_SECRET into the directory of every
-# service that sends spans (x-otlp-sender, ADR 0237), and an empty file without
-# a secret; a file that is missing switches the export off.
+# Only flow-control and flow-worker send spans, also those of the actions of
+# providers (x-otlp-sender, ADR 0240). flow-pki-init writes
+# PAPAIA_FLOW_OTLP_SECRET into their directories, and an empty file without a
+# secret; a file that is missing switches the export off (ADR 0237).
 # The bundle brings no collector of its own (ADR 0098, CORE-P02).
 #
 # Suite PKI (ADR 0128, contract papaia.platform-pki/1): with PAPAIA_PKI_DIR set,
@@ -895,7 +896,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1026,7 +1027,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1063,7 +1064,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1105,7 +1106,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1150,7 +1151,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1258,7 +1259,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1318,7 +1319,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: [*otlp, *mode]
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       FLOW_PROVIDER: link

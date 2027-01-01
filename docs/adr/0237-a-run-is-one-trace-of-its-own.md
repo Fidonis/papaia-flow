@@ -16,6 +16,9 @@ superseded_by: null
 # ADR 0237: With a collector a run is one trace of its own, after the trace contract
 
 > Amends ADR 0081, decisions 1 and 5, and ADR 0098, decision 2.
+>
+> Amended by ADR 0240 on 2027-01-01: a run can be switched off, and the
+> worker sends the span of a provider's action, so providers hold no secret.
 
 ## Context
 

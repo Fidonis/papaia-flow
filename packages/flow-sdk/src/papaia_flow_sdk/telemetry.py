@@ -2,8 +2,9 @@
 
 One schema for every provider: actions by outcome (``succeeded`` or the
 error class of AR-57) and events by delivery outcome. The provider host
-serves the registry at ``/metrics``; spans continue the worker's
-``traceparent``. Neither carries input, output or event data.
+serves the registry at ``/metrics``. It carries no input, output or event data.
+A provider sends no span: its answer says when the action ran, and the worker
+sends the span of it (ADR 0240).
 """
 
 from __future__ import annotations
@@ -11,14 +12,12 @@ from __future__ import annotations
 import contextlib
 from dataclasses import dataclass, field
 
-from papaia_flow_contract_core import tracing
 from papaia_flow_contract_core.metrics import LabelRefusedError, Registry
 
 
 @dataclass
 class ProviderTelemetry:
     registry: Registry = field(default_factory=Registry)
-    tracer: tracing.Tracer = field(default_factory=lambda: tracing.Tracer("flow-provider"))
 
     def __post_init__(self) -> None:
         self.actions = self.registry.counter(
