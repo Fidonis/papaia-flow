@@ -31,7 +31,7 @@ from api_support import (
 from contract_support import manifest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from engine_support import dsn, plan, run  # noqa: F401 - fixture
+from engine_support import EveryTrace, dsn, plan, run  # noqa: F401 - fixture
 from publisher_support import payload, pem, sign
 from test_run_delegation_db import SEALER as DELEGATION_SEALER
 from test_run_delegation_db import _reset as reset_delegations
@@ -1796,10 +1796,13 @@ def test_a_run_started_over_the_api_continues_the_trace_of_the_request(
             shown = (await r.http.get(path, headers=auth("flow-user"))).json()
             assert shown["traceparent"] == view.traceparent
             assert "own_trace" not in shown
-            own = "00-" + "ab" * 16 + "-" + "cd" * 8 + "-01"
-            await r.env.set_own_trace(view.run_id, own)
+            r.env.layer.own_traces = EveryTrace()
+            own = await r.env.layer.run(await r.start())
+            r.env.layer.own_traces = None
+            path = f"{PREFIX}/runs/{own.run_id}"
             shown = (await r.http.get(path, headers=auth("flow-user"))).json()
-            assert shown["traceparent"] == own
+            assert own.own_trace is not None
+            assert shown["traceparent"] == own.own_trace
             assert "own_trace" not in shown
             # Without the middleware there is no span, and no trace is invented.
             plain = await r.env.layer.run(await r.start())

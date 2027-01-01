@@ -64,6 +64,16 @@ def run[T](coro: Coroutine[Any, Any, T]) -> T:
     return asyncio.run(coro)
 
 
+class EveryTrace:
+    """Every run may have a trace of its own (``PgExecutionLayer.own_traces``)."""
+
+    async def starts(self, _con: Any, _start: Any) -> bool:
+        return True
+
+    async def goes_on(self, _con: Any, _run_id: int) -> bool:
+        return True
+
+
 @dataclass
 class Env:
     dsn: str
@@ -98,9 +108,6 @@ class Env:
             above,
         )
         return run_id
-
-    async def set_own_trace(self, run_id: int, trace: str) -> None:
-        await self.sql("UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1", run_id, trace)
 
     async def expire_lease(self, run_id: int) -> None:
         await self.sql(

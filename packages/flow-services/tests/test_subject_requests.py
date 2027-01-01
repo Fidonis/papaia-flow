@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from api_support import HELLO, ApiRig, api_rig, auth
-from engine_support import dsn, run  # noqa: F401 - fixture
+from engine_support import EveryTrace, dsn, run  # noqa: F401 - fixture
 from test_subject_rights import restore_payload
 
 from papaia_flow_services import blocklog, subject_rights
@@ -123,7 +123,9 @@ def test_access_erasure_and_restore_for_one_person(  # noqa: PLR0915
             await r.apply(HELLO)
             mine = await _finished(r, {"note": "x"})
             about = await _finished(r, {"customer": {"mail": MAIL}})
+            r.env.layer.own_traces = EveryTrace()  # a collector of traces is set (ADR 0237)
             open_run = await _start(r, "hello", {"mail": MAIL})
+            r.env.layer.own_traces = None
             await r.env.pool.execute(
                 "INSERT INTO flow_api.state_entries (workflow, key, value, size, last_key,"
                 " last_run) VALUES ('quick', $1, $2, 10, 'k', $3)",
@@ -174,7 +176,10 @@ def test_access_erasure_and_restore_for_one_person(  # noqa: PLR0915
             runs = {x["run_id"]: x for x in data["runs"]}
             assert runs[about]["input"]["data"] == {"customer": {"mail": MAIL}}
             assert runs[mine]["started_by"] == ADA and runs[mine]["journal"]
-            assert "own_trace" not in runs[mine]  # no collector, none kept (ADR 0237)
+            # What Flow keeps of the trace: nothing new without a collector.
+            assert "own_trace" not in runs[mine]
+            assert runs[open_run]["own_trace"] == (await r.env.layer.run(open_run)).own_trace
+            assert runs[open_run]["own_trace"] is not None
             assert [e["key"] for e in data["state_entries"]] == [MAIL]
             assert [e["seq"] for e in data["approval_evidence"]] == [seq]
             assert [e["run_id"] for e in data["access_log"]] == [mine]
