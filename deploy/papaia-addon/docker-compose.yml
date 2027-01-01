@@ -1320,6 +1320,11 @@ services:
       FLOW_LINK_ADDON: ${PAPAIA_FLOW_LINK_ADDON:-}
       FLOW_LINK_DECLARATION: /etc/flow/link/declaration.json
       FLOW_LINK_SERVERS: ${PAPAIA_FLOW_LINK_SERVERS:-}
+      # The one service name of the add-on this bridge serves, when the core
+      # reaches it over a network of its own: only a catalog address with
+      # exactly this host is called direct, without the proxy (ADR 0198,
+      # addendum of 2027-01-01). Empty: no address is.
+      FLOW_LINK_DIRECT_PEER: ${PAPAIA_FLOW_LINK_DIRECT_PEER:-}
       # The bridge passes the person's token on, so it checks Flow's context
       # assertion (ADR 0056); the audience is the one of its declaration.
       FLOW_CONTEXT_ISSUER: urn:papaia:flow:${PAPAIA_FLOW_TENANT:?set in .env}
