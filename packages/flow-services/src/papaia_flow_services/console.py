@@ -487,8 +487,9 @@ class Session:
     # The kit's entry of the prefs values (pk_prefs) and when to ask again.
     prefs: dict[str, Any] = field(default_factory=dict, repr=False)
     prefs_retry: float = 0.0
-    # The account name of the token (``preferred_username``); ``name`` is
-    # the display name. The smoke test tells its check accounts by it.
+    # The account name of the token (``preferred_username``), else that of
+    # Flow's directory; ``name`` is the display name. The smoke test tells
+    # its check accounts by it.
     user: str = ""
     # Until when the request that renews the tokens may take; 0 while none does.
     renewing: float = 0.0
@@ -705,8 +706,12 @@ class Console:
         control: TrialControl | None = None,
         studio_apps: console_studio_apps.StudioApps | None = None,
         checks: Callable[[Principal], Awaitable[bool]] | None = None,
+        accounts: Callable[[Principal], Awaitable[str]] | None = None,
     ) -> None:
         self.config = config
+        # The account name of a person whose tokens carry none, as with the
+        # person claims of the platform (flow-api's directory of persons).
+        self._accounts = accounts
         # Whether a person is a check person or check account of the smoke
         # test (flow-api's access store; FLO-20, BE-33).
         self._checks = checks
@@ -972,7 +977,7 @@ class Console:
             roles=roles,
             display_roles=console_shell.display_roles(claims) or roles,
             person=principal.person_id or "",
-            user=_account(claims, principal),
+            user=await self._account(claims, principal),
         )
         if self.prefs is not None:
             # The values of prefs go into the session at sign-in (PLT-28).
@@ -995,6 +1000,14 @@ class Console:
         answer.headers["cache-control"] = "no-store"
         log.info("console session started (%d open)", await self.sessions.count())
         return answer
+
+    async def _account(self, claims: Mapping[str, Any], principal: Principal) -> str:
+        """The account name of the tokens, else the one Flow knows for the
+        person, else empty."""
+        found = _account(claims, principal)
+        if not found and self._accounts is not None:
+            found = (await self._accounts(principal))[:NAME_MAX]
+        return found
 
     async def session_info(self, request: Request) -> Response:
         lang = language(request.headers.get("accept-language"))
@@ -2338,12 +2351,14 @@ def in_front_of(
     control: TrialControl | None = None,
     *,
     checks: Callable[[Principal], Awaitable[bool]] | None = None,
+    accounts: Callable[[Principal], Awaitable[str]] | None = None,
 ) -> ASGIApp:
     """flow-api with the console in front when ``FLOW_CONSOLE_CLIENT_KEY`` is
     set; the API unchanged otherwise. With ``pool`` the console's state lives
     in the database, shared by every replica (ADR 0178). ``control`` is
     flow-control, which redeems and holds the token of a test run (ADR 0179).
-    ``checks`` tells the check persons of the smoke test (FLO-20-A1)."""
+    ``checks`` tells the check persons of the smoke test (FLO-20-A1),
+    ``accounts`` the account name of a person whose tokens carry none."""
     config = config_from_env(env)
     if config is None:
         return api
@@ -2382,6 +2397,7 @@ def in_front_of(
         prefs=prefs,
         control=control,
         checks=checks,
+        accounts=accounts,
     ).gateway(api)
 
 

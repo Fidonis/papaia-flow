@@ -149,6 +149,11 @@ file mirrors the published releases.
 
 ### Fixed
 
+- The smoke accepts its check identities when the token carries no user name, as
+  the tokens of the platform do. Flow then takes the name from its directory of
+  persons by the person's id, also for the session of the console; before,
+  `flowctl smoke` ended with `FLOW-API-FORBIDDEN` or, in the stack, with
+  `check-refused` (ADR 0176).
 - `flow access bind` without `--environment` gives the right for the
   environment the installation runs in, no longer for `dev`. The answer names
   the environment, and a warning says when rights of another one were given or

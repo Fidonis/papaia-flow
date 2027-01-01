@@ -168,6 +168,7 @@ async def rig(  # noqa: PLR0913 - the parts of the test installation
     state: ConsoleState | None = None,
     prefs: Any = None,
     checks: Any = None,
+    accounts: Any = None,
     **issuer_args: Any,
 ) -> AsyncIterator[Rig]:
     issuer = ConsoleIssuer(
@@ -198,7 +199,15 @@ async def rig(  # noqa: PLR0913 - the parts of the test installation
     ):
         shared = state if state is not None else ConsoleState(clock=clock)
         consoles = tuple(
-            Console(config, server_http, clock=clock, state=shared, prefs=prefs, checks=checks)
+            Console(
+                config,
+                server_http,
+                clock=clock,
+                state=shared,
+                prefs=prefs,
+                checks=checks,
+                accounts=accounts,
+            )
             for _ in range(replicas)
         )
         bff = consoles[0]
@@ -269,6 +278,35 @@ def test_sign_in_sets_only_the_host_session_cookie_and_returns(tmp_path: Path) -
         assert "client_secret" not in redeem
 
     run(tmp_path, scenario)
+
+
+@pytest.mark.parametrize(
+    ("in_token", "known", "shown"),
+    [(False, "u-anna", "u-anna"), (False, "", ""), (True, "someone-else", "u-anna")],
+)
+def test_session_takes_the_account_name_flow_knows_where_the_tokens_carry_none(
+    tmp_path: Path, in_token: bool, known: str, shown: str
+) -> None:
+    """The person claims of the platform carry no user name."""
+    asked: list[str] = []
+
+    async def accounts(principal: Any) -> str:
+        asked.append(principal.subject)
+        return known
+
+    async def scenario(r: Rig) -> None:
+        signed = r.issuer.sign
+
+        def sign(claims: dict[str, Any], typ: str = "JWT") -> str:
+            return signed({k: v for k, v in claims.items() if k != "preferred_username"}, typ)
+
+        if not in_token:
+            r.issuer.sign = sign  # type: ignore[method-assign]
+        await r.sign_in()
+        assert (await r.browser.get("/auth/session")).json()["user"] == shown
+        assert len(asked) == (0 if in_token else 1)
+
+    run(tmp_path, scenario, accounts=accounts)
 
 
 def test_session_names_the_person_and_holds_no_token(tmp_path: Path) -> None:

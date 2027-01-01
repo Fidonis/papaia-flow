@@ -251,6 +251,38 @@ def test_an_external_check_account_gets_the_check_grant_only(dsn: str) -> None: 
     run(body())
 
 
+def test_a_check_account_is_known_by_its_person_id_without_a_name_in_the_token(
+    dsn: str,  # noqa: F811
+) -> None:
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            accounts = frozenset({"ops-check-1"})
+            account = Person("P-ops", "P-ops", "ops-check-1", True, (CHECK_GROUP,))
+            await Directory(r.env.pool, "idp", check_accounts=accounts).reconcile([ALICE, account])
+            access = AccessStore(r.env.pool, check_accounts=accounts)
+
+            def issued(person_id: str, name: str = "") -> TokenPrincipal:
+                return TokenPrincipal(
+                    subject=f"s-{person_id}",
+                    roles=frozenset({"flow-admin"}),
+                    name=name,
+                    person_id=person_id,
+                    groups=frozenset({CHECK_GROUP}),
+                )
+
+            found = await access.principal(issued("P-ops"), "dev")
+            assert found.check
+            assert found.roles == frozenset()
+            # Another person, one the directory does not know, and a name in
+            # the token that is no check account: none of them is one.
+            for other in (issued("P-alice"), issued("P-unknown"), issued("P-ops", "someone")):
+                assert not await access.is_check_identity(other), other
+            # Without configured accounts the name in the directory says nothing.
+            assert not await AccessStore(r.env.pool).is_check_identity(issued("P-ops"))
+
+    run(body())
+
+
 def test_a_check_account_in_the_directory_keeps_the_check_group_only(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with api_rig(dsn) as r:

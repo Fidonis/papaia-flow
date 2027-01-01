@@ -767,9 +767,22 @@ class AccessStore:
         of its group gives it the roles it acts with (ADR 0176)."""
         if token.service or not token.person_id:
             return False
-        return token.name in self.check_accounts or await is_check_person(
-            self.pool, token.person_id
+        if self.check_accounts and await self.user_name(token) in self.check_accounts:
+            return True
+        return await is_check_person(self.pool, token.person_id)
+
+    async def user_name(self, token: TokenPrincipal) -> str:
+        """The user name of the person of ``token``: that of the token, or
+        the one the directory lists for the person where the token carries
+        none, as with the person claims of the platform. Empty when neither
+        knows it."""
+        if token.name:
+            return token.name
+        name = await self.pool.fetchval(
+            "SELECT user_name FROM flow_directory.persons WHERE person_id = $1",
+            token.person_id,
         )
+        return str(name or "")
 
     async def is_check_owner(self, token: TokenPrincipal) -> bool:
         """Whether ``token`` is check identity C of the smoke, who holds the
@@ -778,10 +791,15 @@ class AccessStore:
         issuer the configured third check account, else the bundled check
         person ``flow-check-3`` the reconciliation lists under that name.
         No row of ``flow_access.designations`` names the check folder."""
-        if token.service or not token.person_id or token.name != self.check_owner:
+        if token.service or not token.person_id:
             return False
         if self.check_accounts:
-            return token.name in self.check_accounts
+            return (
+                self.check_owner in self.check_accounts
+                and await self.user_name(token) == self.check_owner
+            )
+        if token.name not in ("", self.check_owner):
+            return False
         return bool(
             await self.pool.fetchval(
                 "SELECT 1 FROM flow_directory.check_persons WHERE person_id = $1"

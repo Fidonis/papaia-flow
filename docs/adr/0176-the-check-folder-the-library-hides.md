@@ -153,7 +153,8 @@ example never became active.
 2. **The one designation of the check folder.** C holds the designation
    `data_owner` of the check folder and of nothing else. flow-api decides
    it from the verified token on every request (`AccessStore.is_check_owner`:
-   the configured name of C and, with the bundled provider, the person the
+   the configured name of C, from the token or, where it carries none, from
+   the directory by the person's id, and, with the bundled provider, the person the
    reconciliation lists under that name in `flow_directory.check_persons`;
    with an external issuer the third check account) and marks the decision
    of the data owner slot of a version in the check folder; flow-control
