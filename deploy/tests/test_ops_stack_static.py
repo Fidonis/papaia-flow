@@ -88,6 +88,9 @@ def test_the_reserved_actions_run_their_services_on_demand() -> None:
     assert restore["profiles"] == ["actions"]
     assert restore["restart"] == "no"
     assert restore["entrypoint"] == ["flow-lifecycle"]
+    # It tells by the endpoint whether traces can leave (ADR 0241).
+    endpoint = restore["environment"]["FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"]
+    assert endpoint == "${PAPAIA_FLOW_OTLP_ENDPOINT:-}"
     for service in (journal, restore):
         # The database and the keys, nothing of the outside.
         assert service["networks"] == ["flow-data"]

@@ -83,6 +83,7 @@ Sie können den Befehl beliebig oft wiederholen. Steht nichts mehr unter „Das 
 - ihre Benachrichtigungen, Einstellungen und die Mailadresse
 - ihre ungespeicherten Entwürfe
 - ihre Anfragen nach Abläufen
+- ihr Name und ihre Begründung an Anfragen nach Debug der Telemetrie
 - was Abläufe sich unter ihrer Kennung oder einem Wert aus `--identifier` von Lauf zu Lauf merken
 - Benutzername und Anzeigename im Verzeichnis. Die Kennung bleibt dort, damit eine alte Anmeldung gesperrt bleibt.
   Dasselbe geschieht von selbst, wenn ein Konto im Anmeldedienst gelöscht ist, mit dem zweiten Abgleich danach.

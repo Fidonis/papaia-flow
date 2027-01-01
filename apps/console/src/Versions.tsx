@@ -8,6 +8,7 @@ import { Alert, Badge, ErrorBlock, Loading, Message } from "./kit";
 import { RefusedLoad } from "./RefusedLoad";
 import { Compare } from "./Review";
 import { libraryWorkflows, type WorkflowChoice } from "./RunList";
+import { TraceDebugCard } from "./TraceDebug";
 import { TraceModeCard } from "./TraceMode";
 import { compareLines, judgeVersion, listVersions, restore, restoreAs, retire, versionChanges, versionEvaluation, versionText, type EvaluationRow, type Line, type Result, type StepChange, type Version } from "./releaseApi";
 
@@ -157,6 +158,7 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
   const [done, setDone] = useState<Result<number> | null>(null);
   const [reason, setReason] = useState("");
   const [retiring, setRetiring] = useState(false);
+  const [modeChanges, setModeChanges] = useState(0);
   const [retired, setRetired] = useState<Result<true> | null>(null);
 
   const load = useCallback(() => {
@@ -306,7 +308,8 @@ export function VersionsPage({ lang, csrf, workflow, read = listVersions, defini
       {steps !== null && <StepChanges lang={lang} changes={steps} />}
       {evaluated !== null && <Evaluations lang={lang} rows={evaluated} left={left} right={right} onJudge={() => judge(workflow, left, right, csrf)} />}
       {lines !== null && <Compare lang={lang} lines={lines} cut={false} />}
-      <TraceModeCard lang={lang} csrf={csrf} workflow={workflow} />
+      <TraceModeCard lang={lang} csrf={csrf} workflow={workflow} changed={() => setModeChanges((n) => n + 1)} />
+      <TraceDebugCard key={modeChanges} lang={lang} csrf={csrf} workflow={workflow} />
       {/* Rarely needed and with consequences: closed until asked for, and it asks again before it acts. */}
       <details className="flow-retire" open={retired !== null}>
         <summary>{text(lang, "retire.title")}</summary>

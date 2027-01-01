@@ -44,6 +44,7 @@ from papaia_flow_services.control import trace_runs
 from papaia_flow_services.language_model import Gateway
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.run_traces import RunTraces
+from papaia_flow_services.trace_debug import TraceDebug
 from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.worker import ProviderCaller, RemoteWorker, StepResult, llm_executor
 
@@ -124,10 +125,15 @@ class Traced:
         return conforming(self.collector.bodies)
 
 
+def no_debug(pool: Any) -> TraceDebug:
+    """Releases of debug, which are not in use (ADR 0241)."""
+    return TraceDebug(pool, lambda: "")
+
+
 class Every(TraceModes):
     """Every run may be traced; test_trace_modes.py has the modes (ADR 0240)."""
 
-    async def of(self, runs: Collection[int]) -> dict[int, str]:
+    async def of(self, runs: Collection[int]) -> dict[int, tracing.Mode]:
         return await quality(runs)
 
     async def starts(self, _con: Any, _start: Any) -> bool:
@@ -142,7 +148,7 @@ def traced(r: Rig, *, private: bool = False, modes: TraceModes | None = None) ->
         return private
 
     out = Traced(r, Collector(), None, [])  # type: ignore[arg-type]
-    modes = modes or Every(r.env.pool)
+    modes = modes or Every(r.env.pool, no_debug(r.env.pool))
     out.traces = RunTraces(out.tracer("flow-control"), r.env.layer, modes, own, MODEL.__eq__)
     r.protocol.traces = out.traces
     r.env.layer.own_traces = modes
@@ -574,8 +580,9 @@ def test_tel_02_without_an_endpoint_a_claim_says_nothing_new(
         async with rig(dsn, tmp_path, evaluator) as r:
             # As flow-control wires it: an endpoint switches it on, nothing else.
             access = AccessStore(r.env.pool)
+            debug = no_debug(r.env.pool)
             quiet = Telemetry("flow-control", Metrics(), tracing.Tracer("flow-control"))
-            assert trace_runs(quiet, access, "dev", r.env.layer, r.protocol) is None
+            assert trace_runs(quiet, access, "dev", r.env.layer, r.protocol, debug=debug) is None
             assert r.protocol.traces is None
             assert r.env.layer.on_finished is None
             assert r.env.layer.own_traces is None
@@ -619,7 +626,9 @@ def test_tel_03_flow_control_traces_runs_with_an_endpoint(
                 "flow-control", Metrics(), tracing.Tracer("flow-control", exporter)
             )
             access = AccessStore(r.env.pool)
-            traces = trace_runs(telemetry, access, "dev", r.env.layer, r.protocol)
+            traces = trace_runs(
+                telemetry, access, "dev", r.env.layer, r.protocol, debug=no_debug(r.env.pool)
+            )
             assert traces is not None
 
             async def notify(_call: dict[str, Any]) -> StepResult:
@@ -679,7 +688,9 @@ def test_tel_06_the_trace_of_a_caller_stays_inside_whoever_exports(  # noqa: PLR
             await r.registry.register(files.MANIFEST, endpoint=url)
             telemetry = Telemetry("flow-control", Metrics(), tracer("flow-control", control_on))
             access = AccessStore(r.env.pool)
-            traces = trace_runs(telemetry, access, "dev", r.env.layer, r.protocol)
+            traces = trace_runs(
+                telemetry, access, "dev", r.env.layer, r.protocol, debug=no_debug(r.env.pool)
+            )
             if traces is not None:
                 monkeypatch.setattr(traces, "private", _shared)
             text = definition(
@@ -721,7 +732,7 @@ async def _shared(_folder: str) -> bool:
 
 def test_tel_03_the_process_of_flow_control_uses_that_wiring() -> None:
     source = inspect.getsource(control._serve)
-    assert "traces = trace_runs(telemetry," in source
+    assert "traces = trace_runs(" in source
     assert "create_task(traces.run(stop))" in source
 
 
@@ -802,7 +813,7 @@ class Control:
         if path == "report":
             self.reports.append(body)
         if path == "trace-modes":
-            return {"modes": {str(run): "quality" for run in body["runs"]}}
+            return {"modes": {str(run): {"debug_until": None} for run in body["runs"]}}
         return {"status": self.heartbeat} if path == "heartbeat" else None
 
 

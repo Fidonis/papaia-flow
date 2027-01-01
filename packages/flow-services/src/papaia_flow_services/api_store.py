@@ -22,6 +22,7 @@ from papaia_flow_engine.migrate import migrate
 from papaia_flow_interpreter.planner import Interpreter, Workflow
 from papaia_flow_release import versioning
 from papaia_flow_release.lock import pinned_capabilities, pinned_env
+from papaia_flow_services import trace_debug
 from papaia_flow_services.console_state import state_grants
 from papaia_flow_services.governance import append, decision_read_grants, governance_grants
 from papaia_flow_services.versions import Versions
@@ -60,6 +61,8 @@ def api_grants(role: str) -> list[str]:
         # What runs may leave at the collector of traces is written by
         # flow-control (ADR 0240).
         f"GRANT SELECT ON flow_api.trace_modes TO {role}",
+        # So are requests and releases of debug (ADR 0241).
+        f"GRANT SELECT ON flow_api.trace_debug TO {role}",
         # Versions, publisher keys and the installation's own public keys are
         # written by flow-control; imports and the origin of a draft are
         # written with the draft and never changed (ADR 0114).
@@ -309,6 +312,8 @@ class Deployments:
                 **({"version": version} if version else {}),
             },
         )
+        if version is not None:
+            await trace_debug.goes_on(con, workflow, version, actor)
         if also is not None:
             await also(con)
         return _deployment(row, with_definition=True) | {"version": version}

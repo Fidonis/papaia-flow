@@ -44,7 +44,7 @@ from papaia_flow_engine.interface import StepPlan
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_release.environment import ConnectionBinding
 from papaia_flow_release.routes import policy_from
-from papaia_flow_services import link_install, me_settings, state_store
+from papaia_flow_services import link_install, me_settings, state_store, trace_debug
 from papaia_flow_services.api import OPERATIONS, PREFIX, RESOURCES, openapi
 from papaia_flow_services.bundles import Publishers
 from papaia_flow_services.commands import LocalControl
@@ -164,6 +164,10 @@ def test_openapi_describes_every_route_and_resource() -> None:
         # What runs send to the collector of traces (ADR 0240).
         "set_trace_mode",
         "set_workflow_trace_mode",
+        # Debug of the traces of a workflow (ADR 0241).
+        "request_trace_debug",
+        "approve_trace_debug",
+        "end_trace_debug",
         "grant_use_right",
         "revoke_use_right",
         # Rights on service accounts of workflows (ADR 0152).
@@ -472,6 +476,40 @@ async def _set_trace_mode(r: ApiRig) -> Any:
 async def _set_workflow_trace_mode(r: ApiRig) -> Any:
     await r.apply(HELLO, state="draft")
     return "/workflows/hello/trace-mode", {"mode": "off"}, _trace_modes(r)
+
+
+async def _trace_debug(r: ApiRig, asked: bool) -> tuple[str, Callable[[], Awaitable[Any]]]:
+    """Debug, asked for by somebody else or not at all."""
+    await r.apply(HELLO, state="draft")
+    await follow_four_eyes(r, "off")
+    r.api.collector = True
+    if asked:
+        await r.env.sql(
+            "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at)"
+            " VALUES ('hello', 'x', 'P-else', clock_timestamp())"
+        )
+
+    async def effect() -> Any:
+        rows = await r.env.pool.fetch("SELECT * FROM flow_api.trace_debug")
+        return [tuple(row) for row in rows]
+
+    number = await r.env.pool.fetchval("SELECT max(id) FROM flow_api.trace_debug")
+    return f"/workflows/hello/trace-debug/{number}", effect
+
+
+async def _request_trace_debug(r: ApiRig) -> Any:
+    _, effect = await _trace_debug(r, asked=False)
+    return "/workflows/hello/trace-debug", {"reason": "x"}, effect
+
+
+async def _approve_trace_debug(r: ApiRig) -> Any:
+    path, effect = await _trace_debug(r, asked=True)
+    return path + "/approval", {}, effect
+
+
+async def _end_trace_debug(r: ApiRig) -> Any:
+    path, effect = await _trace_debug(r, asked=True)
+    return path + "/end", {"released": False}, effect
 
 
 async def _set_deputy(r: ApiRig) -> Any:
@@ -1579,6 +1617,9 @@ SETUPS: dict[str, Setup] = {
     "set_approval_rules": _set_approval_rules,
     "set_trace_mode": _set_trace_mode,
     "set_workflow_trace_mode": _set_workflow_trace_mode,
+    "request_trace_debug": _request_trace_debug,
+    "approve_trace_debug": _approve_trace_debug,
+    "end_trace_debug": _end_trace_debug,
     "set_deputy": _set_deputy,
     "create_subject_request": _subject_request,
     "propose_lookup": _propose_lookup,
@@ -1595,7 +1636,14 @@ SETUPS: dict[str, Setup] = {
 
 
 @pytest.mark.parametrize("name", WRITES)
-def test_repeated_idempotency_key_has_no_second_effect(dsn: str, name: str) -> None:  # noqa: F811
+def test_repeated_idempotency_key_has_no_second_effect(
+    dsn: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    # As if Flow told the people who use a workflow about debug (ADR 0241).
+    monkeypatch.setattr(trace_debug, "NOTICE_SHOWN", True)
+
     # Retry and replay are operator duties; the administrator has no retry (3.3).
     roles = (
         ("flow-operator",)

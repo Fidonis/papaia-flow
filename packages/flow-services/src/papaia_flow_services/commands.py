@@ -93,6 +93,7 @@ from papaia_flow_services import (
     schedule_calendar,
     service_accounts,
     subject_rights,
+    trace_debug,
     trace_modes,
     webhook_answers,
     workflow_events,
@@ -138,6 +139,7 @@ from papaia_flow_services.secret_refs import RedemptionRefusedError, SecretRefer
 from papaia_flow_services.secret_store import BuiltinSecrets, SecretError
 from papaia_flow_services.security_profile import KRITIS, STANDARD
 from papaia_flow_services.state_store import LookupError_, StateStore
+from papaia_flow_services.trace_debug import TraceDebug
 from papaia_flow_services.trial_reads import READ_REFUSED as TRIAL_READ_REFUSED
 from papaia_flow_services.trial_reads import TrialReads
 from papaia_flow_services.trial_sign_in import FAILED as TRIAL_FAILED
@@ -288,6 +290,7 @@ def _error(code: str, detail: str = "", **extra: Any) -> ApiError:
 
 GOVERNED.update(workflow_settings.GOVERNED)
 GOVERNED.update(trace_modes.GOVERNED)
+GOVERNED.update(trace_debug.GOVERNED)
 GOVERNED.update(me_settings.GOVERNED)
 GOVERNED.update(run_limits.GOVERNED)
 
@@ -346,6 +349,8 @@ class LocalControl:
     # The modes of the traces flow-control follows (ADR 0240); None: without
     # an OTLP endpoint.
     traced: trace_modes.TraceModes | None = None
+    # Requests and releases of debug (ADR 0241); flow-control shares its own.
+    trace_debug: TraceDebug = field(init=False)
     notifications: Notifications = field(init=False)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
     access: AccessStore = field(init=False)
@@ -402,6 +407,15 @@ class LocalControl:
             # Runs are pinned to the settings in force (ADR 0117).
             workflow_settings.pin_runs(self.interpreter, self.pool)
         self.links = links.Links(self.pool, self.providers, self.secrets)
+        self.trace_debug = TraceDebug(self.pool, self._against_one)
+
+    def _against_one(self) -> str:
+        # Asked each time: flow-control wires the setting of the releases later.
+        return self.releases.four_eyes.against_one()
+
+    async def _settled(self) -> None:
+        if self.traced is not None:
+            await self.traced.settled()
 
     def four_eyes_on(self) -> bool:
         """The four-eyes setting flow-control follows for every approval
@@ -459,6 +473,7 @@ class LocalControl:
                 self.four_eyes_on,
             ),
             **trace_modes.commands(self.pool, lambda: self.traced),
+            **trace_debug.commands(self.trace_debug, self._refuse_stopped, self._settled),
             **run_limits.commands(self.quotas),
             **channels.commands(
                 self.pool,

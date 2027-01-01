@@ -19,7 +19,8 @@ that long, so once ``off`` is answered nothing leaves any more.
 The workflow of an error path and one started by an event of a run (``emit``)
 stand for themselves and have a mode of their own.
 
-Any doubt means that nothing is sent.
+Any doubt means that nothing is sent. What may be sent can belong to a release of
+debug (:mod:`papaia_flow_services.trace_debug`), which the same answer names.
 """
 
 from __future__ import annotations
@@ -33,9 +34,10 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 
 from papaia_flow_access.matrix import Action
-from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S
+from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S, Mode
 from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.run_lines import RunLine, RunOrigin, lines
+from papaia_flow_services import governance, trace_debug
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -65,7 +67,7 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
     """Put ``mode`` in force; False when it is in force already, so that
     saving once more ends no trace."""
     async with pool.acquire() as con, con.transaction():
-        await con.execute("SELECT pg_advisory_xact_lock(hashtext('flow-trace-modes'))")
+        await con.execute(trace_debug.LOCK)
         before = await con.fetchval("SELECT mode FROM flow_api.trace_modes WHERE scope = $1", scope)
         if (before or QUALITY) == mode:
             return False
@@ -76,7 +78,51 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
             scope,
             mode,
         )
+        if mode == OFF:
+            workflow = None if scope == INSTALLATION else scope.partition(":")[2]
+            await trace_debug.end_open(con, "off", workflow)
     return True
+
+
+@dataclass(frozen=True)
+class Restored:
+    """What a restore did to the traces: whether it switched them off, and how
+    many requests and releases of debug it ended."""
+
+    switched_off: bool = False
+    debug_ended: int = 0
+
+
+async def after_restore(pool: asyncpg.Pool, actor: str, *, collector: bool) -> Restored:
+    """A restored database does not know what was switched off or ended since the
+    backup. So everything is off until an administrator sets the installation
+    to ``quality`` again, and what was open of debug ends. Only where traces can
+    leave (``collector``) or somebody set a mode or used debug before the
+    backup; anywhere else nothing changes."""
+    async with pool.acquire() as con, con.transaction():
+        await con.execute(trace_debug.LOCK)
+        if not collector and not await con.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM flow_api.trace_modes)"
+            " OR EXISTS (SELECT 1 FROM flow_api.trace_debug)"
+        ):
+            return Restored()
+        ended = await trace_debug.end_open(con, "restore")
+        await con.execute(
+            "INSERT INTO flow_api.trace_modes (scope, mode) VALUES ($1, $2)"
+            " ON CONFLICT (scope) DO UPDATE SET mode = EXCLUDED.mode,"
+            " changed_at = clock_timestamp()",
+            INSTALLATION,
+            OFF,
+        )
+        await governance.append(
+            con,
+            "trace_mode.set",
+            object_kind="scope",
+            object_id=f"{INSTALLATION}={OFF}",
+            actor=actor,
+            detail={"why": "restore"},
+        )
+    return Restored(switched_off=True, debug_ended=ended)
 
 
 async def traced(
@@ -108,15 +154,18 @@ class TraceModes:
     """The modes as flow-control follows them; only with an OTLP endpoint."""
 
     pool: asyncpg.Pool
+    # Releases on top of ``quality`` (ADR 0241).
+    debug: trace_debug.TraceDebug
 
-    async def of(self, runs: Collection[int]) -> dict[int, str]:
+    async def of(self, runs: Collection[int]) -> dict[int, Mode]:
         """The mode of each run that may leave something; the others are missing."""
         try:
             found = await traced(self.pool, runs)
+            until = await self.debug.standing({run: line.own for run, line in found.items()})
         except Exception as exc:  # noqa: BLE001 - unknown means nothing is sent
             log.warning("trace modes not read: %s", type(exc).__name__)
             return {}
-        return dict.fromkeys(found, QUALITY)
+        return {run: Mode(until.get(run)) for run in found}
 
     @staticmethod
     async def settled() -> None:
