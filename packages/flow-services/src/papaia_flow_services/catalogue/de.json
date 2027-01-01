@@ -1793,5 +1793,20 @@
   "text": "Die Freigabe erreicht keine aktive Person.",
   "cause": "Keine aktive Person des Verzeichnisses hat die genannte Rolle oder Gruppe oder ist genannt; wer den Lauf startet, zählt nicht.",
   "next": "Einer Person die Rolle oder Gruppe geben oder andere Entscheidende wählen."
+ },
+ "FLOW-REQUEST-INVALID": {
+  "text": "Die Anfrage ist unvollständig oder ungültig.",
+  "cause": "Titel, Beschreibung, App, Entscheidung, Begründung oder Ablauf erfüllen die Regeln nicht: Ein Titel ist eine Zeile mit höchstens 200 Zeichen, eine Ablehnung braucht eine Begründung, eine Verknüpfung nennt einen Ablauf.",
+  "next": "Angaben prüfen und erneut senden."
+ },
+ "FLOW-REQUEST-LIMIT": {
+  "text": "Sie haben bereits zu viele offene Anfragen.",
+  "cause": "Eine Person kann höchstens 20 Anfragen gleichzeitig offen haben.",
+  "next": "Warten Sie, bis über eine Ihrer Anfragen entschieden ist, und fragen Sie dann erneut."
+ },
+ "FLOW-REQUEST-CLOSED": {
+  "text": "Über diese Anfrage ist bereits entschieden.",
+  "cause": "Die Anfrage ist abgelehnt oder mit einem Ablauf verknüpft, oder sie wurde schon angenommen.",
+  "next": "Die Liste der Anfragen neu laden und den aktuellen Stand prüfen."
  }
 }

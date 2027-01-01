@@ -344,6 +344,8 @@
    stands at the end of its own row, under the frame's "Neuer Ablauf". */
 .flow-library-tools {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-2);
   justify-content: flex-end;
   margin-block: var(--pk-space-3) var(--pk-space-4);
 }
@@ -753,4 +755,10 @@
 .flow-library-words > .flow-library-title > .pk-icon {
   flex: none;
   margin-block-start: 0.15em;
+}
+
+/* A request for a workflow keeps the lines its requester typed (ADR 0235). */
+.flow-request-description {
+  white-space: pre-line;
+  margin-block: 0 var(--pk-space-3);
 }

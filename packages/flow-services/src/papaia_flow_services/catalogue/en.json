@@ -1793,5 +1793,20 @@
   "text": "The approval reaches no active person.",
   "cause": "No active person of the directory holds the named role or group or is named; whoever starts the run does not count.",
   "next": "Give a person the role or group, or choose other deciders."
+ },
+ "FLOW-REQUEST-INVALID": {
+  "text": "The request is incomplete or invalid.",
+  "cause": "Title, description, app, decision, reason or workflow break the rules: a title is one line of at most 200 characters, a decline needs a reason, a link names a workflow.",
+  "next": "Check the details and send them again."
+ },
+ "FLOW-REQUEST-LIMIT": {
+  "text": "You have too many undecided requests.",
+  "cause": "One person can have at most 20 undecided requests at a time.",
+  "next": "Wait until one of your requests is decided, then ask again."
+ },
+ "FLOW-REQUEST-CLOSED": {
+  "text": "This request has been decided already.",
+  "cause": "The request was declined or linked to a workflow, or it was accepted already.",
+  "next": "Reload the list of requests and check its current state."
  }
 }

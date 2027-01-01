@@ -71,6 +71,26 @@ routes:
     path: /api/v1/runs/{run_id}
     purpose: state of one run
     callers: [papaia-studio-gateway, assist-gate]
+  - method: GET
+    path: /api/v1/studio-apps/{app}/workflows
+    purpose: workflows the person may see with a step served by the Studio app
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/catalog-operations/{entry}/{operation}/workflows
+    purpose: workflows the person may see with a step of the operation of the catalog entry
+    callers: [papaia-studio-gateway]
+  - method: POST
+    path: /api/v1/workflow-requests
+    purpose: ask for a workflow as the person (Idempotency-Key required)
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/me/workflow-requests
+    purpose: the person's own requests for workflows with state and reason
+    callers: [papaia-studio-gateway]
+  - method: GET
+    path: /api/v1/workflow-requests/{request}
+    purpose: one request of the person, with state and reason
+    callers: [papaia-studio-gateway]
   - method: POST
     path: /mcp/use
     purpose: Flow's tools for a conversation (MCP, plain JSON answers)

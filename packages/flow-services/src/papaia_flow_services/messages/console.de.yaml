@@ -15,6 +15,7 @@ texts:
   run_title: Lauf
   editor_title: Ablauf bearbeiten
   versions_title: Versionen und Kennzahlen
+  requests_title: Anfragen nach Abläufen
   new_workflow_title: Neuer Ablauf
   nav_build: Bauen
   workflows_title: Abläufe

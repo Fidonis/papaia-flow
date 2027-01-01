@@ -9285,6 +9285,191 @@
     "kind": "text"
   },
   {
+    "key": "console.requests.lead",
+    "text": "Requests for new workflows, made in papaia Studio. Whoever builds workflows accepts a request, declines it with a reason or links the workflow that answers it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.inbox",
+    "text": "Incoming requests",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.openCount",
+    "text": "open",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.showAll",
+    "text": "Show decided ones too",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.none",
+    "text": "There are no requests yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.noneOpen",
+    "text": "No open requests.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.mine",
+    "text": "My requests",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.noneMine",
+    "text": "You have not asked for a workflow yet.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.stateLabel",
+    "text": "State",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.open",
+    "text": "Open",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.accepted",
+    "text": "Accepted",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.declined",
+    "text": "Declined",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.state.done",
+    "text": "Done",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.requestedBy",
+    "text": "Requested by",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.app",
+    "text": "App concerned",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.origin",
+    "text": "Origin",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.created",
+    "text": "Received",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.decided",
+    "text": "Decided",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.reason",
+    "text": "Reason",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.note",
+    "text": "Note (optional)",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.reasonHint",
+    "text": "The person who asked sees the reason.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.noteHint",
+    "text": "The person who asked sees the note.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.workflow",
+    "text": "Workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.chooseWorkflow",
+    "text": "Choose a workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.accept",
+    "text": "Accept",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.decline",
+    "text": "Decline",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.link",
+    "text": "Link workflow",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.cancel",
+    "text": "Cancel",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.declineTitle",
+    "text": "Decline the request “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.linkTitle",
+    "text": "Link a workflow to “{title}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.reasonRequired",
+    "text": "Please give a reason.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.workflowRequired",
+    "text": "Please choose a workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.accepted",
+    "text": "Request “{title}” accepted.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.declined",
+    "text": "Request “{title}” declined.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.linked",
+    "text": "Request “{title}” is linked to the workflow and done.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.failed",
+    "text": "The decision was not saved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.requests.open",
+    "text": "Requests",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"
@@ -9327,6 +9512,11 @@
   {
     "key": "flow.versions_title",
     "text": "Versions and figures",
+    "kind": "text"
+  },
+  {
+    "key": "flow.requests_title",
+    "text": "Requests for workflows",
     "kind": "text"
   },
   {

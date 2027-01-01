@@ -15,6 +15,7 @@ import { GuidedStartPage, Overview, TemplatesPage } from "./Start";
 import { ServiceAccountsPage, SettingsPage } from "./Admin";
 import { AuditPage, ConnectionsPage, EmergencyStopPage, ServicesPage } from "./AdminPages";
 import { MePage } from "./MePage";
+import { RequestsPage } from "./Requests";
 
 // The editor and the run view draw on the canvas of the graph library, whose
 // stylesheets are the console's only ones. They are loaded with their page,
@@ -101,6 +102,9 @@ function Page({
   }
   if (path === "/workflows") {
     return <Library lang={lang} csrf={csrf} />;
+  }
+  if (path === "/workflows/requests") {
+    return <RequestsPage lang={lang} csrf={csrf} />;
   }
   if (path === "/workflows/new") {
     return <NewWorkflowPage lang={lang} csrf={csrf} admin={roles.includes("flow-admin")} />;

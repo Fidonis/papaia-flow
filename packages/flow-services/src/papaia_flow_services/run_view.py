@@ -34,6 +34,10 @@ console draws on the computed canvas of the editor (FLOW-066): the triggers
 and steps with their ids, types and titles and the nesting of their step
 lists, never the settings of a step (inputs, conditions, configuration).
 
+``waiting_step`` names the step a waiting run waits at, for callers outside
+Flow such as a Studio app (issue 291, ADR 0236): its id in the run, its
+display name and what it waits for, never its settings or values.
+
 ``details`` are the "Technische Angaben" of ``GET /runs/{run_id}/details``
 for ``flow-admin`` (FLO-08-A2): ids, attempts, timings and error codes of
 the run and its steps. They never carry payload: no input, output, message
@@ -49,7 +53,7 @@ from typing import Any, Protocol
 
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
-from papaia_flow_definition.walk import NESTED_STEP_LISTS
+from papaia_flow_definition.walk import NESTED_STEP_LISTS, iter_steps
 from papaia_flow_engine.interface import RunView, StepView
 from papaia_flow_release.registry import descriptors_from_manifest
 from papaia_flow_services.batches import is_chunk_run
@@ -76,6 +80,7 @@ __all__ = [
     "provider_effects",
     "resumable",
     "tree",
+    "waiting_step",
     "writing",
 ]
 
@@ -485,6 +490,63 @@ def tree(definition: str) -> dict[str, Any] | None:
     except _TooLargeError:
         return None
     return {"triggers": triggers, "steps": steps}
+
+
+# -- the waiting step (issue 291, ADR 0236) ------------------------------------------
+
+# What a run waits for, by the wait reason of the engine (WAIT_REASONS); an
+# approval whose step has a form is a form to fill in, as ``GET /tasks/{task}``
+# names it. A reason the list does not know is ``other``.
+WAIT_KINDS: Mapping[str, str] = {
+    "approval": "approval",
+    "signal": "signal",
+    "timer": "timer",
+    "backoff": "retry",
+}
+
+
+def definition_step(data: Any, step_id: str) -> Mapping[str, Any] | None:
+    """The step of a definition that the step ``step_id`` of a run stands
+    for. A run names a step inside a branch, a loop or a sub-flow by its path
+    (``route[0]/tell``); the definition by its last part (``tell``)."""
+    if not isinstance(data, Mapping) or not step_id:
+        return None
+    found: dict[str, Mapping[str, Any]] = {}
+    for ref in iter_steps(data):
+        if isinstance(ref.step.get("id"), str):
+            found.setdefault(ref.step["id"], ref.step)
+    return found.get(step_id) or found.get(step_id.rsplit("/", 1)[-1])
+
+
+def step_title(step: Mapping[str, Any] | None) -> str | None:
+    """The display name of a step of the definition, in one line, as the run
+    tree shows it; None without one."""
+    title = step.get("title") if step is not None else None
+    if isinstance(title, str) and 0 < len(title.strip()) <= _TITLE_MAX:
+        return " ".join(title.split())
+    return None
+
+
+def waiting_step(view: RunView, definition: str | None) -> dict[str, Any] | None:
+    """The step a waiting run waits at, for callers outside Flow: its id in
+    the run, its display name (the id of its step in the definition without
+    one) and what it waits for. Metadata of the version, never payload: no
+    input, assignee, form field or value. None unless the run waits."""
+    if view.state != "waiting" or not 0 <= view.position < len(view.steps):
+        return None
+    run_id = view.steps[view.position].id
+    data: Any = None
+    if definition:
+        try:
+            data = load(definition).data
+        except (DefinitionError, ValueError, TypeError):
+            data = None
+    step = definition_step(data, run_id)
+    kind = WAIT_KINDS.get(view.wait_reason or "", "other")
+    if kind == "approval" and step is not None and isinstance(step.get("form"), Mapping):
+        kind = "form"
+    fallback = str(step.get("id")) if step is not None else run_id
+    return {"id": run_id, "title": step_title(step) or fallback, "kind": kind}
 
 
 # -- technical details for flow-admin (FLO-08-A2, FLOW-066) --------------------------

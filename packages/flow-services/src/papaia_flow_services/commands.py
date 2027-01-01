@@ -95,6 +95,7 @@ from papaia_flow_services import (
     subject_rights,
     webhook_answers,
     workflow_events,
+    workflow_requests,
     workflow_settings,
     workflows,
 )
@@ -461,6 +462,7 @@ class LocalControl:
             **links_api.commands(self.links, self.layer.release_unapproved),
             **me_settings.commands(self._subjects, self.pool, self.me_periods),
             **me_delegations.commands(lambda: self.delegations, self._revocation),
+            **workflow_requests.commands(self.pool),
             **self._trial_commands(),
         }
 
