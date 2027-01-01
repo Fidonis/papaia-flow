@@ -549,6 +549,19 @@ search; without it the read is refused before anything is sent
 account to reading, so the account gets no audience there. After
 `papaia-ctl service-account rotate svc-flow-knowledge`, restart Flow.
 
+A workflow that calls an add-on with service-only actions acts as the declared
+service account `svc-flow-mail` (ADR 0239). It has no realm role and no audience
+in the manifest: the add-on names the account among its callers, and Flow asks
+for a token only for an entry that admits it, and never in a test run. The
+core keeps its key like the one of `svc-flow-knowledge`, and flow-pki-init
+copies it to the identities of workflows. Its owner and deputy are those of
+`PAPAIA_FLOW_NOTIFY_OWNER` and `PAPAIA_FLOW_NOTIFY_DEPUTY`. The add-on sees the
+account, not the workflow: who may name the account (`use`) and who fills the
+slot `service_account` of a release (`assign`) decide who may act as it, so
+grant both sparingly and switch `approvals.four_eyes` on where an author must
+not assign the account of the own version. The address of the add-on must be
+`https` (ADR 0227, open points); Flow sends the token to no `http://` address.
+
 ### Console
 
 The console opens at `FLOW_HOST` after `papaia-ctl addon start papaia-flow`

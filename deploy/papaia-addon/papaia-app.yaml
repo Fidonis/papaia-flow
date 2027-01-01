@@ -255,20 +255,21 @@ env_prompts:
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
   # Responsible persons of Flow's service accounts svc-flow-notify,
-  # svc-flow-events and svc-flow-knowledge (security 1.9, ADR 0209): the
+  # svc-flow-events, svc-flow-knowledge and svc-flow-mail (security 1.9, ADR 0209): the
   # realm sync records them at each account. The names stay those of the first account.
   PAPAIA_FLOW_NOTIFY_OWNER:
     label: "Owner of Flow's service accounts (Keycloak user id)"
     hint: >-
       Person responsible for svc-flow-notify, which reads notification preferences,
       svc-flow-events, the identity of runs started by webhooks, schedules and events,
-      and svc-flow-knowledge, which reads documents of the knowledge base
+      svc-flow-knowledge, which reads documents of the knowledge base, and svc-flow-mail,
+      the identity of runs that call an add-on with service-only actions
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
   PAPAIA_FLOW_NOTIFY_DEPUTY:
     label: "Deputy of Flow's service accounts (Keycloak user id)"
-    hint: "Deputy of the owner of svc-flow-notify, svc-flow-events and svc-flow-knowledge; another person than the owner"
+    hint: "Deputy of the owner of svc-flow-notify, svc-flow-events, svc-flow-knowledge and svc-flow-mail; another person than the owner"
     type: text
     pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
@@ -617,6 +618,24 @@ exposes:
         roles: []
         audiences: [mcp-qdrant]
         effects: [read]
+        realm_management_roles: []
+        credential: private_key_jwt
+      # The identity of runs that call an add-on which offers service-only
+      # actions (ADR 0239), on behalf of the account the operator bound
+      # there. It has no realm role and no audience of its
+      # own: the add-on names it among its callers, and Flow asks for a token
+      # only for an entry that admits it. Its key comes from the core like
+      # the one of svc-flow-knowledge; who may name it in a workflow is the
+      # right `use`, who fills the slot of a release the right `assign`.
+      - id: svc-flow-mail
+        purpose:
+          de: "Abläufe, die ein Add-on mit reinen Dienstaktionen aufrufen"
+          en: "Runs that call an add-on with service-only actions"
+        owner_sub: ${PAPAIA_FLOW_NOTIFY_OWNER}
+        deputy_sub: ${PAPAIA_FLOW_NOTIFY_DEPUTY}
+        roles: []
+        audiences: []
+        effects: [read, write]
         realm_management_roles: []
         credential: private_key_jwt
   # The MCP surface "use" for the chat (ADR 0039, ADR 0070): the tools act with
@@ -1245,8 +1264,9 @@ install_notes:
     for Flow's service accounts: svc-flow-notify, which the realm sync creates with the read
     right on the notification preference only, and svc-flow-events, the identity of runs
     started by webhooks, schedules and events, without realm role or audience (ADR 0209),
-    and svc-flow-knowledge, which reads documents of the knowledge base with the audience
-    of the search server only (ADR 0197). Flow reads the preference from prefs of the
+    svc-flow-knowledge, which reads documents of the knowledge base with the audience
+    of the search server only (ADR 0197), and svc-flow-mail, which has neither role nor
+    audience (ADR 0239). Flow reads the preference from prefs of the
     profile me at http://prefs:8080 without further setting. For a core without the
     profile me set PAPAIA_FLOW_PREFS_URL to an empty value: the defaults apply and
     GET /api/v1/services says so. After

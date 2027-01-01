@@ -99,6 +99,9 @@ chmod 0700 "$WORK/cfg/security/service-accounts/svc-flow-notify"
 # The key folder of svc-flow-knowledge, left the same way and without a key.
 mkdir -p "$WORK/cfg/security/service-accounts/svc-flow-knowledge"
 chmod 0700 "$WORK/cfg/security/service-accounts/svc-flow-knowledge"
+# And the one of svc-flow-mail.
+mkdir -p "$WORK/cfg/security/service-accounts/svc-flow-mail"
+chmod 0700 "$WORK/cfg/security/service-accounts/svc-flow-mail"
 # The list of protected hosts as the platform seeds it: empty (ADR 0131).
 printf '[]\n' >"$WORK/cfg/security/protected-hosts.yaml"
 # The installation key erasure-hmac as the core leaves it: hexadecimal text,

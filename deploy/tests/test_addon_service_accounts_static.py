@@ -112,3 +112,35 @@ def test_the_key_of_the_knowledge_account_reaches_the_identities_of_workflows_on
     assert line is not None
     assert "/knowledge-account/private-key.pem" in line[0]
     assert '"$PKI/control/idp-identities"' in line[0]
+
+
+MAIL_ACCOUNT = "svc-flow-mail"
+
+
+def test_the_mail_account_has_no_role_and_no_audience_of_its_own() -> None:
+    """ADR 0239: the add-on it calls names it among its callers; Flow adds no
+    audience to the manifest for it."""
+    (account,) = [a for a in _accounts() if a["id"] == MAIL_ACCOUNT]
+    assert account["audiences"] == []
+    assert account["roles"] == []
+    assert account["realm_management_roles"] == []
+    assert account["credential"] == "private_key_jwt"
+    assert set(account["purpose"]) == {"de", "en"}
+    assert MAIL_ACCOUNT in DeclaredAccounts.read(MANIFEST_PATH).accounts
+
+
+def test_the_key_of_the_mail_account_reaches_the_identities_of_workflows_only() -> None:
+    folder = f"service-accounts/{MAIL_ACCOUNT}"
+    assert COMPOSE_TEXT.count(folder) == 1
+    compose = yaml.safe_load(COMPOSE_TEXT)
+    holders = [
+        name
+        for name, service in compose["services"].items()
+        for volume in service.get("volumes", [])
+        if isinstance(volume, dict) and folder in str(volume.get("source", ""))
+    ]
+    assert holders == ["flow-pki-init"]
+    line = re.search(rf"flow-pki idp-account {MAIL_ACCOUNT} [^\n]*\\\n[^\n]*", PKI_INIT)
+    assert line is not None
+    assert "/mail-account/private-key.pem" in line[0]
+    assert '"$PKI/control/idp-identities"' in line[0]

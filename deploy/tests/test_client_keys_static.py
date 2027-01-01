@@ -173,7 +173,12 @@ def test_no_workflow_acts_as_an_undeclared_account() -> None:
     needs no key for it; the one for the knowledge base reads the search
     server with a key of the core; flow-control refuses a token for any
     other."""
-    assert sorted(ACCOUNTS) == ["svc-flow-events", "svc-flow-knowledge", "svc-flow-notify"]
+    assert sorted(ACCOUNTS) == [
+        "svc-flow-events",
+        "svc-flow-knowledge",
+        "svc-flow-mail",
+        "svc-flow-notify",
+    ]
     assert SERVICES["flow-control"]["environment"]["FLOW_MANIFEST"] == "/etc/flow/papaia-app.yaml"
 
 
