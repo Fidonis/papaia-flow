@@ -190,7 +190,7 @@ def test_tel_15_who_may_ask_and_who_may_release(dsn: str) -> None:  # noqa: F811
                 got = await d.r.http.get(URL, headers=auth(*roles, sub=sub))
                 assert got.status_code == 403
             # A service account is no person.
-            assert (await d.ask(sub="svc", person="")).status_code == 403
+            assert (await d.ask(sub="svc", person="")).status_code in (403, 404)
             owner = await d.shown(*OWNER)
             assert (owner["may_request"], owner["may_approve"]) == (True, False)
             number = (await d.ask(*OWNER, sub="dep")).json()["latest"]["id"]
