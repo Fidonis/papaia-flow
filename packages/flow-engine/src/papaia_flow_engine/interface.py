@@ -671,6 +671,9 @@ class RunStart:
     # Correlation id of the request that starts the run (PLT-19, ADR 0132);
     # the rows of the run for the audit of the platform carry it.
     correlation_id: str | None = None
+    # The run this one belongs to (ADR 0240): the parent of a subflow or the run
+    # of a batch. Set by flow-control, never from an event; 0: not known.
+    above_run: int | None = None
 
     def __post_init__(self) -> None:
         if self.identity is not None:

@@ -5,9 +5,8 @@
   to the provider as the HTTP header ``traceparent``; an invalid header is
   ignored, never an error, so a caller cannot break a run with it. With an
   OTLP endpoint a run has a trace of its own instead, and only that one leaves
-  Flow: the worker marks it with the header :data:`OWN_HEADER`, and a provider
-  exports its span only with that mark. A ``traceparent`` alone may be the one
-  of a caller (ADR 0237).
+  Flow. Only flow-control and the workers send spans, also the one of an
+  action in a provider (ADR 0240).
 * :class:`Tracer` records spans of one process. Spans leave the process only
   through :class:`OtlpExporter` (OTLP over HTTP with JSON encoding), and only
   when ``FLOW_OTEL_EXPORTER_OTLP_ENDPOINT`` names an ``https`` endpoint; the
@@ -40,7 +39,7 @@ import secrets
 import ssl
 import time
 from collections import deque
-from collections.abc import Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -51,14 +50,17 @@ import httpx
 log = logging.getLogger("papaia.flow.tracing")
 
 HEADER = "traceparent"
-# Beside ``traceparent``: this trace is the run's own and may leave Flow.
-OWN_HEADER = "x-papaia-flow-own-trace"
-OWN = "1"
 ENV_ENDPOINT = "FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"
 ENV_CERTIFICATE = "FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"
 ENV_SECRET = "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE"  # noqa: S105 - name of a variable, no value
 USER = "flow"
 _SECRET = re.compile(r"[!-~]{32,128}")
+
+# When an action ran, in the answer of a provider to a call with a
+# ``traceparent``: start and end in Unix nanoseconds. A hint, never trusted
+# (ADR 0240).
+ACTION_TIME = "flow-action-time"
+_ACTION_TIME = re.compile(r"([0-9]{19})-([0-9]{19})")
 
 _TRACEPARENT = re.compile(r"^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
 
@@ -72,8 +74,10 @@ CHAT, TOOL = "chat", "execute_tool"
 SPANS = frozenset({RUN, STEP, ACTION, CHAT, TOOL})
 SCOPE = "papaia-flow"
 
-# What a trace may hold: measurements only, no content.
-MODE = "quality"
+# What a run may leave at the collector (ADR 0240): nothing, or measurements
+# without content.
+OFF, QUALITY = "off", "quality"
+MODES = frozenset({OFF, QUALITY})
 
 # Attributes that carry a code, with their longest length.
 CODES: Mapping[str, int] = {
@@ -125,6 +129,8 @@ ERROR_CLASSES = frozenset(
 
 EXPORT_INTERVAL_S = 2.0
 MAX_QUEUE = 2048
+# How long asking for the modes and sending a batch may take together.
+SEND_S = 5.0
 # The collector bounds the parts of a request; 256 spans stay well below.
 MAX_BATCH = 256
 
@@ -209,6 +215,28 @@ def reset(token: contextvars.Token[TraceContext | None]) -> None:
     _CURRENT.reset(token)
 
 
+def action_time(value: str | None, opened: int, closed: int) -> tuple[int, int]:
+    """Start and end a provider named in :data:`ACTION_TIME`, kept within the
+    time the caller had the call open; that time itself for a value that is
+    missing or makes no sense. Rounded to milliseconds: the digits below could
+    carry something else."""
+    found = _ACTION_TIME.fullmatch(value or "")
+    if found is None:
+        return opened, closed
+    said = (int(part) // 10**6 * 10**6 for part in found.groups())
+    start, end = max(next(said), opened), min(next(said), closed)
+    return (start, end) if start <= end else (opened, closed)
+
+
+def usable_endpoint(env: Mapping[str, str]) -> bool:
+    """Whether the installation names a collector Flow can send to."""
+    endpoint = env.get(ENV_ENDPOINT, "").strip()
+    try:
+        return bool(endpoint and _check_endpoint(endpoint))
+    except ValueError:
+        return False
+
+
 @dataclass
 class Span:
     name: str
@@ -220,6 +248,8 @@ class Span:
     attributes: dict[str, Any] = field(default_factory=dict)
     outcome: str = OK
     error_type: str = ""
+    # The run it belongs to. It asks for the mode and is never sent.
+    run: int = 0
 
     def set(self, key: str, value: object) -> None:
         """A value that is no code becomes ``other``; a number out of bounds
@@ -241,8 +271,9 @@ class Span:
         self.outcome = outcome
         self.error_type = "" if outcome == OK else code(error_type, CODES["error.type"])
 
-    def otlp(self) -> dict[str, Any]:
-        values = {**self.attributes, "papaia.mode": MODE, "papaia.outcome": self.outcome}
+    def otlp(self, mode: str = QUALITY) -> dict[str, Any]:
+        """As it is sent. ``mode`` is that of its run at this moment."""
+        values = {**self.attributes, "papaia.mode": mode, "papaia.outcome": self.outcome}
         if self.error_type:
             values["error.type"] = self.error_type
         out: dict[str, Any] = {
@@ -286,15 +317,26 @@ def _check_endpoint(endpoint: str) -> str:
     return endpoint.rstrip("/") + "/v1/traces"
 
 
+# The mode of each run that may leave something now; a run that is missing
+# leaves nothing.
+Modes = Callable[[Collection[int]], Awaitable[Mapping[int, str]]]
+
+
 @dataclass
 class OtlpExporter:
-    """Batches finished spans and posts them as OTLP/HTTP JSON."""
+    """Batches finished spans and posts them as OTLP/HTTP JSON.
+
+    Right before each request ``modes`` says what the runs of the batch may
+    leave (ADR 0240). Without an answer nothing is sent: an exporter nobody
+    gave ``modes`` drops everything. Asking and sending together end after
+    :data:`SEND_S`, so an answer is never used later than that."""
 
     http: httpx.AsyncClient
     endpoint: str
     max_queue: int = MAX_QUEUE
     dropped: int = 0
     failed: int = 0
+    modes: Modes | None = None
     _queue: deque[tuple[str, Span]] = field(default_factory=deque)
 
     def __post_init__(self) -> None:
@@ -311,32 +353,49 @@ class OtlpExporter:
         sent = 0
         while self._queue:
             batch = [self._queue.popleft() for _ in range(min(MAX_BATCH, len(self._queue)))]
-            by_service: dict[str, list[dict[str, Any]]] = {}
-            for service, span in batch:
-                by_service.setdefault(service, []).append(span.otlp())
-            body = {
-                "resourceSpans": [
-                    {
-                        "resource": {
-                            "attributes": [{"key": "service.name", "value": {"stringValue": s}}]
-                        },
-                        "scopeSpans": [{"scope": {"name": SCOPE}, "spans": spans}],
-                    }
-                    for s, spans in sorted(by_service.items())
-                ]
-            }
             try:
-                r = await self.http.post(self.url, json=body, timeout=10.0)
-            except httpx.HTTPError as exc:
+                async with asyncio.timeout(SEND_S):
+                    problem, count = await self._send(batch)
+            except TimeoutError:
+                problem, count = "failed: TimeoutError", 0
+            if problem:
                 self.failed += 1
-                log.warning("span export failed: %s", type(exc).__name__)
+                log.warning("span export %s", problem)
                 return sent
-            if r.status_code >= 300:  # noqa: PLR2004
-                self.failed += 1
-                log.warning("span export refused: %s", r.status_code)
-                return sent
-            sent += len(batch)
+            sent += count
         return sent
+
+    async def _send(self, batch: list[tuple[str, Span]]) -> tuple[str, int]:
+        """What kept the batch from being sent, and how many spans were."""
+        try:
+            modes = await self.modes({span.run for _, span in batch}) if self.modes else {}
+        except Exception as exc:  # noqa: BLE001 - whatever it is: unknown sends nothing
+            return f"failed: modes of the runs not known ({type(exc).__name__})", 0
+        by_service: dict[str, list[dict[str, Any]]] = {}
+        for service, span in batch:
+            mode = modes.get(span.run, OFF)
+            if mode != OFF:
+                by_service.setdefault(service, []).append(span.otlp(mode))
+        if not by_service:
+            return "", 0
+        body = {
+            "resourceSpans": [
+                {
+                    "resource": {
+                        "attributes": [{"key": "service.name", "value": {"stringValue": s}}]
+                    },
+                    "scopeSpans": [{"scope": {"name": SCOPE}, "spans": spans}],
+                }
+                for s, spans in sorted(by_service.items())
+            ]
+        }
+        try:
+            r = await self.http.post(self.url, json=body, timeout=SEND_S)
+        except httpx.HTTPError as exc:
+            return f"failed: {type(exc).__name__}", 0
+        if r.status_code >= 300:  # noqa: PLR2004
+            return f"refused: {r.status_code}", 0
+        return "", sum(len(spans) for spans in by_service.values())
 
 
 @dataclass
@@ -355,13 +414,14 @@ class Tracer:
         attributes: Mapping[str, Any] | None = None,
         *,
         export: bool = True,
+        run: int = 0,
     ) -> Iterator[Span]:
         """A span below ``parent``. Without a parent it belongs to no run
         (a delivery, a test run) and is not exported; neither is one whose
         trace is not the run's own (``export`` off)."""
         context = parent.child() if parent is not None else TraceContext.new()
         above = parent.span_id if parent is not None else ""
-        span = Span(name, context, above, kind, time.time_ns())
+        span = Span(name, context, above, kind, time.time_ns(), run=run)
         for key, value in (attributes or {}).items():
             span.set(key, value)
         try:
@@ -375,13 +435,14 @@ class Tracer:
             if parent is not None and export:
                 self.add(span)
 
-    def add(self, span: Span) -> None:
+    def add(self, span: Span, service: str = "") -> None:
         """Hand a finished span to the export. It only joins a queue: nothing
-        waits for the collector."""
+        waits for the collector. ``service``: whose span it is, if it is not
+        one of this process."""
         if span.name not in SPANS:
             raise ValueError(f"{span.name!r} is no span of the trace contract")
         if self.exporter is not None and span.context.sampled:
-            self.exporter.add(self.service, span)
+            self.exporter.add(service or self.service, span)
 
     async def flush(self) -> int:
         if self.exporter is None:

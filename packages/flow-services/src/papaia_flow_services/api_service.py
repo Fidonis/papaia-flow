@@ -42,6 +42,7 @@ import httpx
 import uvicorn
 
 from papaia_flow_access import delegation
+from papaia_flow_contract import tracing
 from papaia_flow_contract.admin import Catalog
 from papaia_flow_contract.tls import client_context
 from papaia_flow_engine import pool as engine_pool
@@ -224,6 +225,7 @@ def build_api(  # noqa: PLR0913 - the parts the process hands over
         decision_clients=decision_clients.from_env(env),
         declared_accounts=declared_accounts.from_env(env),
         evidence_retention=evidence.retention_from(env),
+        collector=tracing.usable_endpoint(env),
         # The approved connections join the environment of every request, as
         # at flow-control (ADR 0052). flow-api only reads them: the protected
         # hosts are checked by flow-control, which writes versions.

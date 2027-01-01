@@ -26,6 +26,19 @@ file mirrors the published releases.
 - In a compensation flow-control gives no token any more for an `mcp@1` step
   whose target is outside `allow`; the worker refused the call before as well.
   This holds with and without an endpoint.
+- With an OTLP endpoint set, administrators switch the traces off, for the
+  installation under *Einstellungen* or for one workflow on its page (ADR 0240;
+  `/trace-mode` and `/workflows/{name}/trace-mode`). Off holds at once, also for
+  runs that are going on or wait and for spans that wait to be sent; switching
+  back counts for new runs only. Runs of a subflow and of a batch follow the
+  workflow that started them. Each change is audited.
+- Providers no longer send traces. The worker sends the span of an action, also
+  of a provider on the back channel, as the service `flow-provider` (ADR 0240).
+  Providers get neither the endpoint nor the CA or the secret of a collector, and
+  `ProviderTelemetry` of the SDK has no `tracer` any more. **For a provider of
+  your own:** one built with an older SDK sends nothing without these variables;
+  remove them where you set them yourself. The SDK answers when an action ran
+  (`flow-action-time`); without it the worker uses its own times.
 - A signal can name the run it is for: `run_id` on
   `POST /api/v1/workflows/{name}/signals` wakes only that run of the caller, or
   the run that continues it, and the answer says `delivered`, `gone` or, as

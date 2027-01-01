@@ -227,38 +227,22 @@ def _failed(error_class: str, message: str = "") -> dict[str, Any]:
     return {"status": "failed", "error": error}
 
 
-async def _traced(  # noqa: PLR0913 - the facts of one call
-    tel: ProviderTelemetry,
-    *,
-    provider: str,
-    name: str,
-    traceparent: str | None,
-    work: Awaitable[Any],
-    remaining: float,
-    own: bool,
+async def _counted(
+    tel: ProviderTelemetry, name: str, work: Awaitable[Any], remaining: float
 ) -> tuple[dict[str, Any], bool]:
-    """Run one action within its deadline, as a span that continues the
-    worker's ``traceparent``, and count its outcome (OP-29, ADR 0081). Neither
-    the span nor the counter carries input or output. The span is exported only
-    if the worker marked the trace as the run's ``own`` (ADR 0237). Returns the answer and
-    whether it is kept for the idempotency key."""
+    """Run one action within its deadline and count its outcome (ADR 0081).
+    Returns the answer and whether it is kept for the idempotency key."""
     keep = True
-    parent = tracing.TraceContext.parse(traceparent)
-    attributes = {"flow.provider": provider, "flow.action": name}
-    with tel.tracer.span(tracing.ACTION, parent, tracing.SERVER, attributes, export=own) as span:
-        try:
-            answer = {"status": "succeeded", "output": await asyncio.wait_for(work, remaining)}
-        except ActionFailure as exc:
-            answer = _failed(exc.error_class, exc.message)
-            keep = not exc.nothing_sent
-            if exc.error_class in ("auth", "forbidden"):
-                _refusal("action", name, exc.error_class, HANDLER)
-        except TimeoutError:
-            answer = _failed("unknown_outcome", "deadline passed during the call")
-        outcome = answer["error"]["class"] if "error" in answer else "succeeded"
-        known = outcome if outcome in tracing.ERROR_CLASSES else tracing.OTHER
-        span.end(tracing.outcome_of(outcome), known)
-    tel.action(name, outcome)
+    try:
+        answer = {"status": "succeeded", "output": await asyncio.wait_for(work, remaining)}
+    except ActionFailure as exc:
+        answer = _failed(exc.error_class, exc.message)
+        keep = not exc.nothing_sent
+        if exc.error_class in ("auth", "forbidden"):
+            _refusal("action", name, exc.error_class, HANDLER)
+    except TimeoutError:
+        answer = _failed("unknown_outcome", "deadline passed during the call")
+    tel.action(name, answer["error"]["class"] if "error" in answer else "succeeded")
     return answer, keep
 
 
@@ -378,7 +362,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
             answer = _failed(exc.error_class, exc.message)
         return JSONResponse(_scrub(answer, _secrets(connection)))
 
-    async def call_action(request: Request) -> Response:  # noqa: PLR0911, PLR0912 - one answer per case
+    async def call_action(request: Request) -> Response:  # noqa: PLR0911, PLR0912, PLR0915 - one answer per case
         name = request.path_params["name"]
         if name not in actions:
             return _refused(name, "not_found", "unknown_action", f"no action {name}", 404)
@@ -425,6 +409,7 @@ def provider_app(  # noqa: PLR0915 - one closure per route
             return _refused(name, error["class"], error["message"])
         secret_values = _secrets(call.get("connection"))
         keep = True
+        headers: dict[str, str] = {}
         if forward_bearer:
             auth = request.headers.get("authorization", "")
             bearer = auth[7:] if auth.startswith("Bearer ") else ""
@@ -445,20 +430,18 @@ def provider_app(  # noqa: PLR0915 - one closure per route
                 _refusal("action", name, "retryable", "deadline_passed")
                 answer = _failed("retryable", "deadline passed before the start")
             else:
-                answer, keep = await _traced(
-                    telemetry or TELEMETRY,
-                    provider=str(manifest["metadata"]["name"]),
-                    name=name,
-                    traceparent=request.headers.get(tracing.HEADER),
-                    work=actions[name](call.get("input"), call),
-                    remaining=remaining,
-                    own=request.headers.get(tracing.OWN_HEADER) == tracing.OWN,
-                )
+                started = time.time_ns()
+                work = actions[name](call.get("input"), call)
+                answer, keep = await _counted(telemetry or TELEMETRY, name, work, remaining)
+                if tracing.HEADER in request.headers:
+                    # The worker sends the span: only it learns from Flow
+                    # whether the run may leave one (ADR 0240).
+                    headers[tracing.ACTION_TIME] = f"{started}-{max(started, time.time_ns())}"
         answer = _scrub({**answer, "execution_id": execution_id}, secret_values)
         executions[execution_id] = _Execution(answer, scoped)
         if keep:
             by_key.update(dict.fromkeys(scopes, execution_id))
-        return JSONResponse(answer)
+        return JSONResponse(answer, headers=headers)
 
     async def get_execution(request: Request) -> Response:
         found = executions.get(request.path_params["id"])

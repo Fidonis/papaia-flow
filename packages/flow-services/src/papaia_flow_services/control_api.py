@@ -720,7 +720,8 @@ class WorkerProtocol:
         """What the spans of a step handed to a worker may say of the
         definition (ADR 0237). Its presence tells the worker that the trace of
         the claim is the run's own and may leave Flow."""
-        if self.traces is None:
+        run_id = call.run_id
+        if self.traces is None or run_id not in await self.traces.modes.of([run_id]):
             return {}
         named = await self.traces.handed(workflow.data, view, call, target=target, kind=kind)
         return {"trace": named}
@@ -857,7 +858,7 @@ class WorkerProtocol:
                     "target": self._target_json(target),
                     "refused": refused or None,
                     "llm": llm_call,
-                    "traceparent": claim.own_trace or claim.traceparent,
+                    "traceparent": claim.own_trace if trace else claim.traceparent,
                     "token": credentials.token,
                     "context": credentials.context,
                     # Named by flow-control from the platform catalog, never
@@ -1262,10 +1263,18 @@ class WorkerProtocol:
             return {}
         if view.own_trace is None:
             return {}
-        return {
-            "traceparent": view.own_trace,
-            **await self._trace(workflow, view, call, target=target, kind=kind),
-        }
+        trace = await self._trace(workflow, view, call, target=target, kind=kind)
+        return {"traceparent": view.own_trace, **trace} if trace else {}
+
+    async def trace_modes(self, request: Request) -> Response:
+        """What runs may leave at the collector, asked by a worker right before
+        it sends their spans (ADR 0240). A run that is missing leaves nothing."""
+        self._peer(request)
+        runs = (await self._body(request)).get("runs")
+        if not isinstance(runs, list) or not all(isinstance(r, int) for r in runs):
+            raise ProtocolError(400, "invalid_runs")
+        modes = {} if self.traces is None else await self.traces.modes.of(runs)
+        return JSONResponse({"modes": {str(run): mode for run, mode in modes.items()}})
 
     async def _compensation_step(self, proof: str, claim: Any, outputs: list[Any]) -> Response:
         renderer = CompensationRenderer(self.layer, self.interpreter)
@@ -1463,6 +1472,7 @@ class WorkerProtocol:
             "evaluations/report": self.evaluation_report,
             "notifications/claim": self.notification_claim,
             "notifications/report": self.notification_report,
+            "trace-modes": self.trace_modes,
             "trials/claim": self.trial_claim,
             "trials/mark": self.trial_mark,
             "trials/heartbeat": self.trial_heartbeat,

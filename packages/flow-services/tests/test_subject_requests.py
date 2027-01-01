@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from api_support import HELLO, ApiRig, api_rig, auth
-from engine_support import dsn, run  # noqa: F401 - fixture
+from engine_support import EveryTrace, dsn, run  # noqa: F401 - fixture
 from test_subject_rights import restore_payload
 
 from papaia_flow_services import blocklog, subject_rights
@@ -123,9 +123,9 @@ def test_access_erasure_and_restore_for_one_person(  # noqa: PLR0915
             await r.apply(HELLO)
             mine = await _finished(r, {"note": "x"})
             about = await _finished(r, {"customer": {"mail": MAIL}})
-            r.env.layer.own_traces = True  # a collector of traces is set (ADR 0237)
+            r.env.layer.own_traces = EveryTrace()  # a collector of traces is set (ADR 0237)
             open_run = await _start(r, "hello", {"mail": MAIL})
-            r.env.layer.own_traces = False
+            r.env.layer.own_traces = None
             await r.env.pool.execute(
                 "INSERT INTO flow_api.state_entries (workflow, key, value, size, last_key,"
                 " last_run) VALUES ('quick', $1, $2, 10, 'k', $3)",

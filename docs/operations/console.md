@@ -347,6 +347,11 @@ it show "–".
   `/admin/service-accounts` ("Dienstkonten") are for `flow-admin`. Anyone
   else gets "Kein Zugang"; the API answers 403. The frame offers the group
   "Verwaltung" only to `flow-admin`.
+- "Telemetrie" on `/admin/settings` and on the page of a workflow
+  (`/workflows/<name>/versions`) sets what its runs send to the collector of
+  traces: "Qualität" or "Aus" (ADR 0240). Without an OTLP endpoint the card is not
+  there. The installation is for `flow-admin`, a workflow for `flow-admin` as
+  owner of its folder; others who see the workflow read its mode.
 
 ## Deliveries
 

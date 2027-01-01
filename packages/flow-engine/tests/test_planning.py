@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from engine_support import DIGEST, Env, dsn, engine, run, sqlstate  # noqa: F401 - fixture
+from engine_support import DIGEST, Env, EveryTrace, dsn, engine, run, sqlstate  # noqa: F401 - fixture
 
 from papaia_flow_engine.interface import (
     Complete,
@@ -26,6 +26,7 @@ from papaia_flow_engine.interface import (
 )
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_engine.run_identity import for_run
+from papaia_flow_engine.run_lines import lines
 
 Decide = Callable[[PlanContext], Extend | Complete]
 
@@ -388,7 +389,7 @@ def test_a_run_gets_a_trace_of_its_own_only_when_asked(dsn: str) -> None:  # noq
         async with engine(dsn, planner=Scripted(linear("a", "b"))) as env:
             before = await env.layer.start(start(workflow="w1", traceparent=parent))
             assert (await env.layer.run(before)).own_trace is None
-            env.layer.own_traces = True
+            env.layer.own_traces = EveryTrace()
             runs = [
                 before,
                 *[
@@ -566,5 +567,25 @@ def test_an_expired_wait_comes_back_to_the_planner_inside_try(dsn: str) -> None:
             assert (view.state, view.output) == ("succeeded", {"escalated": True})
             ((status, error),) = seen
             assert (status, error["class"]) == ("failed", "timeout")
+
+    run(body())
+
+
+def test_the_line_of_a_run_is_kept_and_given_out_whole_or_not_at_all(dsn: str) -> None:  # noqa: F811
+    # ADR 0240: a run above that is not known (0) or gone leaves no line.
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(linear("a"))) as env:
+            top = await env.layer.start(start(workflow="top"))
+            low = await env.layer.start(start(workflow="low", above_run=top))
+            unknown = await env.layer.start(start(workflow="other", above_run=0))
+            gone = await env.layer.start(start(workflow="other", above_run=10**9))
+            below_gone = await env.layer.start(start(workflow="other", above_run=gone))
+            found = await lines(env.pool, [top, low, unknown, gone, below_gone, 10**9])
+            assert {run: [o.workflow for o in (x.own, *x.above)] for run, x in found.items()} == {
+                top: ["top"],
+                low: ["low", "top"],
+            }
+            with sqlstate("FX003"):
+                await env.sql("UPDATE flow_exec.runs SET above_run = NULL WHERE run_id = $1", low)
 
     run(body())

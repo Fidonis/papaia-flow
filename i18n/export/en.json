@@ -9625,6 +9625,56 @@
     "kind": "text"
   },
   {
+    "key": "console.traces.title",
+    "text": "Telemetry",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.mode",
+    "text": "Mode",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.mode.quality",
+    "text": "Quality",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.mode.off",
+    "text": "Off",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.about.quality",
+    "text": "Quality: of every run, the steps, models, functions, durations, amount of text and result codes are sent to the telemetry. No content and no persons.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.about.off",
+    "text": "Off: nothing is sent, not even of runs that are going on or waiting. What was already sent stays there. Switching it on again counts for new runs only. Workflows that start because of a fault or an event of this one have a mode of their own; they can show that it ran.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.installationOff",
+    "text": "Switched off for the whole installation.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.save",
+    "text": "Save",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.saved",
+    "text": "Saved.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.failed",
+    "text": "The mode was not saved. Try again.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

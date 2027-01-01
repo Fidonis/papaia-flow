@@ -131,16 +131,18 @@ def test_siem_credentials_are_file_references_in_the_config_directory() -> None:
 # -- OTLP ---------------------------------------------------------------------------
 
 
-SENDERS = {
-    "flow-control",
-    "flow-worker",
-    *(f"provider-{name}" for name in ("docs", "files", "http", "link", "mail", "soap", "sql")),
-}
+# The spans of a provider's action are sent by the worker (ADR 0240).
+SENDERS = {"flow-control", "flow-worker"}
 
 
 def test_every_process_can_export_spans_but_is_off_by_default() -> None:
     services = STACKS["addon"]["compose"]["services"]
-    for name in TRACED:
+    # A provider gets no setting of the collector (ADR 0240).
+    providers = {name: svc for name, svc in services.items() if name.startswith("provider-")}
+    assert len(providers) == 9  # noqa: PLR2004
+    for name, svc in providers.items():
+        assert not [key for key in svc["environment"] if "OTLP" in key or "OTEL" in key], name
+    for name in sorted(set(TRACED) - set(providers)):
         env = services[name]["environment"]
         assert env["FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"] == "${PAPAIA_FLOW_OTLP_ENDPOINT:-}", name
         assert env["FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"] == "${PAPAIA_FLOW_OTLP_CA:-}", name
@@ -155,6 +157,11 @@ def test_every_process_can_export_spans_but_is_off_by_default() -> None:
         if "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE" in (svc.get("environment") or {})
     }
     assert named == dict.fromkeys(SENDERS, "/run/flow/otlp.secret")
+    # An earlier build wrote it for seven providers too: those files go.
+    given = ("files", "http", "mail", "docs", "soap", "sql", "link")
+    gone = f"for dir in {' '.join(f'provider-{name}' for name in given)}; do"
+    removal = f'{gone}\n    rm -f "$PKI/$dir/otlp.secret"\ndone\n'
+    assert removal in STACKS["addon"]["pki"]
     for name in SENDERS:
         mounts = [v for v in services[name]["volumes"] if isinstance(v, dict)]
         (own,) = [v for v in mounts if v.get("target") == "/run/flow"]

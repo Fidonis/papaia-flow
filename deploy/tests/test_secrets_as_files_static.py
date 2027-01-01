@@ -126,11 +126,6 @@ OWNERS = {
     # The action smoke (FLOW-088): the database password for its read-only
     # check of the chain, beside the trust of flow-api and the public anchor key.
     "smoke": {"flow-smoke"},
-    # The secret at the OTLP collector (ADR 0237): who sends spans.
-    **{
-        f"provider-{name}": {f"provider-{name}"}
-        for name in ("files", "http", "mail", "docs", "soap", "sql", "link")
-    },
 }
 
 
