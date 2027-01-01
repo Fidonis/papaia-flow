@@ -418,7 +418,8 @@ class OtlpExporter:
 
     def _batch(self) -> list[tuple[str, Span]]:
         """The next spans, as many as a request takes; at least one."""
-        batch, size = [], 0
+        batch: list[tuple[str, Span]] = []
+        size = 0
         while self._queue and len(batch) < MAX_BATCH:
             weight = _weight(self._queue[0][1])
             if batch and size + weight > MAX_BATCH_BYTES:
