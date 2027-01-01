@@ -354,9 +354,16 @@ env_prompts:
 
   PAPAIA_FLOW_OTLP_ENDPOINT:
     label: "OTLP collector (optional)"
-    hint: "https URL of an OpenTelemetry collector the Flow processes reach, without user and secret; empty keeps span export off"
+    hint: "https URL of an OpenTelemetry collector Flow reaches, no user, secret, query or fragment; empty keeps span export off"
     type: text
-    pattern: "^(https://[^\\s@]+)?$"
+    pattern: "^(https://[^\\s@?#]+)?$"
+
+  PAPAIA_FLOW_OTLP_SECRET:
+    label: "Secret of Flow at the OTLP collector (optional)"
+    hint: "Sent with HTTP Basic as the user flow; 32 to 128 characters without spaces; empty for no sign-in (ADR 0237)"
+    secret: true
+    optional: true
+    pattern: "^([A-Za-z0-9_-]{32,128})?$"
 
   # The check accounts of the smoke test (FLO-20, FLO-44-A1): three persons
   # of the platform realm with a password only, A submits, B reviews, C is
@@ -526,6 +533,7 @@ exposes:
             signal: {type: string, pattern: "^[A-Za-z0-9._-]{1,64}$"}
             correlation: {type: string, minLength: 1, maxLength: 512}
             payload: {type: object}
+            run_id: {type: integer, minimum: 1, maximum: 9223372036854775807}
         output_schema: {type: object}
         data_class_max: confidential
         resource: {type: workflow, id_field: name}

@@ -697,12 +697,22 @@ class WorkerProtocol:
             self.traces.step(OwnStep(claim, workflow.data, view, call.type, result, started, ended))
         return True
 
-    async def _trace(self, workflow: Workflow, view: Any, path: str) -> dict[str, dict[str, str]]:
+    async def _trace(
+        self,
+        workflow: Workflow,
+        view: Any,
+        call: Call,
+        *,
+        target: Target | None,
+        kind: str,
+    ) -> dict[str, dict[str, str]]:
         """What the spans of a step handed to a worker may say of the
-        definition (ADR 0237); nothing without an OTLP endpoint."""
+        definition (ADR 0237). Its presence tells the worker that the trace of
+        the claim is the run's own and may leave Flow."""
         if self.traces is None:
             return {}
-        return {"trace": await self.traces.names(workflow.data, view, path)}
+        named = await self.traces.handed(workflow.data, view, call, target=target, kind=kind)
+        return {"trace": named}
 
     @staticmethod
     def _answer(answer: Answer | None) -> dict[str, Any]:
@@ -773,6 +783,11 @@ class WorkerProtocol:
                     await self.layer.hold_unapproved(claim.run_id)
                 log.info("run %s halts before %s: unapproved", claim.run_id, call.type)
                 continue
+            trace = (
+                await self._trace(workflow, view, call, target=target, kind=step_type)
+                if claim.own_trace
+                else {}
+            )
             refused, secrets = await self._refusal(claim, target, step_type, call, workflow)
             if refused is None:
                 continue  # halted before the step: the connection is withdrawn
@@ -831,7 +846,7 @@ class WorkerProtocol:
                     "target": self._target_json(target),
                     "refused": refused or None,
                     "llm": llm_call,
-                    "traceparent": claim.traceparent,
+                    "traceparent": claim.own_trace or claim.traceparent,
                     "token": credentials.token,
                     "context": credentials.context,
                     # Named by flow-control from the platform catalog, never
@@ -839,7 +854,7 @@ class WorkerProtocol:
                     **({"address": address} if address else {}),
                     # Only for a provider that declares it (ADR 0230).
                     **({"run_context": context} if context else {}),
-                    **await self._trace(workflow, view, claim.step_id),
+                    **trace,
                 }
             )
         return JSONResponse({"claims": out})
@@ -1224,10 +1239,37 @@ class WorkerProtocol:
 
     # -- compensations -------------------------------------------------------------
 
+    async def _compensation_trace(
+        self, run_id: int, call: Call, target: Target | None, kind: str
+    ) -> dict[str, Any]:
+        """The run's own trace and the names for the span of a compensation."""
+        try:
+            view = await self.layer.run(run_id)
+            workflow = await self.interpreter.workflow(view.deployment_digest)
+        except Exception as exc:  # noqa: BLE001 - a compensation does not fail for its trace
+            log.warning("trace of run %s not read: %s", run_id, type(exc).__name__)
+            return {}
+        if view.own_trace is None:
+            return {}
+        return {
+            "traceparent": view.own_trace,
+            **await self._trace(workflow, view, call, target=target, kind=kind),
+        }
+
     async def _compensation_step(self, proof: str, claim: Any, outputs: list[Any]) -> Response:
         renderer = CompensationRenderer(self.layer, self.interpreter)
         nxt = await renderer.next(claim, outputs)
         target = await self._target(nxt.plan)
+        trace: dict[str, Any] = {}
+        if nxt.call is not None:
+            config = nxt.call.config if isinstance(nxt.call.config, dict) else {}
+            if mcp_refused(nxt.call.type, config):
+                # ADR 0072: a target outside ``allow`` gets no token and no call.
+                target = None
+            if self.traces is not None:
+                trace = await self._compensation_trace(
+                    claim.run_id, nxt.call, target, effective_type(nxt.call.type, config)
+                )
         credentials = StepCredentials()
         context: dict[str, Any] | None = None
         if nxt.call is not None and target is not None:
@@ -1242,14 +1284,6 @@ class WorkerProtocol:
                 # No token, no call: the compensation fails closed (ADR 0056);
                 # the same without a settled context of the run (ADR 0230).
                 target = None
-        trace: dict[str, Any] = {}
-        if self.traces is not None and nxt.call is not None:
-            view = await self.layer.run(claim.run_id)
-            workflow = await self.interpreter.workflow(view.deployment_digest)
-            trace = {
-                "traceparent": view.traceparent,
-                **await self._trace(workflow, view, nxt.call.step_id),
-            }
         return JSONResponse(
             {
                 "proof": proof,

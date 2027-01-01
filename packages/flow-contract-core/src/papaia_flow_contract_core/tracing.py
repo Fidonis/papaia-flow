@@ -1,11 +1,11 @@
 """Trace context through the provider contract and span export (OP-29; ADR 0081, ADR 0237).
 
 * :class:`TraceContext` is the W3C Trace Context ``traceparent`` (version
-  ``00``). Every run has one of its own, drawn when it is created: the trace
-  id and the id of its root span ``flow.run``. ``flow-control`` hands it to
-  the worker, and the worker passes the span of the step to the provider as
-  the HTTP header ``traceparent``; an invalid header is ignored, never an
-  error.
+  ``00``). Flow passes it from the API through ``flow-control`` and the worker
+  to the provider as the HTTP header ``traceparent``; an invalid header is
+  ignored, never an error, so a caller cannot break a run with it. With an
+  OTLP endpoint a run has a trace of its own instead, and only that one leaves
+  Flow.
 * :class:`Tracer` records spans of one process. Spans leave the process only
   through :class:`OtlpExporter` (OTLP over HTTP with JSON encoding), and only
   when ``FLOW_OTEL_EXPORTER_OTLP_ENDPOINT`` names an ``https`` endpoint; the
@@ -14,8 +14,8 @@
   collector; the export ignores proxy settings of the environment, so spans
   never take the way out of a provider (ADR 0098).
   ``FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE`` names a file with the secret of Flow
-  at the collector, sent with HTTP Basic as the user ``flow``; unset: no
-  sign-in. The endpoint itself never carries one: an address is logged.
+  at the collector, sent with HTTP Basic as the user ``flow``; unset or an
+  empty file: no sign-in. The endpoint itself never carries one: an address is logged.
 * Spans follow the trace contract, version 1: five names (:data:`SPANS`), each
   with a parent except ``flow.run``, and attributes from a fixed list that
   carry codes and numbers only: no payload, no argument, no person (SE-61,
@@ -31,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import contextvars
 import logging
 import re
 import secrets
@@ -119,7 +120,8 @@ ERROR_CLASSES = frozenset(
 
 EXPORT_INTERVAL_S = 2.0
 MAX_QUEUE = 2048
-MAX_BATCH = 512
+# The collector bounds the parts of a request; 256 spans stay well below.
+MAX_BATCH = 256
 
 
 class AttributeRefusedError(ValueError):
@@ -176,6 +178,30 @@ class TraceContext:
 
     def child(self) -> TraceContext:
         return TraceContext(self.trace_id, secrets.token_hex(8), self.flags)
+
+    @classmethod
+    def continue_or_start(cls, value: str | None) -> TraceContext:
+        """A span of this hop: child of a valid caller context, else a new trace."""
+        given = cls.parse(value)
+        return given.child() if given is not None else cls.new()
+
+
+_CURRENT: contextvars.ContextVar[TraceContext | None] = contextvars.ContextVar(
+    "flow_trace", default=None
+)
+
+
+def current() -> TraceContext | None:
+    """The span context of the request or step being handled, if any."""
+    return _CURRENT.get()
+
+
+def use(context: TraceContext | None) -> contextvars.Token[TraceContext | None]:
+    return _CURRENT.set(context)
+
+
+def reset(token: contextvars.Token[TraceContext | None]) -> None:
+    _CURRENT.reset(token)
 
 
 @dataclass
@@ -238,12 +264,20 @@ def _otlp_value(value: Any) -> dict[str, Any]:
 
 
 def _check_endpoint(endpoint: str) -> str:
-    parts = urlsplit(endpoint)
+    try:
+        parts = urlsplit(endpoint)
+        httpx.URL(endpoint)
+        _ = parts.port
+    except (ValueError, httpx.InvalidURL):
+        # The message of the library would repeat a part of the address.
+        raise ValueError("the OTLP endpoint is no valid URL") from None
     if parts.scheme != "https" or not parts.hostname:
         raise ValueError("the OTLP endpoint must be an https URL")
     if "@" in parts.netloc:
         # Never repeat the address here: it holds a secret.
         raise ValueError(f"the OTLP endpoint names no user; the secret goes into {ENV_SECRET}")
+    if "?" in endpoint or "#" in endpoint:
+        raise ValueError("the OTLP endpoint has no query and no fragment")
     return endpoint.rstrip("/") + "/v1/traces"
 
 
@@ -314,9 +348,12 @@ class Tracer:
         parent: TraceContext | None,
         kind: int = INTERNAL,
         attributes: Mapping[str, Any] | None = None,
+        *,
+        export: bool = True,
     ) -> Iterator[Span]:
         """A span below ``parent``. Without a parent it belongs to no run
-        (a delivery, a test run) and is not exported."""
+        (a delivery, a test run) and is not exported; neither is one whose
+        trace is not the run's own (``export`` off)."""
         context = parent.child() if parent is not None else TraceContext.new()
         above = parent.span_id if parent is not None else ""
         span = Span(name, context, above, kind, time.time_ns())
@@ -330,7 +367,7 @@ class Tracer:
             raise
         finally:
             span.end_ns = time.time_ns()
-            if parent is not None:
+            if parent is not None and export:
                 self.add(span)
 
     def add(self, span: Span) -> None:
@@ -354,31 +391,52 @@ class Tracer:
             await self.flush()
 
 
+class _NoExportError(Exception):
+    """A file of the collector is not usable; names the variable only."""
+
+
 def _sign_in(path: str) -> dict[str, str]:
-    """The ``Authorization`` header with the secret in the file ``path``."""
+    """The ``Authorization`` header with the secret in the file ``path``. An
+    empty file says that the collector asks for none."""
     try:
         secret = Path(path).read_text(encoding="ascii").strip()
-    except UnicodeDecodeError:
-        secret = ""
+    except (OSError, UnicodeDecodeError) as exc:
+        raise _NoExportError(f"{ENV_SECRET} ({type(exc).__name__})") from None
+    if not secret:
+        return {}
     if not _SECRET.fullmatch(secret):
-        raise ValueError(f"the file in {ENV_SECRET} holds 32 to 128 characters without spaces")
+        raise _NoExportError(f"{ENV_SECRET} (not 32 to 128 characters without spaces)")
     return {"Authorization": "Basic " + base64.b64encode(f"{USER}:{secret}".encode()).decode()}
 
 
+def _trust(path: str) -> ssl.SSLContext:
+    try:
+        tls = ssl.create_default_context(cafile=path or None)
+    except (OSError, ValueError) as exc:
+        raise _NoExportError(f"{ENV_CERTIFICATE} ({type(exc).__name__})") from None
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    if path:
+        # The configured file is the trust anchor, also an intermediate CA.
+        tls.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    return tls
+
+
 def from_env(env: Mapping[str, str], service: str) -> Tracer:
-    """The tracer of a process; off unless the OTLP endpoint is set (OP-29)."""
+    """The tracer of a process; off unless the OTLP endpoint is set (OP-29).
+    An endpoint that is no address refuses the start. A missing or unusable
+    file of the collector does not: Flow has to start without the collector,
+    so the export stays off and the log says so once."""
     endpoint = env.get(ENV_ENDPOINT, "").strip()
     if not endpoint:
         return Tracer(service)
     _check_endpoint(endpoint)
     secret_file = env.get(ENV_SECRET, "").strip()
-    headers = _sign_in(secret_file) if secret_file else {}
-    ca = env.get(ENV_CERTIFICATE, "").strip()
-    tls = ssl.create_default_context(cafile=ca or None)
-    tls.minimum_version = ssl.TLSVersion.TLSv1_2
-    if ca:
-        # The configured file is the trust anchor, also an intermediate CA.
-        tls.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    try:
+        headers = _sign_in(secret_file) if secret_file else {}
+        tls = _trust(env.get(ENV_CERTIFICATE, "").strip())
+    except _NoExportError as exc:
+        log.error("span export is off: %s", exc)
+        return Tracer(service)
     # No proxy from the environment: a provider's HTTPS_PROXY is its way to
     # its targets, not to the collector.
     http = httpx.AsyncClient(verify=tls, trust_env=False, follow_redirects=False, headers=headers)

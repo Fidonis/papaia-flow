@@ -130,8 +130,8 @@ def test_one_trace_from_the_start_of_the_run_to_the_provider(
 ) -> None:
     """B-20, OP-29 (ADR 0081): the claim carries the trace of the run, the
     worker opens a span of the step in it and sends that to the provider."""
+    trace = "4bf92f3577b34da6a3ce929d0e0e4736"
     seen: list[str] = []
-    kept: list[str] = []
 
     async def body() -> None:
         async with rig(dsn, tmp_path, evaluator) as r:
@@ -147,17 +147,19 @@ def test_one_trace_from_the_start_of_the_run_to_the_provider(
 
             url = await r.provider("files", recording)
             await r.registry.register(files.MANIFEST, endpoint=url)
-            run_id = await r.start(WRITE)
-            kept.append(str((await r.env.layer.run(run_id)).traceparent))
+            workflow = r.interp.load(WRITE)
+            start = r.interp.run_start(workflow, {"id": "e-1", "data": {}}, trigger="manual")
+            run_id = await r.env.layer.start(
+                dataclasses.replace(start, traceparent=f"00-{trace}-00f067aa0ba902b7-01")
+            )
             worker = await r.worker()
             assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
 
     run(body())
     calls = [value for value in seen if value]
     assert calls
-    _, trace, root, _ = kept[0].split("-")
     assert all(value.split("-")[1] == trace for value in calls)
-    assert all(value.split("-")[2] != root for value in calls)
+    assert all(value.split("-")[2] != "00f067aa0ba902b7" for value in calls)
 
 
 def test_provider_certificate_is_refused_on_the_worker_protocol(

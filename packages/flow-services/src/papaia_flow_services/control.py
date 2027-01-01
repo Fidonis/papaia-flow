@@ -650,6 +650,31 @@ async def publish_egress_loop(
             await asyncio.wait_for(stop.wait(), every_s)
 
 
+def trace_runs(
+    telemetry: Telemetry,
+    access: AccessStore,
+    environment: str,
+    layer: PgExecutionLayer,
+    protocol: WorkerProtocol,
+) -> RunTraces | None:
+    """The traces of the runs (ADR 0237), only with an OTLP endpoint: without
+    one no run gets a trace of its own and everything is as before."""
+    if telemetry.tracer.exporter is None:
+        return None
+
+    async def private(folder: str) -> bool:
+        return await access.unshared(definition_folder(folder), environment)
+
+    def routed(model: str) -> bool:
+        return protocol.llm is not None and protocol.llm.routes.route(model) is not None
+
+    traces = RunTraces(telemetry.tracer, layer, private, routed)
+    protocol.traces = traces
+    layer.own_traces = True
+    layer.on_finished = traces.finished
+    return traces
+
+
 async def serve(env: dict[str, str]) -> None:  # pragma: no cover - entry point
     """Probe listener (ADR 0110) for the whole life of the process: a
     standby waiting for the leader lock is ready while its database answers."""
@@ -1140,12 +1165,8 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     if loops.watchdog is not None:
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
-    if telemetry.tracer.exporter is not None:
-        # The traces of the runs (ADR 0237), only with an OTLP endpoint.
-        private = functools.partial(AccessStore(pool).private, environment=environment.name)
-        traces = RunTraces(telemetry.tracer, layer, lambda f: private(definition_folder(f)))
-        protocol.traces = traces
-        layer.on_finished = traces.finished
+    traces = trace_runs(telemetry, AccessStore(pool), environment.name, layer, protocol)
+    if traces is not None:
         serving.append(asyncio.create_task(traces.run(stop)))
     if audit_ingest is not None:
         # The one delivery loop of the audit outbox: in order, a row is

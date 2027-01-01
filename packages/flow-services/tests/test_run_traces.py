@@ -12,6 +12,7 @@ import asyncio
 import dataclasses
 import datetime as dt
 import functools
+import inspect
 import json
 import re
 from collections.abc import Iterator
@@ -38,18 +39,22 @@ from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_providers import files
 from papaia_flow_sdk import TELEMETRY
-from papaia_flow_services import trace_codes
+from papaia_flow_services import control, trace_codes
+from papaia_flow_services.access_store import AccessStore, migrate_access
+from papaia_flow_services.control import trace_runs
 from papaia_flow_services.language_model import Gateway
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.run_traces import RunTraces
 from papaia_flow_services.worker import ProviderCaller, RemoteWorker, StepResult, llm_executor
 
 MARKER = "ZEBRA-7731"
+MODEL = "local-small"
 PERSON = "erika.mustermann@example.org"
+CALLER = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 EVENT = {
     "id": "e-1",
     "data": {"text": MARKER, "person": PERSON},
-    "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    "traceparent": CALLER,
 }
 FLOW = definition(
     """
@@ -122,8 +127,9 @@ def traced(r: Rig, *, private: bool = False) -> Traced:
         return private
 
     out = Traced(r, Collector(), None, [])  # type: ignore[arg-type]
-    out.traces = RunTraces(out.tracer("flow-control"), r.env.layer, own)
+    out.traces = RunTraces(out.tracer("flow-control"), r.env.layer, own, MODEL.__eq__)
     r.protocol.traces = out.traces
+    r.env.layer.own_traces = True
     r.env.layer.on_finished = out.traces.finished
     return out
 
@@ -213,11 +219,11 @@ def test_tel_02_tel_03_tel_06_a_run_is_one_trace_with_model_tokens_and_tools(
                 ("chat", "flow-worker", None, "flow.step"),
             ]
             # A trace of its own, kept with the run; not the one of the event.
-            kept = tracing.TraceContext.parse((await r.env.layer.run(run_id)).traceparent)
+            kept = tracing.TraceContext.parse((await r.env.layer.run(run_id)).own_trace)
             assert kept is not None
             assert {s["traceId"] for s in spans} == {kept.trace_id}
             assert spans[0]["spanId"] == kept.span_id
-            assert kept.trace_id not in EVENT["traceparent"]
+            assert kept.trace_id not in CALLER
 
             # TEL-02: model, tokens, duration and result of every call.
             calls = [s["attributes"] for s in spans if s["name"] == "chat"]
@@ -328,6 +334,130 @@ def test_tel_03_two_runs_of_one_event_and_a_repeated_run_have_traces_of_their_ow
     run(body())
 
 
+def _erp() -> dict[str, Any]:
+    """The registration of a provider with three actions."""
+    action = {
+        "version": 1,
+        "title": {"en": "x"},
+        "effect": "send",
+        "retry": "safe",
+        "input_schema": {"type": "object"},
+        "output_schema": {"type": "object"},
+        "errors": ["retryable"],
+    }
+    meta = {"vendor": "v", "version": "1.0.0", "license": "MIT", "contract": "v1alpha"}
+    return {
+        "apiVersion": "provider.flow.papaia/v1alpha",
+        "kind": "Provider",
+        "metadata": {"name": "erp", **meta},
+        "spec": {
+            "endpoint": {"base_path": "/v1"},
+            "actions": [{"name": n, **action} for n in ("book", "cancel", "ship")],
+        },
+    }
+
+
+@pytest.mark.parametrize("asked", [PERSON, "mueller", "cancel"])
+def test_tel_06_the_target_of_a_compensation_names_no_data_of_the_run(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    asked: str,
+) -> None:
+    """The tool of an ``mcp@1`` step is rendered with data of the run. Only a
+    target that is allowed and registered is called and named."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            t = traced(r)
+            called: list[str] = []
+
+            async def act(request: Request) -> JSONResponse:
+                called.append(request.path_params["name"])
+                if called[-1] == "ship":
+                    return JSONResponse({"status": "failed", "error": {"class": "permanent"}})
+                return JSONResponse({"status": "succeeded", "output": {}})
+
+            app = Starlette(routes=[Route("/v1/actions/{name}", act, methods=["POST"])])
+            url = await r.provider("erp", app)
+            await r.registry.register(_erp(), endpoint=url)
+            text = definition(
+                """
+- id: book
+  type: erp/book@1
+  connection: c1
+  compensate:
+    - id: undo
+      type: mcp@1
+      server: erp
+      tool: "${trigger.data.tool}"
+      allow: [erp/cancel]
+- {id: ship, type: erp/ship@1, connection: c1}
+"""
+            )
+            run_id = await r.start(text, {"id": "e-1", "data": {"tool": asked}})
+            ends = {"compensated", "compensation_failed"}
+            ended = await r.until(await t.worker(), run_id, ends)
+            steps = [s["attributes"] for s in await t.spans() if s["name"] == "flow.step"]
+            assert steps[-1]["flow.step_id"] == "undo"
+            named = [steps[-1][k] for k in ("flow.provider", "flow.action", "gen_ai.tool.name")]
+            if asked == "cancel":
+                assert ended == "compensated"
+                assert called == ["book", "ship", "cancel"]
+                assert named == ["erp", "cancel", "erp/cancel"]
+            else:
+                assert ended == "compensation_failed"
+                assert called == ["book", "ship"]
+                assert named == ["other", "other", "other"]
+                assert asked not in t.collector.text
+
+    run(body())
+
+
+@pytest.mark.parametrize("asked", [MODEL, PERSON])
+def test_tel_06_a_model_without_a_route_is_not_named(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    asked: str,
+) -> None:
+    """The model of a step is rendered too, and a compensation is not checked
+    against the routes."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            t = traced(r)
+
+            async def model(_call: dict[str, Any]) -> StepResult:
+                return StepResult(Outcome.OK, {"text": MARKER})
+
+            async def notify(call: dict[str, Any]) -> StepResult:
+                outcome = Outcome.OK if call["step_id"] == "first" else Outcome.INVALID_INPUT
+                return StepResult(outcome, {})
+
+            text = definition(
+                """
+- id: first
+  type: notify@1
+  to: {groups: [r]}
+  text: hello
+  compensate:
+    - {id: undo, type: llm@1, model: "${trigger.data.model}", prompt: "Undo."}
+- {id: last, type: notify@1, to: {groups: [r]}, text: hello}
+""",
+                "compliance: {ai_act: minimal}",
+            )
+            run_id = await r.start(text, {"id": "e-1", "data": {"model": asked}})
+            worker = await t.worker(local={"llm": model, "notify": notify})
+            ends = {"compensated", "compensation_failed"}
+            assert await r.until(worker, run_id, ends) == "compensated"
+            (chat,) = [s["attributes"] for s in await t.spans() if s["name"] == "chat"]
+            assert chat["gen_ai.request.model"] == (MODEL if asked == MODEL else "other")
+            assert PERSON not in t.collector.text
+
+    run(body())
+
+
 @pytest.mark.parametrize("cancel", [False, True])
 def test_tel_02_a_compensated_run_says_what_came_before(
     dsn: str,  # noqa: F811
@@ -351,26 +481,7 @@ def test_tel_02_a_compensated_run_says_what_came_before(
 
             app = Starlette(routes=[Route("/v1/actions/{name}", act, methods=["POST"])])
             url = await r.provider("erp", app)
-            action = {
-                "version": 1,
-                "title": {"en": "x"},
-                "effect": "send",
-                "retry": "safe",
-                "input_schema": {"type": "object"},
-                "output_schema": {"type": "object"},
-                "errors": ["retryable"],
-            }
-            meta = {"vendor": "v", "version": "1.0.0", "license": "MIT", "contract": "v1alpha"}
-            manifest = {
-                "apiVersion": "provider.flow.papaia/v1alpha",
-                "kind": "Provider",
-                "metadata": {"name": "erp", **meta},
-                "spec": {
-                    "endpoint": {"base_path": "/v1"},
-                    "actions": [{"name": n, **action} for n in ("book", "cancel", "ship")],
-                },
-            }
-            await r.registry.register(manifest, endpoint=url)
+            await r.registry.register(_erp(), endpoint=url)
             text = definition(
                 """
 - id: book
@@ -440,14 +551,139 @@ def test_tel_02_without_an_endpoint_a_claim_says_nothing_new(
 ) -> None:
     async def body() -> None:
         async with rig(dsn, tmp_path, evaluator) as r:
+            # As flow-control wires it: an endpoint switches it on, nothing else.
+            access = AccessStore(r.env.pool)
+            quiet = Telemetry("flow-control", Metrics(), tracing.Tracer("flow-control"))
+            assert trace_runs(quiet, access, "dev", r.env.layer, r.protocol) is None
             assert r.protocol.traces is None
             assert r.env.layer.on_finished is None
-            await r.start(definition("- {id: say, type: notify@1, to: {groups: [r]}, text: x}"))
+            assert r.env.layer.own_traces is False
+            text = definition("- {id: say, type: notify@1, to: {groups: [r]}, text: x}")
+            start = r.interp.run_start(r.interp.load(text), EVENT, trigger="manual")
+            start = dataclasses.replace(start, traceparent=CALLER)
+            run_id = await r.env.layer.start(start)
             worker = await r.worker()
             (step,) = (await worker.control.post("claim", {"slots": 1}))["claims"]
             assert "trace" not in step
+            assert step["traceparent"] == CALLER
+            assert (await r.env.layer.run(run_id)).own_trace is None
 
     run(body())
+
+
+def test_tel_03_flow_control_traces_runs_with_an_endpoint(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """The wiring of ``flow-control``: a run started before gets its trace at
+    its next claim, and the trace of its event never leaves Flow."""
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            con = await r.env.pool.acquire()
+            try:
+                await migrate_access(con)
+            finally:
+                await r.env.pool.release(con)
+            text = definition("- {id: say, type: notify@1, to: {groups: [r]}, text: x}")
+            start = r.interp.run_start(r.interp.load(text), EVENT, trigger="manual")
+            start = dataclasses.replace(start, traceparent=CALLER)
+            run_id = await r.env.layer.start(start)
+
+            collector = Collector()
+            exporter = tracing.OtlpExporter(collector.http, "https://collector:4318")
+            telemetry = Telemetry(
+                "flow-control", Metrics(), tracing.Tracer("flow-control", exporter)
+            )
+            access = AccessStore(r.env.pool)
+            traces = trace_runs(telemetry, access, "dev", r.env.layer, r.protocol)
+            assert traces is not None
+
+            async def notify(_call: dict[str, Any]) -> StepResult:
+                return StepResult(Outcome.OK, {})
+
+            tel = Telemetry("flow-worker", Metrics(), tracing.Tracer("flow-worker", exporter))
+            worker = await r.worker(local={"notify": notify}, telemetry=tel)
+            assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            stop = asyncio.Event()
+            stop.set()
+            await traces.collect()
+            await traces.run(stop)  # the last batch at the end of the process
+            spans = conforming(collector.bodies)
+            assert [s["name"] for s in spans] == ["flow.run", "flow.step"]
+            assert CALLER.split("-")[1] not in collector.text
+
+    run(body())
+
+
+def test_tel_03_the_process_of_flow_control_uses_that_wiring() -> None:
+    source = inspect.getsource(control._serve)
+    assert "traces = trace_runs(telemetry," in source
+    assert "create_task(traces.run(stop))" in source
+
+
+def test_tel_02_a_claim_does_not_fail_for_its_trace(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def broken(*_args: Any, **_kw: Any) -> dict[str, str]:
+        raise RuntimeError(MARKER)
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            t = traced(r)
+            monkeypatch.setattr(t.traces, "names", broken)
+
+            async def notify(_call: dict[str, Any]) -> StepResult:
+                return StepResult(Outcome.OK, {})
+
+            text = definition("- {id: say, type: notify@1, to: {groups: [r]}, text: x}")
+            run_id = await r.start(text)
+            worker = await t.worker(local={"notify": notify})
+            assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            (step,) = [s["attributes"] for s in await t.spans() if s["name"] == "flow.step"]
+            assert (step["flow.workflow"], step["flow.step_id"]) == ("other", "other")
+
+    run(body())
+
+
+@pytest.mark.parametrize("exporting", [False, True])
+def test_tel_03_only_the_own_trace_of_a_run_leaves_flow(exporting: bool) -> None:
+    """A claim flow-control did not mark carries the trace of a caller. A
+    worker with an endpoint sends neither a span of it nor hands it on; one
+    without passes it to the provider as before (ADR 0081)."""
+    collector = Collector()
+    seen: list[httpx.Headers] = []
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers)
+        return httpx.Response(200, json={"status": "succeeded", "output": {}})
+
+    step = _step("files/read_file@1", traceparent=CALLER)
+    del step["trace"]
+    step |= {
+        "deadline": (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=30)).isoformat(),
+        "target": {"provider": "files", "endpoint": "https://p", "reach": "direct"},
+    }
+    step["call"] |= {"run_id": 7, "idempotency_key": "k"}
+
+    async def go() -> None:
+        worker = _worker(Control(), collector.http)
+        if not exporting:
+            worker._tracer = tracing.Tracer("flow-worker")
+        http = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+        worker.caller = ProviderCaller(worker.control, http)
+        await worker.run_step(step)
+        await worker._tracer.flush()
+
+    asyncio.run(go())
+    assert collector.bodies == []
+    (headers,) = seen
+    old = CALLER.split("-")[1]
+    assert (old in headers.get("traceparent", "")) is not exporting
 
 
 # --- without a database -----------------------------------------------------
@@ -468,7 +704,7 @@ class Control:
 
 def _step(kind: str = "llm@1", **kw: Any) -> dict[str, Any]:
     call = {"type": kind, "config": {"model": "local-small"}, "step_id": "ask", "attempt": 2}
-    names = {"workflow": "probe", "step_id": "ask"}
+    names = {"workflow": "probe", "step_id": "ask", "model": MODEL}
     context = tracing.TraceContext.new()
     return {"proof": "p", "call": call, "traceparent": context.header, "trace": names, **kw}
 
@@ -607,6 +843,13 @@ def test_tel_02_outcome_of_a_step(outcome: str, output: Any, expected: tuple[str
         ("succeeded", False, (None, None, None), ("ok", "")),
         ("failed", True, ("permanent", None, "no_endpoint"), ("failed", "no_endpoint")),
         ("failed", True, ("expression", None, None), ("failed", "expression")),
+        ("failed", True, ("tools_limit", None, None), ("failed", "tools_limit")),
+        (
+            "failed",
+            True,
+            ("permanent", None, "subflow_data_class"),
+            ("refused", "subflow_data_class"),
+        ),
         ("failed", True, (PERSON, "other", MARKER), ("failed", "other")),
         ("timed_out", False, ("run_timeout", None, None), ("failed", "timed_out")),
         ("compensation_failed", True, ("permanent", None, None), ("failed", "compensation_failed")),
@@ -630,19 +873,37 @@ def test_tel_02_outcome_of_a_run(
     assert trace_codes.of_run(ending) == expected
 
 
+def test_tel_02_a_used_up_token_budget_is_a_refusal() -> None:
+    now = dt.datetime.now(dt.UTC)
+    ending = RunEnding(
+        "w", "f", "failed", None, now, now, True, "tools_limit", None, None, budget=True
+    )
+    assert trace_codes.of_run(ending) == ("refused", "tools_limit")
+
+
 def test_tel_02_every_class_flow_names_is_listed() -> None:
-    """A class the worker, flow-control or the planner gives a result by name
-    is one ``error.type`` may carry."""
+    """A class a part of Flow gives a result by name is one ``error.type``
+    may carry."""
     src = Path(trace_codes.__file__).parents[3]
     planner = src / "flow-interpreter/src/papaia_flow_interpreter/planner.py"
-    here = [Path(trace_codes.__file__).with_name(f"{n}.py") for n in ("worker", "control_api")]
+    names = (
+        *("batches", "connection_use", "control_api", "exchange", "input_artifacts"),
+        *("language_model", "notifications", "run_artifacts", "run_context", "state_store"),
+        *("subflows", "webhook_answers", "worker", "workflow_events"),
+    )
+    here = [Path(trace_codes.__file__).with_name(f"{n}.py") for n in names]
+    given = re.compile(
+        r'(?:"class": |_refuse\(|_Refused\(\s*|_fail\(|StepCredentials\(refused=)"([a-z_]+)"'
+    )
     named = {
         name
         for path in (*here, planner)
-        for name in re.findall(r'"class": "([a-z_]+)"', path.read_text(encoding="utf-8"))
+        for name in given.findall(path.read_text(encoding="utf-8"))
     }
-    # A test run is no run and sends no trace.
-    assert named - trace_codes.CLASSES == {"trial_write"}
+    # A test run is no run and sends no trace; the others halt a run before
+    # its step starts.
+    assert named - trace_codes.CLASSES == {"trial_write", "reauth", "identity_revoked"}
+    assert {"subflow_data_class", "state_limit", "read_only", "batch_mode"} <= named
 
 
 def test_tel_06_the_step_of_a_path_is_the_declared_one() -> None:
@@ -668,3 +929,26 @@ def test_tel_06_the_step_of_a_path_is_the_declared_one() -> None:
     assert declared_step(steps, "research[0]/model") == "research"
     assert declared_step(steps, "research[1]/call[2]") == "research"
     assert declared_step(steps, "nobody/start") == "other"
+
+
+def test_tel_06_the_worker_takes_no_name_from_the_configuration() -> None:
+    """Without names from flow-control nothing of the call is named, whatever
+    the rendered configuration holds."""
+    collector = Collector()
+    config = {"server": "erp", "tool": PERSON, "connection": MARKER}
+
+    async def go() -> None:
+        worker = _worker(Control(), collector.http)
+        for kind in ("mcp@1", "erp/mueller@1"):
+            step = _step(kind, refused="unknown_provider")
+            step["call"]["config"] = config
+            await worker.run_step(step)
+        await worker._tracer.flush()
+
+    asyncio.run(go())
+    spans = [s["attributes"] for s in conforming(collector.bodies)]
+    assert [s["flow.step_type"] for s in spans] == ["mcp", "other"]
+    for span in spans:
+        assert span["flow.provider"] == span["flow.action"] == span["gen_ai.tool.name"] == "other"
+    for word in (PERSON, MARKER, "mueller"):
+        assert word not in collector.text

@@ -21,8 +21,9 @@ All notable changes to the papaia Flow add-on bundle.
 - The traces Flow sends to `PAPAIA_FLOW_OTLP_ENDPOINT` are other ones (ADR
   0237): one trace per run with its steps, model and tool calls; every provider
   is the service `flow-provider`; HTTP requests, run numbers and folders are no
-  longer sent. New: `PAPAIA_FLOW_OTLP_SECRET_FILE` for a collector that asks for
-  a sign-in. An endpoint with a user or a secret in the address is refused.
+  longer sent. New: `PAPAIA_FLOW_OTLP_SECRET` for a collector that asks for a
+  sign-in. An endpoint with a user, a query or a fragment is refused; a missing CA or
+  secret file only switches the export off.
 - `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file
   of the run while it hands it to an action (ADR 0228).
 
@@ -36,9 +37,14 @@ All notable changes to the papaia Flow add-on bundle.
 - The command `flow` works in the container `flow-api` without further
   settings: `flow login` with a browser and a code, then `flow provider` and
   `flow link` (ADR 0233). Needs core 1.16.2 for the scope of `flow-cli`.
-- Another module client of the relay: it may call `POST /api/v1/runs` as the
-  person and no other route. It needs the pairing with the audience `flow` (w)
-  that an operator confirms (ADR 0232).
+- Another module client of the relay: it may call `POST /api/v1/runs` and
+  `POST /api/v1/workflows/{name}/signals` as the person and no other route. It
+  needs the pairing with the audience `flow` (w) that an operator confirms
+  (ADR 0232, ADR 0238).
+- The action `send_signal` takes `run_id`: the signal is then for this run of
+  the person only. Whoever sends it handles the answer `409`
+  `FLOW-SIGNAL-NOT-WAITING-YET`, since nothing repeats the action by itself
+  (ADR 0238).
 ### Added
 
 - The action `enrol-provider` and the settings `PAPAIA_FLOW_ENROL_PROVIDERS`

@@ -11,6 +11,7 @@ import base64
 import logging
 import re
 import ssl
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,14 @@ def test_a_child_keeps_the_trace_and_gets_a_new_span() -> None:
     assert child.trace_id == root.trace_id
     assert child.span_id != root.span_id
     assert t.TraceContext.parse(child.header) == child
+
+
+def test_continue_or_start() -> None:
+    given = t.TraceContext.continue_or_start(f"00-{TRACE}-{SPAN}-01")
+    assert given.trace_id == TRACE
+    assert given.span_id != SPAN  # the span of this hop, child of the caller's
+    fresh = t.TraceContext.continue_or_start("nonsense")
+    assert fresh.trace_id != TRACE
 
 
 def _tracer(collector: Collector, **kw: Any) -> t.Tracer:
@@ -210,14 +219,6 @@ def test_the_export_trusts_the_configured_ca_and_no_proxy(
     monkeypatch.setenv("ALL_PROXY", "http://127.0.0.1:9")
     assert asyncio.run(body()) == (1, 0)
     assert paths == [b"/v1/traces"]
-    with pytest.raises(FileNotFoundError):
-        t.from_env(
-            {
-                "FLOW_OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel:4318",
-                "FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE": str(tmp_path / "missing.pem"),
-            },
-            "flow-api",
-        )
 
 
 SECRET = "s3cr3t-" + "x" * 32
@@ -270,22 +271,77 @@ def test_the_secret_signs_in_and_is_never_logged(
         assert sent not in text
 
 
-def test_a_secret_in_the_address_or_a_bad_file_refuses_the_start(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("variable", "content"),
+    [
+        (t.ENV_SECRET, None),  # not there: the collector was removed
+        (t.ENV_SECRET, "short-secret"),
+        (t.ENV_SECRET, "two words " * 5),
+        (t.ENV_SECRET, "ä" * 40),
+        (t.ENV_CERTIFICATE, None),
+        (t.ENV_CERTIFICATE, "no certificate"),
+    ],
+)
+def test_an_unusable_file_of_the_collector_switches_only_the_export_off(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, variable: str, content: str | None
+) -> None:
+    """ADR 0237: Flow starts without its collector and says once why it sends
+    nothing."""
+    file = tmp_path / "file"
+    if content is not None:
+        file.write_text(content, encoding="utf-8")
+    with caplog.at_level(logging.DEBUG):
+        tracer = t.from_env(
+            {t.ENV_ENDPOINT: "https://otel:4318", variable: str(file)}, "flow-worker"
+        )
+    assert tracer.exporter is None
+    (line,) = [r.getMessage() for r in caplog.records if r.name == "papaia.flow.tracing"]
+    assert line.startswith(f"span export is off: {variable}")
+    assert content is None or content not in caplog.text
+
+
+def test_a_secret_in_the_address_refuses_the_start(tmp_path: Path) -> None:
     for endpoint in (f"https://flow:{SECRET}@otel:4318", f"https://{SECRET}@otel:4318"):
         with pytest.raises(ValueError, match=t.ENV_SECRET) as caught:
             t.from_env({t.ENV_ENDPOINT: endpoint}, "flow-api")
         assert SECRET not in str(caught.value)
     file = tmp_path / "secret"
     env = {t.ENV_ENDPOINT: "https://otel:4318", t.ENV_SECRET: str(file)}
-    with pytest.raises(FileNotFoundError):
-        t.from_env(env, "flow-api")
-    for content in ("", "short-secret", "two words " * 5, "ä" * 40):
-        file.write_text(content, encoding="utf-8")
-        with pytest.raises(ValueError, match=t.ENV_SECRET) as caught:
-            t.from_env(env, "flow-api")
-        assert not content or content not in str(caught.value)
+    # An empty file: the collector asks for no sign-in.
+    file.write_text("", encoding="ascii")
+    plain = t.from_env(env, "flow-api").exporter
+    assert plain is not None and "authorization" not in plain.http.headers
     # Without an endpoint nothing is sent and the file is not read.
     assert t.from_env({t.ENV_SECRET: "/missing"}, "flow-api").exporter is None
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://otel:4318?token=ZEBRA7731",
+        "https://otel:4318/?",
+        "https://otel:4318/#ZEBRA7731",
+        "https://otel:ZEBRA7731",
+        "https://[ZEBRA7731",
+        "http://ZEBRA7731",
+    ],
+)
+def test_an_endpoint_that_is_refused_is_not_repeated(endpoint: str) -> None:
+    with pytest.raises(ValueError, match="OTLP endpoint") as caught:
+        t.from_env({t.ENV_ENDPOINT: endpoint}, "flow-api")
+    shown = "".join(traceback.format_exception(caught.value))
+    assert "ZEBRA7731" not in shown.replace(repr(endpoint), "")
+
+
+def test_a_request_holds_at_most_256_spans() -> None:
+    collector = Collector()
+    tracer = _tracer(collector)
+    for _ in range(600):
+        with tracer.span(t.STEP, PARENT):
+            pass
+    assert asyncio.run(tracer.flush()) == 600  # noqa: PLR2004
+    sizes = [len(conforming([body])) for body in collector.bodies]
+    assert sizes == [256, 256, 88]
 
 
 @pytest.mark.parametrize("status", [400, 401, 413, 503])

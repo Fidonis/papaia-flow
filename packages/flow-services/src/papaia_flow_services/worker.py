@@ -497,56 +497,68 @@ class RemoteWorker:
             )
         return work.result()
 
-    async def _traced(self, path: str, step: dict[str, Any], proof: str) -> StepResult:
+    async def _traced(
+        self, path: str, step: dict[str, Any], proof: str, *, fresh: bool = True
+    ) -> StepResult:
         """One attempt as the span ``flow.step`` below the run, and the call
         in it of a model (``chat``) or of a tool a model asked for
         (``execute_tool``) as a span below that (ADR 0237). The provider
         continues the innermost one. What the spans say of the definition
-        comes from flow-control with the claim."""
+        comes from flow-control with the claim. ``fresh``: a step without a
+        trace starts one for the provider."""
         parent = tracing.TraceContext.parse(step.get("traceparent"))
         given = step.get("trace")
         names = given if isinstance(given, dict) else {}
         call = step["call"]
         base = str(call["type"]).split("@", 1)[0]
-        config = call.get("config") or {}
+        # Never from the configuration: it is rendered with data of the run.
+        calls = "/" in base or base == "mcp"
+        provider, action = names.get("provider"), names.get("action")
         attributes: dict[str, Any] = {
             "flow.workflow": names.get("workflow"),
             "flow.step_id": names.get("step_id"),
-            "flow.step_type": base,
+            "flow.step_type": None if "/" in base and not action else base,
             "flow.attempt": call.get("attempt"),
         }
-        tool = effective_type(str(call["type"]), config).split("@", 1)[0]
-        action = _action(tool)
         inner: tuple[str, dict[str, Any]] | None = None
-        if action is not None:
-            attributes |= {"flow.provider": action[0], "flow.action": action[1]}
+        if calls:
+            attributes |= {"flow.provider": provider, "flow.action": action}
             if "tool" in names:
                 inner = (tracing.TOOL, {"gen_ai.tool.name": names["tool"]})
             else:
                 # The step is the call of this one tool and says so itself.
                 attributes |= {
                     "gen_ai.operation.name": tracing.TOOL,
-                    "gen_ai.tool.name": tool,
+                    "gen_ai.tool.name": f"{provider}/{action}" if action else None,
                 }
         elif base in MODEL_TYPES and not step.get("refused"):
             # Refused at the claim: no model is called.
-            inner = (tracing.CHAT, {"gen_ai.request.model": config.get("model")})
+            inner = (tracing.CHAT, {"gen_ai.request.model": names.get("model")})
+
+        # Only flow-control knows that the trace is the run's own; any other
+        # one does not leave Flow, nor does a provider get it to send it on.
+        own = isinstance(given, dict)
+        passed = own or self._tracer.exporter is None
+        if parent is None and not fresh:
+            passed = False
 
         async def execute(context: tracing.TraceContext) -> StepResult:
-            # Without a trace of the run the provider gets none either.
-            header = context.header if parent is not None else None
+            header = context.header if passed else None
             return await self._guarded(
                 path, proof, self._execute({**step, "traceparent": header}, proof)
             )
 
-        with self._tracer.span(tracing.STEP, parent, tracing.CLIENT, attributes) as span:
+        with self._tracer.span(
+            tracing.STEP, parent, tracing.CLIENT, attributes, export=own
+        ) as span:
             if inner is None:
                 result = await execute(span.context)
             else:
                 name, more = inner
                 more["gen_ai.operation.name"] = name
-                above = span.context if parent is not None else None
-                with self._tracer.span(name, above, tracing.CLIENT, more) as called:
+                with self._tracer.span(
+                    name, span.context, tracing.CLIENT, more, export=own and parent is not None
+                ) as called:
                     result = await execute(called.context)
                     self._end(called, result)
             self._end(span, result)
@@ -607,7 +619,7 @@ class RemoteWorker:
                 break
             deadline = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=SYNC_STEP_MAX_S)
             step = {**step, "deadline": deadline.isoformat()}
-            result = await self._traced("compensations/heartbeat", step, proof)
+            result = await self._traced("compensations/heartbeat", step, proof, fresh=False)
             if result.outcome is not Outcome.OK:
                 ok = False
                 break

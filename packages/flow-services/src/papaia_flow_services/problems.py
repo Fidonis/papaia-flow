@@ -152,6 +152,9 @@ STATUS.update(
         "FLOW-RUN-IDENTITY-MISSING": 422,
         # Delegation flow.run and revocation (FL-15, FL-17, D-09).
         "FLOW-DELEGATION-REQUIRED": 409,
+        # A signal for one run, and what a client may send (ADR 0238).
+        "FLOW-SIGNAL-NOT-WAITING-YET": 409,
+        "FLOW-SIGNAL-CLIENT-REFUSED": 403,
         # The silent sign-in of a test run (FL-05, FL-15 exception; ADR 0179).
         "FLOW-TRIAL-SIGN-IN-REQUIRED": 401,
         "FLOW-TRIAL-SIGN-IN-FAILED": 502,

@@ -2,9 +2,12 @@
 
 flow-control knows the definition of a run, so it names what a span may say:
 the workflow, the declared step and the tool a model asked for. It hands the
-names out with the claim, and the worker puts them on its spans. The workflow,
-its steps and its tools in a folder of a single person are named by that person alone
-and nobody else approved them; they are sent as ``other``.
+names out with the claim, and the worker puts them on its spans and adds none
+of its own: a rendered configuration can hold data of the run, also in the name
+of a target. Provider and action are named only as the approved registration
+of the provider lists them, a model only if it has a route. The workflow, its
+steps and its tools in a folder at most one person reaches are named by that
+person alone and nobody else approved them; they are sent as ``other``.
 
 flow-control also sends the root span ``flow.run`` once a run has ended, and a
 ``flow.step`` for each step it executes itself. Both wait in a queue and are
@@ -23,17 +26,20 @@ import functools
 import logging
 import re
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from papaia_flow_contract import tracing
+from papaia_flow_contract.registry import Target
+from papaia_flow_definition.schema import MODEL_TYPES
 from papaia_flow_definition.walk import iter_steps
 from papaia_flow_engine.interface import Claim, RunEnding, RunView
-from papaia_flow_interpreter.executors import Result
+from papaia_flow_interpreter.executors import Call, Result
 from papaia_flow_interpreter.planner import base_type
 from papaia_flow_interpreter.tool_rounds import calls_of
 from papaia_flow_services import trace_codes
+from papaia_flow_services.capability_approval import hashes
 
 log = logging.getLogger("papaia.flow.traces")
 
@@ -91,12 +97,25 @@ def asked_tool(step: dict[str, Any], view: RunView, path: str) -> str | None:
     return name if name in offered else tracing.OTHER
 
 
+def registered(target: Target | None, step_type: str) -> dict[str, str]:
+    """Provider and action of ``step_type`` if the approved registration of
+    the provider lists the action, else nothing: the name may come from the
+    input of the run."""
+    if target is None or step_type not in hashes(target.approved_manifest):
+        return {}
+    provider, _, action = base_type(step_type).partition("/")
+    return {"provider": provider, "action": action}
+
+
 @dataclass
 class RunTraces:
     tracer: tracing.Tracer
     layer: EndingLayer
-    # Whether a single person alone reaches a folder (``AccessStore.private``).
+    # Whether at most one person reaches a folder (``AccessStore.unshared``).
     private: Callable[[str], Awaitable[bool]]
+    # Whether the installation has a route for a model; a step may render the
+    # name of its model with data of the run.
+    routed: Callable[[str], bool] = lambda _model: False
     _queue: deque[Callable[[], Awaitable[None]]] = field(default_factory=deque)
 
     async def _own(self, folder: str) -> bool:
@@ -108,8 +127,11 @@ class RunTraces:
             log.warning("folder of a trace not read: %s", type(exc).__name__)
             return True
 
-    async def names(self, data: dict[str, Any], view: RunView, path: str) -> dict[str, str]:
-        """What the spans of the step at ``path`` say of the definition."""
+    async def names(
+        self, data: dict[str, Any], view: RunView, path: str, action: Mapping[str, str]
+    ) -> dict[str, str]:
+        """What the spans of the step at ``path`` say of the definition, and
+        of the :func:`registered` ``action`` it calls."""
         steps = {str(ref.step.get("id")): ref.step for ref in iter_steps(data)}
         step_id = declared_step(steps, path)
         tool = asked_tool(steps.get(step_id, {}), view, path)
@@ -117,8 +139,30 @@ class RunTraces:
         if tool is not None:
             out["tool"] = tool
         if await self._own(view.folder):
-            return dict.fromkeys(out, tracing.OTHER)
-        return out
+            out = dict.fromkeys(out, tracing.OTHER)
+        return {**out, **action}
+
+    async def handed(  # noqa: PLR0913 - the facts of one call
+        self,
+        data: dict[str, Any],
+        view: RunView,
+        call: Call,
+        *,
+        target: Target | None,
+        kind: str,
+    ) -> dict[str, str]:
+        """The names for a worker. Never an error: a claim does not fail for
+        its trace, its spans then say ``other``."""
+        try:
+            names = await self.names(data, view, call.step_id, registered(target, kind))
+            config = call.config if isinstance(call.config, dict) else {}
+            model = config.get("model")
+            if base_type(call.type) in MODEL_TYPES and self.routed(str(model)):
+                names["model"] = str(model)
+            return names
+        except Exception as exc:  # noqa: BLE001 - see above
+            log.warning("names of a trace not found: %s", type(exc).__name__)
+            return {}
 
     def finished(self, run_id: int) -> None:
         """A run has ended: send its root span soon."""
@@ -134,7 +178,8 @@ class RunTraces:
 
     async def _run(self, run_id: int) -> None:
         ending = await self.layer.ending(run_id)
-        root = tracing.TraceContext.parse(ending.traceparent if ending else None)
+        # Only its own trace: the one of the caller or event never leaves Flow.
+        root = tracing.TraceContext.parse(ending.own_trace if ending else None)
         if ending is None or root is None:
             return
         start, end = _ns(ending.started_at), _ns(ending.finished_at)
@@ -146,10 +191,10 @@ class RunTraces:
 
     async def _step(self, done: OwnStep) -> None:
         claim = done.claim
-        root = tracing.TraceContext.parse(claim.traceparent)
+        root = tracing.TraceContext.parse(claim.own_trace)
         if root is None:
             return
-        names = await self.names(done.data, done.view, claim.step_id)
+        names = await self.names(done.data, done.view, claim.step_id, {})
         span = tracing.Span(
             tracing.STEP,
             root.child(),

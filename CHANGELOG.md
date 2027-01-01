@@ -12,15 +12,24 @@ file mirrors the published releases.
 
 ### Added
 
-- A run is one trace: with an OTLP endpoint set, Flow sends the run, its steps, its
+- With an OTLP endpoint set, a run is one trace: Flow sends the run, its steps, its
   model and tool calls and the actions of its providers with model, tokens,
   duration, outcome and error code, after the trace contract of the telemetry
-  add-on (ADR 0237). Every run has a random trace id of its own instead of the
-  one of its caller or event. HTTP requests, run numbers and folders are no longer
-  sent, and names from a folder only one person reaches are sent as `other`.
+  add-on (ADR 0237). **Breaking for a collector that reads the spans today:** the
+  run has a random trace of its own instead of the one of its caller or event;
+  HTTP requests, run numbers and folders are no longer sent; fields have other
+  names. Names from a folder at most one person reaches are sent as `other`.
   `FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE` holds the secret for a collector that
-  asks for a sign-in; an endpoint with a user or a secret in the address is
-  refused. Without an endpoint nothing is sent, as before.
+  asks for a sign-in. An endpoint with a user, a query or a fragment is refused;
+  a missing CA or secret file only switches the export off. Without an endpoint
+  everything stays as it was.
+- A signal can name the run it is for: `run_id` on
+  `POST /api/v1/workflows/{name}/signals` wakes only that run of the caller, or
+  the run that continues it, and the answer says `delivered`, `gone` or, as
+  `409 FLOW-SIGNAL-NOT-WAITING-YET`, that the run does not wait yet; the same
+  idempotency key may then be used again. `papaia-messenger-gate` may call the
+  route through the relay, with one signal name, a named run and no payload
+  (ADR 0238, addendum to ADR 0232).
 - `flow person export` and `flow person erase`: the data protection officer gives
   out or erases what Flow holds about a person. `erase` shows what it found, asks
   for the person, and says at the end what is left to do, what stays and for how

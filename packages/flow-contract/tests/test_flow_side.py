@@ -486,9 +486,10 @@ def test_unreferenced_uploads_expire_after_24_hours() -> None:
     assert limits.ARTIFACT_UNREFERENCED_TTL_S == 24 * 3600
 
 
-def test_a_trigger_run_has_a_trace_of_its_own(dsn: str) -> None:  # noqa: F811
-    # OP-29 (ADR 0237): also for an event with the CloudEvents attribute
-    # `traceparent`; two runs it starts would share its trace.
+def test_a_trigger_run_continues_the_trace_of_its_event(dsn: str) -> None:  # noqa: F811
+    # OP-29, B-20 (ADR 0081): an event with the CloudEvents attribute
+    # `traceparent` starts a run in the same trace; without one, or with an
+    # invalid one, the run starts a trace of its own.
     trace = "4bf92f3577b34da6a3ce929d0e0e4736"
     given = f"00-{trace}-00f067aa0ba902b7-01"
 
@@ -504,7 +505,8 @@ def test_a_trigger_run_has_a_trace_of_its_own(dsn: str) -> None:  # noqa: F811
                 view = await c.env.layer.run(summary.run_id)
                 assert view.traceparent is not None
                 found[view.input["id"]] = view.traceparent
-            assert trace not in found["1"]
+            assert found["1"].split("-")[1] == trace
+            assert found["1"] != given  # a child span of the span of the event
             assert len({v.split("-")[1] for v in found.values()}) == 3  # noqa: PLR2004
 
     run(body())

@@ -43,10 +43,15 @@ CLASSES = (
             "answer_off",
             "artifact_failed",
             "artifact_not_of_run",
+            "artifact_not_text",
+            "artifact_too_large",
             "artifact_unavailable",
             "batch_failed",
             "batch_frame_too_large",
+            "batch_inline_limit",
+            "batch_mode",
             "batch_start_failed",
+            "batch_too_large",
             "batch_unavailable",
             "batch_unknown",
             "class_exceeded",
@@ -64,14 +69,22 @@ CLASSES = (
             "notify_failed",
             "notify_undeliverable",
             "provider_unavailable",
+            "read_only",
             "repeat_limit",
+            "run_context",
             "run_timeout",
+            "state_limit",
             "state_unavailable",
+            "subflow_data_class",
             "subflow_failed",
+            "subflow_identity",
+            "subflow_mode",
             "subflow_start_unknown",
             "subflow_unavailable",
             "subflow_unresolved",
             "timeout",
+            "token",
+            "token_unavailable",
             "tools_limit",
             "unapproved",
             "unexpected_state",
@@ -91,6 +104,7 @@ _REFUSED_CLASSES = frozenset(
         "model_class",
         # The routing of the installation keeps the class from this location.
         "model_route_forbidden",
+        "subflow_data_class",
     }
 )
 _REFUSED_CODES = frozenset(
@@ -138,4 +152,4 @@ def of_run(ending: RunEnding) -> tuple[str, str]:
     if not ending.failed:
         return STOPPED, "cancelled"
     found, refused = _error(ending.error_code, ending.step_class, ending.error_class)
-    return REFUSED if refused else FAILED, found
+    return REFUSED if refused or ending.budget else FAILED, found

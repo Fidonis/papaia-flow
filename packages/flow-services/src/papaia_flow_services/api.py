@@ -26,6 +26,7 @@ import enum
 import functools
 import hashlib
 import json
+import logging
 import re
 import secrets
 import uuid
@@ -54,6 +55,7 @@ from papaia_flow_access.model import (
 )
 from papaia_flow_access.model import Principal as AccessPrincipal
 from papaia_flow_access.simulate import what_may
+from papaia_flow_contract import tracing
 from papaia_flow_contract.admin import Catalog, NotFoundError
 from papaia_flow_contract.answer import SafeApp
 from papaia_flow_contract_core.key_set import KeysUnavailableError
@@ -214,6 +216,7 @@ from papaia_flow_services.tasks import (
 from papaia_flow_services.tasks import summary as task_summary
 from papaia_flow_services.versions import Versions, note_and_label, run_key
 
+log = logging.getLogger(__name__)
 PREFIX = "/api/v1"
 VERSION = "0.3.0"
 BODY_MAX_BYTES = 1024 * 1024 + 64 * 1024
@@ -786,6 +789,8 @@ OPERATIONS: tuple[Op, ...] = (
             signal={"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"},
             correlation={"type": "string", "minLength": 1, "maxLength": 512},
             payload={"type": "object"},
+            # Only this run of the caller, or the run that continues it (ADR 0238).
+            run_id={"type": "integer", "minimum": 1, "maximum": 2**63 - 1},
         ),
     ),
     Op(
@@ -2141,6 +2146,14 @@ def _str(body: dict[str, Any], name: str, required: bool = True) -> str | None:
     return value
 
 
+def _run_number(value: Any) -> int:
+    """A run id from a body: a whole number of the database, never a boolean
+    or a fraction that would become another run."""
+    if type(value) is not int or not 0 < value < 2**63:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "run_id must be a whole number from 1")
+    return value
+
+
 def _older_than(value: str | None) -> int | None:
     """``before``: the id of a run, or None."""
     number = _int(value, "before")
@@ -3464,6 +3477,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def _start(self, call: Call, start: RunStart) -> Any:
         args = start_args(start)
+        # OP-29: the run continues the trace of the request that starts it.
+        span = tracing.current()
+        if start.traceparent is None and span is not None:
+            args["start"]["traceparent"] = span.header
         if start.run_mode == "caller":
             # The session token goes to flow-control over mTLS and is kept
             # nowhere here (SE-39 a); a service identity cannot start it.
@@ -3884,8 +3901,15 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def signal_workflow(self, call: Call) -> tuple[int, Any]:
         """A signal from a form or a system (FA-35, ADR 0095): it wakes only
-        runs of this workflow, and only who may start the workflow sends it."""
+        runs of this workflow, and only who may start the workflow sends it.
+        What a client may send here is its rule (``relay_routes.SIGNAL_RULES``)."""
+        signal = str(_str(call.body, "signal"))
+        refusal = relay_routes.signal_rule(call.principal.azp).refusal(signal, call.body)
+        if refusal is not None:
+            raise ApiError("FLOW-SIGNAL-CLIENT-REFUSED", refusal)
         name = call.params["name"]
+        if "run_id" in call.body:
+            return await self._signal_run(call, name, _run_number(call.body["run_id"]))
         dep = await self.deployments.active(name)
         if dep is None:
             raise ApiError("FLOW-API-NOT-FOUND")
@@ -3896,6 +3920,38 @@ class FlowApi(NotificationApi, DeadLettersApi):
             "signal": str(_str(call.body, "signal")),
             "correlation": str(_str(call.body, "correlation")),
             "payload": call.body.get("payload", {}),
+        }
+        return 200, await self.control.send("signal", args, call.command)
+
+    async def _signal_run(self, call: Call, name: str, run_id: int) -> tuple[int, Any]:
+        """A signal for one run of the caller (ADR 0238). The run decides
+        before the workflow does: a run that is not hers, does not exist or
+        has ended is ``gone``, whether or not there is such a workflow, so the
+        answer tells nothing about runs or workflows of others. Only a signal
+        that wakes goes to flow-control and into the governance chain."""
+        signal, correlation = str(_str(call.body, "signal")), str(_str(call.body, "correlation"))
+        person = call.principal.person_id
+        target = await self.layer.signal_target(
+            run_id, signal, correlation, workflow=name, person=person
+        )
+        if target is None:
+            log.info("signal for one run: gone")
+            return 200, {"workflow": name, "signal": signal, "woken": [], "result": "gone"}
+        # A switched-off workflow finishes its runs: the folder is the run's then.
+        dep = await self.deployments.active(name)
+        place = self._wf(dep["folder"] if dep is not None else target.folder, name)
+        call.guard.visible(Action.VIEW_WORKFLOW, place)
+        call.guard.require(Action.START_WORKFLOW, place)
+        if not target.waiting:
+            log.info("signal for one run: not_waiting_yet")
+            raise ApiError("FLOW-SIGNAL-NOT-WAITING-YET", result="not_waiting_yet")
+        args = {
+            "workflow": name,
+            "signal": signal,
+            "correlation": correlation,
+            "payload": call.body.get("payload", {}),
+            "run_id": target.run_id,
+            "person": person,
         }
         return 200, await self.control.send("signal", args, call.command)
 
@@ -4907,6 +4963,9 @@ class FlowApi(NotificationApi, DeadLettersApi):
         a run that keeps what succeeded; the rights of the steps that run
         are checked when they run, as in any run."""
         args: dict[str, Any] = {"run_id": view.run_id, "started_by": call.principal.person_id}
+        span = tracing.current()
+        if span is not None:
+            args["traceparent"] = span.header
         if view.run_mode == "caller":
             if call.principal.service or not call.principal.person_id:
                 raise ApiError("FLOW-IDENTITY-SUBJECT-REFUSED", "no_person")

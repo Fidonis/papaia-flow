@@ -869,6 +869,16 @@
   "cause": "then: reject beendet die Aufgabe mit dem Ergebnis reject oder rejected; ein späterer Schritt sähe einen Wert, den er nicht erwartet.",
   "next": "Ergänzen Sie reject oder rejected in outcomes oder verwenden Sie then: cancel."
  },
+ "FLOW-SIGNAL-NOT-WAITING-YET": {
+  "text": "Der Lauf wartet noch nicht auf dieses Signal.",
+  "cause": "Der Lauf ist auf dem Weg zu dem Schritt, der wartet, oder er ist angehalten. Es wurde nichts geändert, und das Signal wurde nicht aufgehoben.",
+  "next": "Dasselbe Signal später noch einmal senden; derselbe Idempotenzschlüssel darf verwendet werden."
+ },
+ "FLOW-SIGNAL-CLIENT-REFUSED": {
+  "text": "Dieser Client darf dieses Signal nicht senden.",
+  "cause": "Der Client darf nur bestimmte Signale senden, für einen Lauf, den er nennt, und ohne Inhalt.",
+  "next": "Senden, was der Vertrag des Wegs für Signale diesem Client erlaubt (contract/relay-routes.yaml)."
+ },
  "FLOW-SIGNAL-UNKNOWN": {
   "text": "Ein Auslöser sendet ein Signal, auf das kein Schritt wartet.",
   "cause": "Ein Ereignis dieses Auslösers würde nichts wecken: Kein wait_signal-Schritt des Workflows hat diesen Signalnamen.",

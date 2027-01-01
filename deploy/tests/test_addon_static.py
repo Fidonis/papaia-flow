@@ -197,7 +197,10 @@ def test_env_prompts_are_documented_and_secrets_generated() -> None:
     assert set(MANIFEST["env_prompts"]) <= ENV_KEYS
     text = (ADDON / ".env.example").read_text()
     for var, prompt in MANIFEST["env_prompts"].items():
-        if prompt.get("secret"):
+        if prompt.get("secret") and prompt.get("optional"):
+            # Issued elsewhere and not needed: empty, never generated.
+            assert re.search(rf"^{var}=$", text, re.M), var
+        elif prompt.get("secret"):
             assert re.search(rf"^{var}=GENERATE_", text, re.M), var
 
 

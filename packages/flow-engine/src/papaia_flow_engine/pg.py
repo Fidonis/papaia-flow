@@ -63,6 +63,7 @@ from papaia_flow_engine.interface import (
     RunStart,
     RunSummary,
     RunView,
+    SignalTarget,
     StepPlan,
     StepRecord,
     StepView,
@@ -102,6 +103,22 @@ _ERROR_CODE = re.compile(r"FLOW-[A-Z0-9]+(?:-[A-Z0-9]+)+")
 _ERROR_CODE_OTHER = "other"
 
 
+# A run of the workflow $4 the person $5 started; a run that acts as a person
+# acts as this one (ADR 0238).
+_RUN_OF_PERSON = (
+    "r.workflow = $4 AND r.started_by = $5"
+    " AND (r.identity_kind IS DISTINCT FROM 'person' OR r.subject = $5)"
+)
+# The run waits for the signal $2, alone or as one of several, with the
+# correlation $3.
+_WAITS_FOR = (
+    "r.wait_reason = 'signal'"
+    " AND r.steps -> r.position -> 'config' ->> 'correlation' = $3"
+    " AND (r.steps -> r.position -> 'config' ->> 'signal' = $2"
+    "  OR r.steps -> r.position -> 'config' -> 'signals' ? $2)"
+)
+
+
 @dataclass(frozen=True)
 class _Seed:
     """The step records a continued run starts with (ADR 0116)."""
@@ -127,6 +144,7 @@ class _Run:
     planned: bool = False
     concurrency_key: str | None = None
     traceparent: str | None = None
+    own_trace: str | None = None
     origin_run: int | None = None
 
     @property
@@ -185,10 +203,9 @@ _BY_ITSELF = (
 )
 
 
-def new_trace() -> str:
-    """The trace of a new run (ADR 0237): a random trace id and the id of its
-    root span, never those of a caller or an event. Two runs one event starts
-    have two traces."""
+def _new_trace() -> str:
+    """A random trace id and the id of the root span of a run, never those of
+    a caller or an event: two runs of one event would share them (ADR 0237)."""
     return f"00-{secrets.token_hex(16)}-{secrets.token_hex(8)}-01"
 
 
@@ -238,6 +255,8 @@ class PgExecutionLayer:
         # by a transaction are kept under its connection until then.
         self.on_finished: FinishedForward | None = None
         self._ended: dict[int, list[int]] = {}
+        # Whether runs get a trace of their own: only with an OTLP endpoint.
+        self.own_traces = False
 
     # -- transaction and helpers ----------------------------------------------
 
@@ -276,7 +295,8 @@ class PgExecutionLayer:
         row = await con.fetchrow(
             "SELECT run_id, workflow, folder, state, position, wait_reason, steps,"
             " compensation_pending, compensated, finished_at, planned, concurrency_key,"
-            " traceparent, origin_run FROM flow_exec.runs WHERE run_id = $1 FOR UPDATE",
+            " traceparent, own_trace, origin_run FROM flow_exec.runs WHERE run_id = $1"
+            " FOR UPDATE",
             run_id,
         )
         if row is None:
@@ -296,8 +316,20 @@ class PgExecutionLayer:
             planned=row["planned"],
             concurrency_key=row["concurrency_key"],
             traceparent=row["traceparent"],
+            own_trace=row["own_trace"],
             origin_run=row["origin_run"],
         )
+
+    async def _own_trace(self, con: asyncpg.Connection, run: _Run) -> None:
+        """Give ``run`` its own trace if it was created without an OTLP
+        endpoint. Once drawn it stays, whoever claims the next step."""
+        if self.own_traces and run.own_trace is None:
+            run.own_trace = _new_trace()
+            await con.execute(
+                "UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1",
+                run.run_id,
+                run.own_trace,
+            )
 
     @staticmethod
     async def _failure(con: asyncpg.Connection, run: _Run, step_id: str | None, error: Any) -> None:
@@ -697,17 +729,15 @@ class PgExecutionLayer:
         async with self._tx() as con:
             await con.execute("SELECT set_config('flow_exec.cause', 'created', true)")
             run_id: int = await con.fetchval(
-                "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, deadline,"
-                " traceparent)"
+                "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, deadline)"
                 " VALUES ($1, $2, $3, $4, CASE WHEN $5::float8 IS NULL THEN NULL"
-                "  ELSE clock_timestamp() + make_interval(secs => $5::float8) END, $6)"
+                "  ELSE clock_timestamp() + make_interval(secs => $5::float8) END)"
                 " RETURNING run_id",
                 plan.workflow,
                 plan.folder,
                 plan.deployment_digest,
                 [s.to_json() for s in plan.steps],
                 plan.run_timeout_s,
-                new_trace(),
             )
             await con.executemany(
                 "INSERT INTO flow_exec.step_states (run_id, idx) VALUES ($1, $2)",
@@ -835,11 +865,11 @@ class PgExecutionLayer:
             " planned, input, concurrency_key, concurrency_max, admitted, trigger_event,"
             " started_by, run_mode, start_key, traceparent, live_key, retry_of, origin_run,"
             " plan_time, position, trigger_kind, identity_kind, subject, initiator_azp,"
-            " initiator_sub, correlation_id)"
+            " initiator_sub, correlation_id, own_trace)"
             " VALUES ($1, $2, $3, $14::jsonb, CASE WHEN $4::float8 IS NULL THEN NULL"
             "  ELSE clock_timestamp() + make_interval(secs => $4::float8) END,"
             " true, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $18, $19,"
-            " $20, $21, $22, $23, $24, $25)"
+            " $20, $21, $22, $23, $24, $25, $26)"
             " RETURNING run_id",
             start.workflow,
             start.folder,
@@ -853,7 +883,7 @@ class PgExecutionLayer:
             start.started_by,
             start.run_mode,
             start.start_key,
-            new_trace(),
+            start.traceparent,
             seed.plans if seed else [],
             start.live_key,
             seed.retry_of if seed else None,
@@ -866,6 +896,7 @@ class PgExecutionLayer:
             identity.initiator_azp,
             identity.initiator_sub,
             start.correlation_id,
+            _new_trace() if self.own_traces else None,
         )
         if seed is not None:
             # The records of the earlier attempt: succeeded, with the
@@ -884,7 +915,9 @@ class PgExecutionLayer:
         )
         return run_id, admitted
 
-    async def resume(self, run_id: int, *, started_by: str = "") -> int:
+    async def resume(
+        self, run_id: int, *, started_by: str = "", traceparent: str | None = None
+    ) -> int:
         """Continue a finished run at its first failed step (AR-30, ADR 0116).
 
         A new run of the same deployment starts with every step record of
@@ -898,7 +931,7 @@ class PgExecutionLayer:
             raise InvalidTransitionError("planned runs need a planner")
         planned: list[int] = []
         try:
-            return await self._resume(run_id, planned, started_by)
+            return await self._resume(run_id, planned, started_by, traceparent)
         except Exception:
             # The new run is rolled back; what the planner kept for it
             # outside the transaction would stay behind.
@@ -908,7 +941,9 @@ class PgExecutionLayer:
                     await forget(gone)
             raise
 
-    async def _resume(self, run_id: int, planned: list[int], started_by: str) -> int:
+    async def _resume(
+        self, run_id: int, planned: list[int], started_by: str, traceparent: str | None
+    ) -> int:
         assert self._planner is not None  # noqa: S101 - checked by resume
         key = f"resume:{run_id}"
         async with self._tx() as con:
@@ -963,6 +998,7 @@ class PgExecutionLayer:
                 started_by=started_by,
                 run_mode=row["run_mode"],
                 start_key=key,
+                traceparent=traceparent,
                 live_key=live_key,
                 identity=_continued_identity(row, started_by),
             )
@@ -1108,6 +1144,7 @@ class PgExecutionLayer:
 
     async def _lease(self, con: asyncpg.Connection, run: _Run, worker: str) -> Claim:
         step = run.step
+        await self._own_trace(con, run)
         row = await con.fetchrow(
             "WITH s AS (UPDATE flow_exec.step_states SET status = 'claimed',"
             "  attempts = attempts + 1 WHERE run_id = $1 AND idx = $2 RETURNING attempts)"
@@ -1135,6 +1172,7 @@ class PgExecutionLayer:
             deadline=row["deadline"],
             plan=step,
             traceparent=run.traceparent,
+            own_trace=run.own_trace,
             origin_run=run.origin_run,
         )
 
@@ -1369,12 +1407,58 @@ class PgExecutionLayer:
             await self._step_set(con, run, "output = $3", output)
             await self._step_done(con, run, "approve" if kind == "approval" else "signal")
 
+    async def signal_target(
+        self, run_id: int, name: str, correlation: str, *, workflow: str, person: str
+    ) -> SignalTarget | None:
+        """The run a signal of ``person`` for the run ``run_id`` may still
+        reach (ADR 0238); changes nothing. A run continued at its failed step
+        has a new id, so the last run that continues ``run_id`` stands for it.
+
+        None for every reason alike: no such run, a run of another person or
+        workflow, a run that ended, one whose person was revoked, and one
+        whose wait with this correlation was answered."""
+        if not person:
+            return None
+        row = await self._pool.fetchrow(
+            "WITH RECURSIVE chain AS ("  # noqa: S608 - fixed fragments
+            "  SELECT run_id FROM flow_exec.runs r WHERE run_id = $1"
+            f"   AND {_RUN_OF_PERSON}"
+            "  UNION ALL SELECT n.run_id FROM chain"
+            "   JOIN flow_exec.runs n ON n.retry_of = chain.run_id AND n.run_id > chain.run_id)"
+            " SELECT r.run_id, r.folder,"
+            f"  coalesce(r.state = 'waiting' AND {_WAITS_FOR}, false) AS waiting"
+            " FROM flow_exec.runs r WHERE r.run_id = (SELECT max(run_id) FROM chain)"
+            f" AND {_RUN_OF_PERSON} AND r.finished_at IS NULL AND r.identity_revoked_at IS NULL"
+            " AND r.state NOT IN ('failed', 'cancelled', 'compensating')"
+            " AND NOT EXISTS (SELECT 1 FROM flow_exec.step_states s"
+            "  WHERE s.run_id = r.run_id AND s.status = 'succeeded' AND s.idx <> r.position"
+            "  AND r.steps -> s.idx ->> 'wait' = 'signal'"
+            "  AND r.steps -> s.idx -> 'config' ->> 'correlation' = $3"
+            "  AND (r.steps -> s.idx -> 'config' ->> 'signal' = $2"
+            "   OR r.steps -> s.idx -> 'config' -> 'signals' ? $2))",
+            run_id,
+            name,
+            correlation,
+            workflow,
+            person,
+        )
+        return None if row is None else SignalTarget(row["run_id"], row["folder"], row["waiting"])
+
     async def deliver_signal(
-        self, name: str, correlation: str, payload: Any = None, workflow: str | None = None
+        self,
+        name: str,
+        correlation: str,
+        payload: Any = None,
+        workflow: str | None = None,
+        *,
+        run_id: int | None = None,
+        person: str | None = None,
     ) -> list[int]:
         """Wake exactly the runs waiting for ``name`` with this correlation
         (FA-35). With ``workflow`` only runs of that workflow: a signal from
-        outside never wakes a run of another workflow (ADR 0095)."""
+        outside never wakes a run of another workflow (ADR 0095). With
+        ``run_id`` and ``person`` only that run, and only if it is a run of
+        the person (ADR 0238)."""
         async with self._tx() as con:
             rows = await con.fetch(
                 "SELECT r.run_id FROM flow_exec.queue q JOIN flow_exec.runs r USING (run_id)"
@@ -1385,10 +1469,14 @@ class PgExecutionLayer:
                 "   AND r.steps -> r.position -> 'config' -> 'signals' ? $1))"
                 " AND r.steps -> r.position -> 'config' ->> 'correlation' = $2"
                 " AND ($3::text IS NULL OR r.workflow = $3)"
+                " AND ($4::bigint IS NULL OR (r.run_id = $4 AND r.started_by = $5"
+                "  AND (r.identity_kind IS DISTINCT FROM 'person' OR r.subject = $5)))"
                 " ORDER BY r.run_id FOR UPDATE OF q",
                 name,
                 correlation,
                 workflow,
+                run_id,
+                person,
             )
             woken = []
             for row in rows:
@@ -1941,6 +2029,7 @@ class PgExecutionLayer:
                     self._lease_span,
                 )
                 assert lease is not None  # noqa: S101 - the row is locked by this transaction
+                await self._own_trace(con, run)
                 return CompensationClaim(
                     run_id=run.run_id,
                     path=path,
@@ -2118,6 +2207,7 @@ class PgExecutionLayer:
             erased_at=row["erased_at"],
             restricted=row["restricted"],
             traceparent=row["traceparent"],
+            own_trace=row["own_trace"],
             retry_of=row["retry_of"],
             origin_run=row["origin_run"],
             failed_step=row["failed_step"],
@@ -2135,7 +2225,7 @@ class PgExecutionLayer:
     async def ending(self, run_id: int) -> RunEnding | None:
         """How run ``run_id`` ended; None for one that goes on or is gone."""
         row = await self._pool.fetchrow(
-            "SELECT r.workflow, r.folder, r.state, r.traceparent, r.created_at AS started_at,"
+            "SELECT r.workflow, r.folder, r.state, r.own_trace, r.created_at AS started_at,"
             " r.finished_at, r.error_class, r.error_code,"
             # A hold leaves an error at a run that did not fail, so the
             # journal decides.
@@ -2144,7 +2234,9 @@ class PgExecutionLayer:
             " (SELECT s.error #>> '{detail,class}' FROM flow_exec.step_states s"
             "  WHERE s.run_id = r.run_id AND s.status = 'failed'"
             "  AND r.steps -> s.idx ->> 'id' = r.failed_step"
-            "  ORDER BY s.idx DESC LIMIT 1) AS step_class"
+            "  ORDER BY s.idx DESC LIMIT 1) AS step_class,"
+            " coalesce(r.error_class = 'tools_limit'"
+            "  AND r.output #> '{error,detail,max_total_tokens}' IS NOT NULL, false) AS budget"
             " FROM flow_exec.runs r WHERE r.run_id = $1 AND r.finished_at IS NOT NULL",
             run_id,
         )

@@ -20,8 +20,9 @@ its environment:
     Flow at the collector (ADR 0237).
 
 :class:`HttpTelemetry` counts the requests of an ASGI app by status class
-(the SLI "accepted without 5xx" of OP-76). Requests are no spans: a trace
-shows the steps of a run, not the use of pages (ADR 0237).
+(the SLI "accepted without 5xx" of OP-76) and gives each request a trace
+context, continuing a valid ``traceparent`` of the caller. Requests are no
+spans: a trace shows the steps of a run, not the use of pages (ADR 0237).
 """
 
 from __future__ import annotations
@@ -240,6 +241,8 @@ class HttpTelemetry:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        headers = dict(scope.get("headers") or [])
+        given = headers.get(tracing.HEADER.encode(), b"").decode("latin-1")
         status = 500
         started = time.monotonic()
 
@@ -249,9 +252,11 @@ class HttpTelemetry:
                 status = int(message["status"])
             await send(message)
 
+        token = tracing.use(tracing.TraceContext.continue_or_start(given))
         try:
             await self.app(scope, receive, capture)
         finally:
+            tracing.reset(token)
             service = self.telemetry.service
             took = time.monotonic() - started
             self.requests.inc(service=service, code_class=_code_class(status))

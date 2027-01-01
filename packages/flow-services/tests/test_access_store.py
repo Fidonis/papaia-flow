@@ -208,6 +208,49 @@ def test_principal_gets_its_own_bindings_only(dsn: str) -> None:  # noqa: F811
     go(dsn, body)
 
 
+def test_a_folder_is_unshared_while_at_most_one_person_reaches_it(
+    dsn: str,  # noqa: F811
+) -> None:
+    """ADR 0237: names of such a folder do not leave Flow, also when nobody is
+    bound to it any more; ``private`` keeps its narrower meaning."""
+
+    async def body(s: AccessStore) -> None:
+        async def seen() -> tuple[bool, bool]:
+            return await s.unshared("/fin/own", "prod"), await s.private("/fin/own", "prod")
+
+        async def bound(kind: str, subject: str, folder: str) -> None:
+            # Straight into the table: the rules on owners are not the point.
+            await s.pool.execute(
+                "INSERT INTO flow_access.bindings"
+                " (kind, subject, folder, role, environment, created_by)"
+                " VALUES ($1, $2, $3, 'viewer', 'prod', 'P-1')",
+                kind,
+                subject,
+                folder,
+            )
+
+        await s.create_folder("/fin", actor="P-1")
+        await s.create_folder("/fin/own", actor="P-1")
+        await bound("group", "/admins", "/")
+        assert await seen() == (True, False)  # nobody is bound
+        await bound("person", "P-2", "/fin/own")
+        assert await seen() == (True, True)
+        await bound("service", "svc-ci", "/fin")
+        assert await seen() == (True, False)
+        await bound("group", "/fin", "/fin")
+        assert await seen() == (False, False)
+        await s.pool.execute(
+            "UPDATE flow_access.bindings SET revoked_at = now(), revoked_by = 'P-1'"
+            " WHERE folder <> '/'"
+        )
+        assert await seen() == (True, False)  # every right was taken back
+        await bound("person", "P-2", "/fin/own")
+        await bound("person", "P-3", "/fin")
+        assert await seen() == (False, False)
+
+    go(dsn, body)
+
+
 def test_revocation_takes_effect_on_the_next_load(dsn: str) -> None:  # noqa: F811
     async def body(s: AccessStore) -> None:
         await s.create_folder("/fin", actor="P-1")

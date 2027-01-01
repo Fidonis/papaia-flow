@@ -45,6 +45,7 @@ from typing import Any, Protocol
 
 import asyncpg
 
+from papaia_flow_contract import tracing
 from papaia_flow_engine.interface import ConcurrencyLimitError, RunStart
 from papaia_flow_engine.run_identity import (
     OWNER_DELEGATION_MISSING,
@@ -213,6 +214,11 @@ class Consumer:
             input=row["envelope"],
             run_timeout_s=self.run_timeout_s,
             trigger_event=row["seq"],
+            # OP-29: a trigger run continues the trace of its event (the
+            # CloudEvents attribute `traceparent`), else it starts one.
+            traceparent=tracing.TraceContext.continue_or_start(
+                _traceparent(row["envelope"])
+            ).header,
             live_key=live_key,
             run_mode="owner" if owner else "service",
             started_by=identity.subject if owner else "",
@@ -223,3 +229,10 @@ class Consumer:
             return await self.starter.start(start)
         except ConcurrencyLimitError:
             return None
+
+
+def _traceparent(envelope: object) -> str | None:
+    if isinstance(envelope, dict):
+        value = envelope.get(tracing.HEADER)
+        return value if isinstance(value, str) else None
+    return None
