@@ -644,7 +644,7 @@ def test_tel_10_administrators_set_the_modes_and_each_change_is_audited(
             bodies = [x["body"] for x in rows]
             entries = [b if isinstance(b, dict) else json.loads(b) for b in bodies]
             done = [e for e in entries if e["detail"].get("phase") == "done"]
-            assert [e["object_id"] for e in done] == ["workflow:hello=off", "installation=off"]
+            assert [e["object"] for e in done] == ["workflow:hello=off", "installation=off"]
 
     run(body())
 
