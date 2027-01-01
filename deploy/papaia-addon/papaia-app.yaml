@@ -367,7 +367,7 @@ env_prompts:
 
   PAPAIA_FLOW_RATINGS_SECRET:
     label: "Secret of Flow for ratings (optional)"
-    hint: "The telemetry add-on issues it for ratings of results; another one than the secret of the collector; empty for no ratings (ADR 0245)"
+    hint: "The telemetry add-on issues it for ratings, another one than that of the collector; empty for no ratings (ADR 0245)"
     secret: true
     optional: true
     pattern: "^([A-Za-z0-9_-]{32,128})?$"
