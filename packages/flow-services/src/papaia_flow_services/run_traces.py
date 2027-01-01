@@ -225,10 +225,13 @@ class RunTraces:
 
     async def run(self, stop: asyncio.Event) -> None:
         async def work() -> None:
-            while not stop.is_set():
+            # At least once, also when the process ends before this begins.
+            while True:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), EVERY_S)
                 await self.collect()
+                if stop.is_set():
+                    break
             # The tracer may have sent its last batch before.
             await self.tracer.flush()
 

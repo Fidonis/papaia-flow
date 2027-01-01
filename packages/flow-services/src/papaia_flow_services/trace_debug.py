@@ -336,13 +336,16 @@ async def appointer(
 
 async def independent(con: asyncpg.Connection, row: asyncpg.Record, person: str) -> bool:
     """Whether ``person`` was data protection officer before the request and was
-    not made one by the person who asked. Else one person could name the second."""
+    not made one by the person who asked, nor by who named that person the deputy.
+    Else one person could stand behind both."""
     found: bool = await con.fetchval(
         "SELECT EXISTS (SELECT 1 FROM flow_access.designations WHERE kind = 'dpo'"
-        " AND person = $1 AND revoked_at IS NULL AND created_at < $2 AND created_by <> $3)",
+        " AND person = $1 AND revoked_at IS NULL AND created_at < $2"
+        " AND created_by <> $3 AND created_by IS DISTINCT FROM $4)",
         person,
         row["created_at"],
         row["requested_by"],
+        row["appointed_by"],
     )
     return found
 

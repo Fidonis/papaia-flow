@@ -327,6 +327,23 @@ def test_tel_15_who_named_the_deputy_does_not_release_their_request(
     run(body())
 
 
+def test_tel_15_one_person_does_not_name_both_sides(dsn: str) -> None:  # noqa: F811
+    """P-adm names the deputy who asks and the officer who releases, both before
+    the request."""
+
+    async def body() -> None:
+        async with rigged(dsn, "on") as d:
+            await Deputies(d.r.env.pool).set("hello", "P-dep", actor="P-adm")
+            await d.r.api.access.designate("dpo", "P-new", "/", actor="P-adm")
+            number = (await d.ask(*OWNER, sub="dep")).json()["id"]
+            answer = await d.approve(number, "flow-user", sub="new")
+            assert (answer.status_code, answer.json()["code"]) == (403, trace_debug.DESIGNATION)
+            # An officer somebody else designated is independent of both.
+            assert (await d.approve(number, "flow-user", sub="dpo")).status_code == 200
+
+    run(body())
+
+
 def test_tel_15_nobody_makes_themselves_responsible(dsn: str) -> None:  # noqa: F811
     """A deputy who named themselves asks for nothing; the owner is who saved the
     first version, also after others saved later ones."""

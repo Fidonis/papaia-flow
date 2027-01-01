@@ -500,10 +500,13 @@ class Tracer:
         also of a full queue no longer than :data:`END_S`."""
 
         async def work() -> None:
-            while not stop.is_set():
+            # At least once, also when the process ends before this begins.
+            while True:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), every_s)
                 await self.flush()
+                if stop.is_set():
+                    return
 
         await until_ended(stop, work())
 

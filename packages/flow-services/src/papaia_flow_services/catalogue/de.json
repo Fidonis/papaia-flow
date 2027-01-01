@@ -1861,7 +1861,7 @@
  },
  "FLOW-TRACE-DEBUG-DESIGNATION": {
   "text": "Diese Anfrage können Sie nicht als Datenschutzbeauftragter freigeben.",
-  "cause": "Ihre Benennung ist jünger als die Anfrage oder stammt von der Person, die das Debug beantragt hat. Beim Vier-Augen-Prinzip muss die zweite Person unabhängig sein.",
+  "cause": "Ihre Benennung ist jünger als die Anfrage oder stammt von der Person, die das Debug beantragt oder die beantragende Stellvertretung eingetragen hat. Beim Vier-Augen-Prinzip muss die zweite Person unabhängig sein.",
   "next": "Eine Person aus der Verwaltung um die Freigabe bitten, oder einen Datenschutzbeauftragten, den jemand anderes schon vor der Anfrage benannt hat."
  },
  "FLOW-TRACE-DEBUG-APPOINTED": {

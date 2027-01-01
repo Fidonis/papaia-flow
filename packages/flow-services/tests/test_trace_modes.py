@@ -621,7 +621,7 @@ def test_tel_07_a_process_ends_soon_whatever_the_collector_does(
         for number in range(tracing.MAX_QUEUE):
             with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=number + 1):
                 pass
-        modes = TraceModes(None, no_debug(None))  # type: ignore[arg-type]
+        modes = TraceModes(None, no_debug(None))
         traces = RunTraces(tracer, Layer(), modes, shared)
         for number in range(run_traces.QUEUE_MAX):
             traces.finished(number)
@@ -640,7 +640,19 @@ def test_tel_07_a_process_ends_soon_whatever_the_collector_does(
     assert asyncio.run(go()) < 1.0
 
 
-def test_tel_07_the_last_spans_are_sent_when_the_collector_answers() -> None:
+@pytest.mark.parametrize("before", [False, True])
+def test_tel_07_the_last_spans_are_sent_when_the_collector_answers(before: bool) -> None:
+    """Everything that waits, and how a run ended; ``before``: also when the
+    process ends before the sending began."""
+    asked: list[int] = []
+
+    class Layer:
+        async def ending(self, run_id: int) -> None:
+            asked.append(run_id)
+
+    async def shared(_folder: str) -> bool:
+        return False
+
     async def go() -> int:
         collector = Collector()
         exporter = tracing.OtlpExporter(collector.http, "https://otel:4318", modes=quality)
@@ -648,9 +660,22 @@ def test_tel_07_the_last_spans_are_sent_when_the_collector_answers() -> None:
         for number in range(tracing.MAX_QUEUE):
             with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=number + 1):
                 pass
+        modes = TraceModes(None, no_debug(None))
+        traces = RunTraces(tracer, Layer(), modes, shared)
+        traces.finished(7)
         stop = asyncio.Event()
+        if before:
+            stop.set()
+        ends = [
+            asyncio.create_task(tracer.run(stop, every_s=60.0)),
+            asyncio.create_task(traces.run(stop)),
+        ]
+        await asyncio.sleep(0.05)
+        if not before:
+            assert collector.bodies == []
         stop.set()
-        await tracer.run(stop)
+        await asyncio.gather(*ends)
+        assert asked == [7]
         return sum(
             len(scope["spans"])
             for body in collector.bodies
