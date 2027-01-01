@@ -193,8 +193,19 @@ file mirrors the published releases.
   idempotency key of the step, and Flow writes the data class of the run
   into the body where the operation asks for it; a definition cannot set it.
   Such a step runs only as a person (`FLOW-LINK-PERSON-ONLY`), never under
-  a service account. An approved catalog link with REST operations is
+  a service account (but see ADR 0239 below). An approved catalog link with REST operations is
   proposed again once, its approvals stay in force (ADR 0227).
+- Links: a service account may call the REST operations of an entry of the
+  platform catalog that offers service identities only, names an audience
+  of its own and admits the account among its callers, with its own token for
+  that audience and never with a connection secret. The token exists on
+  that one path: an add-on's own declaration with a service audience is no
+  link, a test run, a compensation and a notification delivery never get
+  it, and a catalog file that cannot be read withdraws the callers at the
+  next call. Entries that offer persons stay person-only and an `http://`
+  address still carries no token. An approved link of such an entry is
+  proposed again once. Flow does not enforce a second person for the
+  assignment of the account: set `approvals.four_eyes` on (ADR 0239).
 - Expressions: `entryLink(link)` takes the address of an entry of an app
   (`<origin>/a/<app>/<page>/<entry>`) apart into `app`, `page` and `entry`
   (ADR 0227). An example workflow gives an order of a Studio app to a

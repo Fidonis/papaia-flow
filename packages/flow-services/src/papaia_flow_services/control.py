@@ -970,6 +970,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     )
     await link_registry.adopt_endpoints()
     protocol.link_refusal = link_registry.refusal
+    if auth.service_targets is not None:
+        # Service accounts the catalog admits for a service-only entry (ADR 0239).
+        link_registry.admits = auth.service_targets.admits
     # REST actions of catalog links (ADR 0227): the class of the run into the
     # body and the address of the entry from the platform catalog.
     protocol.link_handover = link_registry.handover

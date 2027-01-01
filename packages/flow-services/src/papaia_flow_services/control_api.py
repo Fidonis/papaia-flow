@@ -123,6 +123,7 @@ class LinkRefusal(Protocol):
         mode: str,
         *,
         resource: bool = True,
+        identity: str = "",
     ) -> str: ...
 
 
@@ -317,12 +318,14 @@ class WorkerProtocol:
         of its action or under the wrong identity gets no call."""
         if self.link_refusal is None or "/" not in step_type:
             return ""
+        mode = step_mode(workflow.data, plan.id)
         return await self.link_refusal(
             plan.provider,
             step_type.split("/", 1)[1].split("@", maxsplit=1)[0],
             call.data_class,
-            step_mode(workflow.data, plan.id)["mode"],
+            mode["mode"],
             resource=plan.provider in self.auth.resources,
+            identity=str(mode.get("identity") or ""),
         )
 
     async def _rest_handover(
@@ -446,7 +449,14 @@ class WorkerProtocol:
         lease_until: dt.datetime,
         call: Call,
         view: Any,
+        *,
+        service_entries: bool = False,
     ) -> StepCredentials:
+        """The token and context of one call. ``service_entries`` True includes
+        the entries that offer service identities only (ADR 0239): only the
+        claim of a step passes it, after the link gate. A compensation does
+        not pass that gate, so it never gets the token of a service account
+        for one."""
         kind, subject, revoked = await self.layer.run_identity(run_id)
         if kind == "person" and revoked:
             # FL-17: checked for every step of a person run, also one whose
@@ -467,6 +477,7 @@ class WorkerProtocol:
             scope=scope,
             until=lease_until.timestamp(),
             identity=(kind, subject or "") if kind else None,
+            service_entries=service_entries,
         )
 
     async def _refusal(  # noqa: PLR0913, PLR0917 - the facts of one claim
@@ -796,7 +807,7 @@ class WorkerProtocol:
             credentials = StepCredentials()
             if not refused:
                 credentials = await self._credentials(
-                    target, claim.run_id, claim.lease_until, call, view
+                    target, claim.run_id, claim.lease_until, call, view, service_entries=True
                 )
                 if credentials.refused in {"identity_revoked", "restore_revoked"}:
                     await self._halt_revoked(claim.run_id, credentials.refused, view)

@@ -25,9 +25,10 @@ leaves the body: a value cannot add a segment, a query or a fragment. The
 fields of ``run_fields`` (``data_class``) are written by flow-control from
 the run; the input is checked against the declared schema without them.
 
-Clear text. An action with the person's identity is never served over
-``http://`` (neither its REST address nor its tool server): the token of the
-person would travel readable. Under the profile ``kritis``
+Clear text. An action that carries the token of a run (the person's, or a
+service account's with an ``audience``) is never served over ``http://``
+(neither its REST address nor its tool server): the token would travel
+readable. Under the profile ``kritis``
 (``FLOW_SECURITY_PROFILE``) no action is; the bridge then does not start.
 
 Trust inside the installation (ADR 0198). An ``https`` address whose host
@@ -42,7 +43,10 @@ handshake fails before the request, so the token never leaves. Addresses
 with a dotted name keep the public trust store.
 
 Identity. ``person``: the bridge forwards the run's token and never stores
-it. ``service``: the key comes from the connection of the step (a one-time
+it. ``service`` with an ``audience`` (a REST operation of an entry that offers
+service identities only, ADR 0239): the same, with the token of the run's
+service account, and never a secret; the clear-text rule above holds for it.
+``service`` otherwise: the key comes from the connection of the step (a one-time
 secret reference redeemed for this call, SE-93); without it nothing is
 called. The decision whether a step may use a service action at all is
 Flow's (release analysis and claim), not the bridge's.
@@ -144,10 +148,12 @@ def _checked(action: Mapping[str, Any], data: Any) -> Files:
 
 
 def _bearer(action: Mapping[str, Any], call: Mapping[str, Any]) -> str:
-    if action["identity"] == "person":
+    if link.carries_run_token(action):
+        # The person's token, or the service account's own for an action that
+        # names an audience (ADR 0239); never the secret of a connection.
         token = str(call.get("bearer") or "")
         if not token:
-            raise ActionFailure("auth", "no run token for an action with the person's identity")
+            raise ActionFailure("auth", "no run token for a run-token action")
         return token
     connection = call.get("connection")
     secrets = connection.get("secrets") if isinstance(connection, Mapping) else None
@@ -249,11 +255,11 @@ def _rest_address(
         or parts.fragment
     ):
         raise ActionFailure("permanent", f"the address of {server} is not usable; nothing was sent")
-    if link.is_clear_text(url) and (every or action["identity"] == "person"):
+    if link.is_clear_text(url) and (every or link.carries_run_token(action)):
         raise ActionFailure(
             "permanent",
             f"clear text: the address of {server} is http, which never carries the token"
-            " of a person"
+            " of a run"
             + (" nor anything under the profile kritis" if every else "")
             + "; nothing was sent",
         )
@@ -363,11 +369,11 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
         if "server" in a
         and a["server"] in servers
         and link.is_clear_text(servers[a["server"]])
-        and (every or a["identity"] == "person")
+        and (every or link.carries_run_token(a))
     ]
     if readable:
         raise ValueError(
-            "clear text (http) is refused for the person's token"
+            "clear text (http) is refused for the token of a run"
             + (" and under the profile kritis" if every else "")
             + ": "
             + ", ".join(sorted(readable))

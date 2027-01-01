@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from functools import cache
 from typing import Any
 from urllib.parse import quote
@@ -69,6 +69,29 @@ REFUSAL_CODES = {
     # A REST operation of the catalog runs only as a person (ADR 0227).
     "link_person": "FLOW-LINK-PERSON-ONLY",
 }
+
+
+def service_run_token_actions(declaration: Mapping[str, Any]) -> list[str]:
+    """The actions of ``declaration`` that carry the run token of a service
+    account (identity ``service`` with an ``audience``, ADR 0239). Only a
+    declaration derived from the platform catalog may hold one: an add-on's
+    own section never does."""
+    return [
+        str(a.get("name"))
+        for a in declaration.get("actions", [])
+        if isinstance(a, Mapping) and a.get("identity") == "service" and "audience" in a
+    ]
+
+
+def carries_run_token(action: Mapping[str, Any]) -> bool:
+    """Whether the bridge sends the token of the run for ``action``: the
+    person's, or the service account's for an action that names an audience
+    (ADR 0239). Such an action never uses the secret of a connection."""
+    return action.get("identity") == "person" or (
+        action.get("identity") == "service" and "audience" in action
+    )
+
+
 # A segment ``{name}`` of a REST path, filled from the input (ADR 0227).
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]{0,63})\}")
 # Fields of the body Flow fills from the run (ADR 0227); never the author.
@@ -179,8 +202,7 @@ def clear_text(declaration: dict[str, Any], *, every: bool = False) -> list[str]
     return [
         str(action["name"])
         for action in declaration.get("actions", [])
-        if is_clear_text(str(action.get("base_url", "")))
-        and (every or action.get("identity") == "person")
+        if is_clear_text(str(action.get("base_url", ""))) and (every or carries_run_token(action))
     ]
 
 
@@ -351,7 +373,7 @@ def manifest_of(addon: str, version: str, declaration: dict[str, Any]) -> dict[s
         {
             str(a.get("secret", DEFAULT_SECRET))
             for a in declaration.get("actions", [])
-            if a["identity"] == "service"
+            if a["identity"] == "service" and "audience" not in a
         }
     )
     if secrets:

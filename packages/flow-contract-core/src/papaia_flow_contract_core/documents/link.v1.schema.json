@@ -271,7 +271,7 @@
           ]
         },
         "audience": {
-          "description": "identity person: audience of the run token.",
+          "description": "identity person: audience of the run token. identity service: only with via rest and server (a REST operation of the platform catalog that only service accounts are offered, ADR 0239): the audience of the run token of the service account, sent instead of a secret.",
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
         },
@@ -427,11 +427,31 @@
             ]
           },
           "then": {
-            "not": {
-              "required": [
-                "audience"
-              ]
-            }
+            "anyOf": [
+              {
+                "not": {
+                  "required": [
+                    "audience"
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "via": {
+                    "const": "rest"
+                  }
+                },
+                "required": [
+                  "via",
+                  "server"
+                ],
+                "not": {
+                  "required": [
+                    "secret"
+                  ]
+                }
+              }
+            ]
           },
           "else": {
             "not": {
