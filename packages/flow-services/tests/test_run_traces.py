@@ -148,7 +148,7 @@ def traced(r: Rig, *, private: bool = False, modes: TraceModes | None = None) ->
     r.env.layer.own_traces = modes
     for tracer in out.tracers:
         assert tracer.exporter is not None
-        tracer.exporter.modes = modes.now
+        tracer.exporter.modes = modes.of
     r.env.layer.on_finished = out.traces.finished
     return out
 

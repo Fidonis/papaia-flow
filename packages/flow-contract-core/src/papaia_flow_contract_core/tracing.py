@@ -218,11 +218,13 @@ def reset(token: contextvars.Token[TraceContext | None]) -> None:
 def action_time(value: str | None, opened: int, closed: int) -> tuple[int, int]:
     """Start and end a provider named in :data:`ACTION_TIME`, kept within the
     time the caller had the call open; that time itself for a value that is
-    missing or makes no sense."""
+    missing or makes no sense. Rounded to milliseconds: the digits below could
+    carry something else."""
     found = _ACTION_TIME.fullmatch(value or "")
     if found is None:
         return opened, closed
-    start, end = max(int(found[1]), opened), min(int(found[2]), closed)
+    said = (int(part) // 10**6 * 10**6 for part in found.groups())
+    start, end = max(next(said), opened), min(next(said), closed)
     return (start, end) if start <= end else (opened, closed)
 
 

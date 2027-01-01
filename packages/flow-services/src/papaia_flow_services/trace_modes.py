@@ -16,6 +16,9 @@ by a worker that asks. Spans that wait anywhere are dropped then. The answer
 to a worker is good for ``tracing.SEND_S``; :meth:`TraceModes.settled` waits
 that long, so once ``off`` is answered nothing leaves any more.
 
+The workflow of an error path and one started by an event of a run (``emit``)
+stand for themselves and have a mode of their own.
+
 Any doubt means that nothing is sent.
 """
 
@@ -23,9 +26,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from collections.abc import Awaitable, Callable, Collection, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Collection
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import asyncpg
@@ -41,31 +43,26 @@ if TYPE_CHECKING:
 log = logging.getLogger("papaia.flow.traces")
 
 INSTALLATION = "installation"
-# Events by which Flow itself starts the runs below another one.
-_BELOW = frozenset({"subflow", "batch"})
 
 # The runs of $1 that may leave something: no mode of the installation or of a
-# workflow in the line up to the topmost run stands against it.
+# workflow in the line up to the topmost run stands against it. The line is
+# kept with each run (``runs.above_run``). A run above that is not known or gone
+# leaves a row without a run: then nothing is sent.
 _TRACED = """
 WITH RECURSIVE line AS (
-    SELECT run_id AS asked, run_id, workflow, created_at
+    SELECT run_id AS asked, run_id, workflow, created_at, above_run
     FROM flow_exec.runs WHERE run_id = ANY($1::bigint[])
   UNION
-    SELECT line.asked, above.run_id, above.workflow, above.created_at
-    FROM line
-    JOIN LATERAL (
-        SELECT s.parent_run FROM flow_api.subflows s WHERE s.child_run = line.run_id
-        UNION ALL
-        SELECT b.run_id FROM flow_api.batch_chunks c
-        JOIN flow_api.batches b ON b.id = c.batch_id WHERE c.child_run = line.run_id
-    ) up ON true
-    JOIN flow_exec.runs above ON above.run_id = up.parent_run
+    SELECT line.asked, above.run_id, above.workflow, above.created_at, above.above_run
+    FROM line LEFT JOIN flow_exec.runs above ON above.run_id = line.above_run
+    WHERE line.above_run IS NOT NULL
 )
 SELECT line.asked FROM line
 LEFT JOIN flow_api.trace_modes m
     ON m.scope IN ('installation', 'workflow:' || line.workflow)
     AND (m.mode <> 'quality' OR m.changed_at > line.created_at)
-GROUP BY line.asked HAVING count(m.scope) = 0
+GROUP BY line.asked
+HAVING count(m.scope) = 0 AND count(*) = count(line.run_id)
 """
 
 
@@ -107,12 +104,6 @@ class TraceModes:
     """The modes as flow-control follows them; only with an OTLP endpoint."""
 
     pool: asyncpg.Pool
-    clock: Callable[[], float] = time.monotonic
-    # When a sender last asked. A process before this one may have answered.
-    _asked: float = field(init=False)
-
-    def __post_init__(self) -> None:
-        self._asked = self.clock()
 
     async def of(self, runs: Collection[int]) -> dict[int, str]:
         """The mode of each run that may leave something; the others are missing."""
@@ -123,15 +114,11 @@ class TraceModes:
             return {}
         return {int(r["asked"]): QUALITY for r in rows}
 
-    async def now(self, runs: Collection[int]) -> dict[int, str]:
-        """:meth:`of` for somebody who sends right after."""
-        # Before reading: a change that commits meanwhile sees the question.
-        self._asked = self.clock()
-        return await self.of(runs)
-
-    async def settled(self) -> None:
-        """Wait until no answer given before a change can be used any more."""
-        await asyncio.sleep(max(0.0, self._asked + SEND_S - self.clock()))
+    @staticmethod
+    async def settled() -> None:
+        """Wait until no answer given before a change can be used any more, also
+        one of another flow-control that led until just now."""
+        await asyncio.sleep(SEND_S)
 
     async def starts(self, con: asyncpg.Connection, start: RunStart) -> bool:
         """Whether a run created now gets a trace of its own."""
@@ -139,10 +126,8 @@ class TraceModes:
         async def ask() -> bool:
             if OFF in (await stored(con, start.workflow)).values():
                 return False
-            event = start.input if isinstance(start.input, Mapping) else {}
-            above = event.get("parent") if event.get("type") in _BELOW else None
-            run = above.get("run_id") if isinstance(above, Mapping) else None
-            return not isinstance(run, int) or bool(await con.fetch(_TRACED, [run]))
+            above = start.above_run
+            return above is None or bool(await con.fetch(_TRACED, [above]))
 
         return await self._asking(con, ask)
 

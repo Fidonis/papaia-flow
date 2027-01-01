@@ -10,6 +10,7 @@ The tests need ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import json
 import uuid
@@ -36,13 +37,17 @@ from test_run_traces import (
     models,
     traced,
 )
+from test_subflows import CHILD, parent, start_step
 from trace_contract_support import Collector, conforming, quality
 
 from papaia_flow_contract import tracing
 from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.retry import Outcome
+from papaia_flow_engine.run_identity import RunIdentity
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_services.api import PREFIX
+from papaia_flow_services.batches import Batches
+from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.trace_modes import INSTALLATION, TraceModes, scope_of, store
 from papaia_flow_services.worker import ProviderCaller, StepResult
 
@@ -272,47 +277,22 @@ def test_tel_10_saving_the_same_mode_ends_no_trace(
     run(body())
 
 
-@pytest.mark.parametrize("batch", [False, True])
 def test_tel_10_a_run_below_one_that_is_off_is_off(
     dsn: str,  # noqa: F811
     tmp_path: Path,
     evaluator: Evaluator,
-    batch: bool,
 ) -> None:
-    """A subflow and the run of a batch belong to the run above them, two
-    levels up as well. The run above does not follow the one below."""
+    """Two levels up as well. The run above does not follow the one below."""
 
-    def start(workflow: str, above: int | None = None) -> RunStart:
-        event: dict[str, Any] = {"type": "manual"}
-        if above is not None:
-            event = {"type": "batch" if batch else "subflow", "parent": {"run_id": above}}
-        return RunStart(workflow, "demo", "sha256:" + "0" * 64, input=event)
+    def start(above: int | None = None) -> RunStart:
+        return RunStart("new", "demo", "sha256:" + "0" * 64, above_run=above)
 
-    async def link(r: Rig, above: int, below: int) -> None:
-        if not batch:
-            await r.env.sql(
-                "INSERT INTO flow_api.subflows (parent_run, step, child_run, deployment_digest)"
-                " VALUES ($1, 's', $2, 'sha256:' || repeat('0', 64))",
-                above,
-                below,
-            )
-            return
-        await r.env.sql(
-            "WITH b AS (INSERT INTO flow_api.batches (run_id, step, workflow, folder,"
-            " deployment_digest, run_mode, pointer, path, frame, size, parallel, total)"
-            " VALUES ($1, 's', 'w', 'demo', 'sha256:' || repeat('0', 64), 'service', '/', 'p',"
-            " '{}', 1, 1, 1) RETURNING id)"
-            " INSERT INTO flow_api.batch_chunks (batch_id, n, first_row, count, child_run, state)"
-            " SELECT id, 0, 0, 1, $2, 'started' FROM b",
-            above,
-            below,
-        )
-
-    async def created(r: Rig, workflow: str) -> int:
+    async def created(r: Rig, workflow: str, above: int | None) -> int:
         found: int = await r.env.pool.fetchval(
-            "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps)"
-            " VALUES ($1, 'demo', 'sha256:' || repeat('0', 64), '[]') RETURNING run_id",
+            "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, above_run)"
+            " VALUES ($1, 'demo', 'sha256:' || repeat('0', 64), '[]', $2) RETURNING run_id",
             workflow,
+            above,
         )
         return found
 
@@ -320,23 +300,120 @@ def test_tel_10_a_run_below_one_that_is_off_is_off(
         await reset_api(dsn)
         async with rig(dsn, tmp_path, evaluator) as r:
             modes = _modes(r)
-            top, middle, low = [await created(r, w) for w in ("top", "middle", "low")]
-            await link(r, top, middle)
-            await link(r, middle, low)
+            top = await created(r, "top", None)
+            middle = await created(r, "middle", top)
+            low = await created(r, "low", middle)
             runs = [top, middle, low]
             async with r.env.pool.acquire() as con:
                 assert sorted(await modes.of(runs)) == runs
-                assert await modes.starts(con, start("new", above=low))
+                assert await modes.starts(con, start(low))
                 await store(r.env.pool, scope_of("middle"), tracing.OFF)
                 assert sorted(await modes.of(runs)) == [top]
-                assert not await modes.starts(con, start("new", above=low))
-                assert await modes.starts(con, start("new", above=top))
-                assert await modes.starts(con, start("new"))
+                assert not await modes.starts(con, start(low))
+                assert await modes.starts(con, start(top))
+                assert await modes.starts(con, start())
                 # Switched back, the runs of before stay without a trace and
                 # so does what they start now.
                 await store(r.env.pool, scope_of("middle"), tracing.QUALITY)
                 assert sorted(await modes.of(runs)) == [top]
-                assert not await modes.starts(con, start("new", above=low))
+                assert not await modes.starts(con, start(low))
+                # Not known (a run of an earlier version) or gone: in doubt nothing.
+                unknown = await created(r, "other", 0)
+                gone = await created(r, "other", 10**9)
+                assert await modes.of([unknown, gone]) == {}
+                assert not await modes.starts(con, start(0))
+                assert not await modes.goes_on(con, unknown)
+
+    run(body())
+
+
+@pytest.mark.parametrize("listed", [False, True])
+@pytest.mark.parametrize("levels", [1, 2])
+def test_tel_10_a_continued_run_below_one_that_is_off_is_off(  # noqa: PLR0913, PLR0917
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    levels: int,
+    listed: bool,
+) -> None:
+    """A failed subflow is continued at its failed step under a new number.
+    ``listed``: whether the parent noted the first attempt before a crash."""
+
+    async def body() -> None:
+        await reset_api(dsn)
+        async with rig(dsn, tmp_path, evaluator) as r:
+            t = traced(r, modes=_modes(r))
+
+            async def refuse(_call: dict[str, Any]) -> StepResult:
+                return StepResult(Outcome.INVALID_INPUT, {"class": "invalid_input"})
+
+            worker = await t.worker(local={"notify": refuse})
+            say = definition("- {id: say, type: notify@1, to: {groups: [r]}, text: x}")
+            top = await r.start(LONG.replace("name: probe", "name: top"))
+            above = top
+            for level in range(levels):
+                text = say.replace("name: probe", f"name: level{level}")
+                begun = r.interp.run_start(
+                    r.interp.load(text), {"id": "e", "data": {}}, trigger="event"
+                )
+                below = await r.env.layer.start(dataclasses.replace(begun, above_run=above))
+                if listed:
+                    await r.env.sql(
+                        "INSERT INTO flow_api.subflows (parent_run, step, child_run,"
+                        " deployment_digest) VALUES ($1, 's', $2, 'sha256:' || repeat('0', 64))",
+                        above,
+                        below,
+                    )
+                above = below
+            assert await r.until(worker, below, {"failed"}) == "failed"
+            await store(r.env.pool, scope_of("top"), tracing.OFF)
+            before = len(await t.spans())
+            again = await r.env.layer.resume(below)
+            assert again != below
+            assert (await r.env.layer.run(again)).own_trace is None
+            assert await r.until(worker, again, {"failed"}) == "failed"
+            assert len(await t.spans()) == before
+            kept = "SELECT above_run FROM flow_exec.runs WHERE run_id = $1"
+            assert await r.env.pool.fetchval(kept, again) == await r.env.pool.fetchval(kept, below)
+
+    run(body())
+
+
+def test_tel_10_flow_control_names_the_run_above(dsn: str) -> None:  # noqa: F811
+    """A subflow and a run of a batch know the run above them from their first
+    moment; what an event says does not count."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            await r.apply(CHILD)
+            child = await r.api.deployments.active("child")
+            assert child is not None
+            await r.apply(parent(child["deployment_digest"]))
+            subflows = Subflows(r.env.pool, r.env.layer, r.api.deployments, r.api.interpreter)
+            above = await r.start("parent")
+            _, result = await start_step(r, subflows)
+            kept = "SELECT above_run FROM flow_exec.runs WHERE run_id = $1"
+            assert await r.env.pool.fetchval(kept, result.output["run_id"]) == above
+            assert await r.env.pool.fetchval(kept, above) is None
+            claimed = {"type": "subflow", "parent": {"run_id": above}}
+            assert await r.env.pool.fetchval(kept, await r.start("child", claimed)) is None
+            identity = RunIdentity.from_record((await r.env.layer.run(above)).identity)
+            batch = {
+                "id": 1,
+                "run_id": above,
+                "step": "rows",
+                "pointer": "/",
+                "path": "p",
+                "frame": {},
+                "workflow": "parent",
+                "folder": "demo",
+                "deployment_digest": "sha256:" + "0" * 64,
+                "started_by": "",
+                "run_mode": "service",
+            }
+            batches = Batches(r.env.pool, r.env.layer, r.api.interpreter)
+            chunk = batches.chunk_start(batch, {"n": 0, "first_row": 0, "rows": []}, identity)
+            assert chunk.above_run == above
 
     run(body())
 
@@ -366,25 +443,16 @@ def test_tel_10_modes_that_cannot_be_read_send_nothing(
 def test_tel_10_the_switch_waits_until_no_answer_can_be_used(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A worker that was told "quality" right before may still be sending."""
-    now = 1000.0
+    """A worker that was told "quality" right before may still be sending, also
+    by another flow-control that led until just now: always the whole time."""
     slept: list[float] = []
 
     async def sleep(seconds: float) -> None:
         slept.append(seconds)
 
-    async def go() -> None:
-        nonlocal now
-        modes = TraceModes(None, clock=lambda: now)
-        monkeypatch.setattr(asyncio, "sleep", sleep)
-        now += tracing.SEND_S + 1
-        await modes.settled()
-        await modes.now([1])  # not readable without a database, but asked
-        now += 2
-        await modes.settled()
-
-    asyncio.run(go())
-    assert slept == [0.0, tracing.SEND_S - 2]
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    asyncio.run(TraceModes.settled())
+    assert slept == [tracing.SEND_S]
 
 
 def test_tel_10_an_exporter_sends_only_what_it_is_told() -> None:
@@ -493,10 +561,17 @@ def test_tel_06_a_provider_cannot_choose_the_times_of_its_span(said: str | None)
 
 
 def test_tel_06_the_times_of_a_provider_are_kept_within_the_call() -> None:
-    assert tracing.action_time(f"{5:019d}-{8:019d}", 1, 9) == (5, 8)
-    assert tracing.action_time(f"{5:019d}-{20:019d}", 1, 9) == (5, 9)
-    assert tracing.action_time(f"{0:019d}-{8:019d}", 1, 9) == (1, 8)
-    assert tracing.action_time(f"{20:019d}-{30:019d}", 1, 9) == (1, 9)
+    ms = 10**6
+
+    def kept(start: int, end: int) -> tuple[int, int]:
+        return tracing.action_time(f"{start:019d}-{end:019d}", 1 * ms, 9 * ms)
+
+    assert kept(5 * ms, 8 * ms) == (5 * ms, 8 * ms)
+    assert kept(5 * ms, 20 * ms) == (5 * ms, 9 * ms)
+    assert kept(0, 8 * ms) == (1 * ms, 8 * ms)
+    assert kept(20 * ms, 30 * ms) == (1 * ms, 9 * ms)
+    # The digits below a millisecond are the provider's and do not leave.
+    assert kept(5 * ms + 7731, 8 * ms + 7731) == (5 * ms, 8 * ms)
 
 
 @pytest.mark.parametrize(
