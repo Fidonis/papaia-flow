@@ -61,9 +61,9 @@ A workflow can also run as a part of another one. Its users then never see its n
 6. **The notice** stands above a form, a task and a run, before anything can be entered, and
    stays at the top while the page scrolls. It has one line that says what is entered can be
    read, the details on demand, and no way to close it. It counts as seen only once that whole
-   line was visible for 2 seconds on end: the page looks at what lies on top all over the
-   line, so the header, a dialog or a message over it does not count. An input can always be sent at once; sent before
-   that, it counts as not told. It names no workflow, because its user may not know the part in debug.
+   line was visible for 2 seconds on end: the page looks at what lies on top all over its
+   text, so the header, a dialog or a message over any part of it does not count. An input
+   can always be sent at once; sent before that, it counts as not told. It names no workflow, because its user may not know the part in debug.
 7. **It goes with the end.** An open page asks every 30 seconds while it is visible, and at once
    when it becomes visible again. An end by time takes the notice away to the second, whatever
    the clock of the browser says; an end by hand within 30 seconds. Until then it is there

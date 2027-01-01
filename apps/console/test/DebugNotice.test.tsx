@@ -18,7 +18,12 @@ const see = (ratio: number) => {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   visible = 0;
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 10, right: 310, top: 100, bottom: 140 } as DOMRect);
+  // The sentence in two lines, as on a phone.
+  const lines = [
+    { left: 10, top: 100, width: 300, height: 20 },
+    { left: 10, top: 120, width: 120, height: 20 },
+  ] as DOMRect[];
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue(lines as unknown as DOMRectList);
   document.elementFromPoint = (_x, y) => (y <= 100 + 40 * visible ? document.querySelector("section strong") : document.body);
 });
 afterEach(() => {
@@ -82,6 +87,15 @@ describe("the notice of debug", () => {
     expect(await named()).toBeUndefined();
     await later(900);
     expect(await named()).toBe("7,9");
+  });
+
+  it("TEL-16 does not count while a part of the sentence is covered, however narrow", async () => {
+    await shown(api({ notice: ON }).fetcher);
+    see(1);
+    const whole = document.elementFromPoint.bind(document);
+    document.elementFromPoint = (x, y) => (y > 120 && x > 60 && x < 90 ? document.body : whole(x, y));
+    await later(5_000);
+    expect(await named()).toBeUndefined();
   });
 
   it("TEL-16 does not count the time a page is hidden", async () => {

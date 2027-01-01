@@ -29,15 +29,20 @@ const DETAILS: CSSProperties = { maxBlockSize: "40vh", overflow: "auto" };
 const SEEN_MS = 2000;
 const LOOK_MS = 250;
 
-/** Whether nothing covers, clips or scrolls away any part of `line`: what lies on
- * top at points all over it, also of the header, a dialog or a message. */
-function uncovered(line: HTMLElement): boolean {
-  const { left, right, top, bottom } = line.getBoundingClientRect();
-  if (document.hidden || right - left < 2 || bottom - top < 2 || typeof document.elementFromPoint !== "function") {
+// Points looked at across each line of the text, and down it.
+const ACROSS = Array.from({ length: 13 }, (_, i) => i / 12);
+const DOWN = [0.25, 0.5, 0.75];
+
+/** Whether nothing covers, clips or scrolls away any part of the sentence: what lies
+ * on top at points all over each line of its text, also of the header, a dialog or a
+ * message. The text is measured, not its paragraph, which is wider. */
+function uncovered(sentence: HTMLElement): boolean {
+  const lines = [...sentence.getClientRects()].filter((r) => r.width >= 2 && r.height >= 2);
+  if (document.hidden || lines.length === 0 || typeof document.elementFromPoint !== "function") {
     return false;
   }
-  return [left + 1, left + (right - left) / 4, (left + right) / 2, right - (right - left) / 4, right - 1].every((x) =>
-    [top + 1, (top + bottom) / 2, bottom - 1].every((y) => line.contains(document.elementFromPoint(x, y))),
+  return lines.every((r) =>
+    ACROSS.every((x) => DOWN.every((y) => sentence.contains(document.elementFromPoint(r.left + 1 + x * (r.width - 2), r.top + y * r.height)))),
   );
 }
 
@@ -94,10 +99,10 @@ function useNotice(target: NoticeTarget, fetcher: Fetch | undefined): NoticeAnsw
 export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
   const answer = useNotice(target, fetcher);
   const notice = answer?.notice ?? null;
-  const line = useRef<HTMLParagraphElement>(null);
+  const sentence = useRef<HTMLElement>(null);
   const ids = notice?.ids.join(",") ?? "";
   useEffect(() => {
-    const element = line.current;
+    const element = sentence.current;
     if (ids === "" || element === null) {
       return undefined;
     }
@@ -127,8 +132,8 @@ export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
         <section className={classes.alert} data-pk-tone="warning" aria-label={text(lang, "debugNotice.label")} style={ON_TOP}>
           <Icon name="warning" />
           <div>
-            <p ref={line} className={classes.messageText}>
-              <strong>{text(lang, "debugNotice.line")}</strong>
+            <p className={classes.messageText}>
+              <strong ref={sentence}>{text(lang, "debugNotice.line")}</strong>
             </p>
             <details>
               <summary>{text(lang, "debugNotice.about")}</summary>

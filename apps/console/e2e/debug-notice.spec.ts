@@ -151,3 +151,27 @@ test("TEL-16 a notice something else covers does not count as shown", async ({ p
   await page.evaluate(() => document.getElementById("over")?.remove());
   expect(await sent(page)).toBeUndefined();
 });
+
+for (const size of SIZES) {
+  test(`TEL-16 does not count while only what can be read is covered at ${size.width} x ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, "/forms/leave-request");
+    const line = notice(page).getByText(LINE);
+    await expect(line).toBeVisible();
+    // Over the words "kann gelesen werden" alone; the rest of the notice is free.
+    await line.evaluate((e) => {
+      const text = e.firstChild as Text;
+      const words = document.createRange();
+      words.setStart(text, text.data.indexOf("gelesen"));
+      words.setEnd(text, text.data.indexOf("gelesen") + "gelesen".length);
+      const r = words.getBoundingClientRect();
+      const over = document.createElement("div");
+      over.id = "over";
+      over.style.cssText = `position: fixed; left: ${r.left}px; top: ${r.top}px; width: ${r.width}px; height: ${r.height}px; z-index: 9999; background: gray`;
+      document.body.append(over);
+    });
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => document.getElementById("over")?.remove());
+    expect(await sent(page)).toBeUndefined();
+  });
+}
