@@ -165,10 +165,14 @@ _PERSONS = (
     " UNION SELECT person FROM flow_api.draft_scratch"
     " UNION SELECT person_id FROM flow_directory.persons"
     " UNION SELECT requested_by FROM flow_api.workflow_requests"
-    " UNION SELECT person FROM flow_api.trace_debug,"
+)
+# Whom debug of traces knows (ADR 0241). Apart from the others: somebody who only
+# named a deputy is no reason to erase anything else again.
+_DEBUG_PERSONS = (
+    "SELECT person AS p FROM flow_api.trace_debug,"
     "  unnest(ARRAY[requested_by, approved_by, ended_by, appointed_by]) person"
     "  WHERE person IS NOT NULL"
-    " UNION SELECT appointed_by FROM flow_api.workflow_deputies WHERE appointed_by IS NOT NULL"
+    " UNION SELECT coalesce(appointed_by, set_by) FROM flow_api.workflow_deputies"
 )
 _RECIPIENTS = "SELECT DISTINCT person_id AS p FROM flow_api.notification_deliveries"
 
@@ -203,7 +207,10 @@ class Replay:
                         await person_data.erase_drafts(con, person)
                         await directory.forget(con, person)
                         await workflow_requests.erase_person(con, person)
-                        await trace_debug.erase_person(con, person)
+                if what != erasure_journal.NOTIFICATIONS:
+                    for person in await _persons(con, _DEBUG_PERSONS):
+                        if self.key.matches(person, entry.subject_ref):
+                            await trace_debug.erase_person(con, person)
 
     async def _revoke(self, delegation_id: uuid.UUID, entry: JournalEntry) -> None:
         reason = entry.reason if entry.reason in run_delegation.REASONS else "person"

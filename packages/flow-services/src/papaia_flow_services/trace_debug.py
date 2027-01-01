@@ -383,12 +383,14 @@ async def of_person(pool: asyncpg.Pool, person: str, limit: int) -> list[dict[st
 
 async def erase_person(con: asyncpg.Connection, person: str) -> None:
     """Erasure (Art. 17) in the caller's transaction: the person and the reason
-    they wrote go. A request of theirs that waits is withdrawn, which the chain
-    says without naming them; a release goes on until its end."""
+    they wrote go. A request that waits is withdrawn if it is theirs or the one of
+    a deputy they named, because nobody could tell an independent second person any
+    more; the chain says so without naming them. A release goes on until its end."""
     await con.execute(LOCK)
     withdrawn = await con.fetch(
         "UPDATE flow_api.trace_debug SET ended = 'declined', ended_at = clock_timestamp()"
-        " WHERE requested_by = $1 AND ended_at IS NULL AND approved_at IS NULL"
+        " WHERE $1 IN (requested_by, appointed_by) AND ended_at IS NULL"
+        " AND approved_at IS NULL"
         " RETURNING workflow",
         person,
     )
@@ -403,8 +405,10 @@ async def erase_person(con: asyncpg.Connection, person: str) -> None:
         person,
     )
     # Nobody knows any more who put the deputy in: as if they did it themselves.
+    # Also when set_by is who did, or naming the deputy once more would keep them.
     await con.execute(
-        "UPDATE flow_api.workflow_deputies SET appointed_by = deputy WHERE appointed_by = $1",
+        "UPDATE flow_api.workflow_deputies SET appointed_by = deputy"
+        " WHERE coalesce(appointed_by, set_by) = $1",
         person,
     )
 
