@@ -368,7 +368,25 @@ def test_a_declared_signal_is_no_wider_than_the_route_accepts() -> None:
     assert declared["signal"]["pattern"] == served["signal"]["pattern"]
     assert declared["correlation"]["minLength"] == served["correlation"]["minLength"]
     assert declared["correlation"]["maxLength"] == served["correlation"]["maxLength"]
-    assert declared["run_id"] == served["run_id"]
+    assert declared["run_id"]["type"] == served["run_id"]["type"]
+    assert declared["run_id"]["minimum"] == served["run_id"]["minimum"]
+    assert declared["run_id"]["maximum"] <= served["run_id"]["maximum"]
+
+
+def _integers(value: Any, place: str = "") -> list[tuple[str, int]]:
+    if isinstance(value, dict):
+        return [found for key, part in value.items() for found in _integers(part, f"{place}/{key}")]
+    if isinstance(value, list):
+        return [found for i, part in enumerate(value) for found in _integers(part, f"{place}/{i}")]
+    return [(place, value)] if isinstance(value, int) and not isinstance(value, bool) else []
+
+
+def test_every_integer_of_the_manifest_is_exact_in_json() -> None:
+    """The core writes its catalog in the canonical form of RFC 8785 and refuses an integer
+    a double does not hold exactly. One such number stops every add-on command."""
+    integers = _integers(MANIFEST)
+    assert integers
+    assert [place for place, value in integers if abs(value) > 2**53 - 1] == []
 
 
 def test_tasks_are_declared_in_the_shared_task_format() -> None:
