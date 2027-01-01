@@ -1,0 +1,169 @@
+"""The content of spans is looked through beside the steps (TEL-07, TEL-20; ADR 0242)."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+import time
+from typing import Any
+
+import pytest
+from test_trace_texts import LONG, MARKER, OPEN, RECORDS
+from trace_contract_support import notice
+
+from papaia_flow_contract import tracing
+from papaia_flow_contract.trace_content import RESULT
+from papaia_flow_services import trace_preparation
+from papaia_flow_services.trace_content import CallContent, of_call
+from papaia_flow_services.trace_credentials import Search
+from papaia_flow_services.trace_preparation import Preparation
+
+
+def _span(run: int = 1) -> tracing.Span:
+    return tracing.Span(tracing.TOOL, tracing.TraceContext.new(), "00f067aa0ba902b7", 3, 1, run=run)
+
+
+def _call(output: Any, **more: Any) -> CallContent:
+    call = {"config": {"input": {"q": 1}}}
+    found = of_call(call, OPEN, model=False, output=output, succeeded=True, **more)
+    assert found is not None
+    return found
+
+
+def _result(span: tracing.Span) -> str:
+    assert span.content is not None
+    return span.content.fields[RESULT]
+
+
+def test_tel_20_what_was_found_first_is_known_afterwards() -> None:
+    """In the order the calls ended, per run."""
+
+    async def go() -> list[tracing.Span]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append)
+        work.add(_span(), _call({"password": MARKER, "rows": RECORDS}))
+        work.add(_span(), _call({"text": f"again {MARKER}"}))
+        work.add(_span(2), _call({"text": f"another {MARKER}"}))
+        assert sent == []
+        await work.settle(30)
+        return sent
+
+    first, second, other = asyncio.run(go())
+    assert MARKER not in _result(first) + _result(second)
+    assert "again" in _result(second)
+    assert MARKER in _result(other)
+
+
+def test_tel_07_it_runs_in_a_thread_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    threads = set()
+    look = CallContent.look
+
+    def noted(self: CallContent, search: Search) -> Any:
+        threads.add(threading.get_ident())
+        return look(self, search)
+
+    monkeypatch.setattr(CallContent, "look", noted)
+
+    async def go() -> None:
+        work = Preparation(lambda _span: None)
+        for run in range(5):
+            work.add(_span(run), _call({"a": "b"}))
+        await work.settle(30)
+
+    asyncio.run(go())
+    assert len(threads) == 1
+    assert threading.get_ident() not in threads
+
+
+def test_without_room_the_content_goes_and_the_span_stays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(trace_preparation, "WAITING", 2)
+
+    async def go() -> list[tracing.Span]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append)
+        for _ in range(3):
+            work.add(_span(), _call({"a": "harvest"}))
+        await work.settle(30)
+        work.add(_span(), _call({"a": "harvest"}))
+        await work.settle(30)
+        return sent
+
+    full, *rest = asyncio.run(go())
+    assert _result(full) == notice(None)
+    # What it could have taught is missing, so the others of the run show nothing.
+    assert {_result(span) for span in rest} == {notice(None)}
+    assert len(rest) == 3  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("how", ["stop", "error"])
+def test_what_was_not_looked_through_is_replaced(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, how: str
+) -> None:
+    def look(_self: CallContent, _search: Search) -> Any:
+        if how == "error":
+            raise ValueError(MARKER)
+        time.sleep(0.5)
+
+    monkeypatch.setattr(CallContent, "look", look)
+
+    async def go() -> tuple[list[tracing.Span], float]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append)
+        for _ in range(3):
+            work.add(_span(), _call({"a": MARKER}))
+        started = time.monotonic()
+        await work.settle(0.05 if how == "stop" else 30)
+        return sent, time.monotonic() - started
+
+    sent, took = asyncio.run(go())
+    assert [_result(span) for span in sent] == [notice(None)] * 3
+    assert MARKER not in caplog.text
+    if how == "stop":
+        assert took < 0.4  # noqa: PLR2004 - it does not wait for the thread
+
+
+async def _longest_gap(calls: list[CallContent]) -> tuple[float, list[tracing.Span]]:
+    """Of the loop, while ``calls`` end at the same moment and are looked through."""
+    sent: list[tracing.Span] = []
+    work = Preparation(sent.append)
+    longest, done = 0.0, asyncio.Event()
+
+    async def beat() -> None:
+        nonlocal longest
+        last = time.monotonic()
+        while not done.is_set():
+            await asyncio.sleep(0)
+            now = time.monotonic()
+            longest, last = max(longest, now - last), now
+
+    beating = asyncio.create_task(beat())
+    await asyncio.sleep(0)
+    for number, call in enumerate(calls):
+        work.add(_span(number % 4), call)
+    await work.settle(120)
+    done.set()
+    await beating
+    return longest, sent
+
+
+def test_tel_07_the_loop_goes_on_meanwhile() -> None:
+    """20 steps end at once, with 200 known values and 3,000 records each. The
+    longest gap is printed (``-s``); the bound is far above it, for slow machines."""
+    calls = []
+    for run in range(20):
+        values = {f"v{n}": f"{MARKER}-{run % 4}-{n}-{'x' * (n % 40)}" for n in range(190)}
+        calls.append(_call({"rows": RECORDS}, settings=values, given_with=("t" * 900,)))
+    longest, sent = asyncio.run(_longest_gap(calls))
+    print(f"longest gap of the loop {longest * 1000:.0f} ms")  # noqa: T201 - a measurement
+    assert ["Muster 7" in _result(span) for span in sent] == [True] * 20
+    assert longest < 0.5  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("value", LONG, ids=range(len(LONG)))
+def test_tel_07_no_text_holds_up_the_loop(value: Any) -> None:
+    longest, sent = asyncio.run(_longest_gap([_call({"text": value})]))
+    print(f"gap {longest * 1000:.0f} ms")  # noqa: T201 - a measurement
+    assert len(sent) == 1
+    assert longest < 0.5  # noqa: PLR2004

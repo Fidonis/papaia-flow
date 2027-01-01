@@ -1361,6 +1361,17 @@ class Links:
             return "link_token"
         return ""
 
+    async def ceiling(self, provider: str, capability: str) -> str | None:
+        """The highest class an action of a link may handle, as approved; empty
+        when it names none, None for a provider that is no link."""
+        row = await self.pool.fetchrow(
+            "SELECT approved_declaration FROM flow_api.links WHERE provider = $1", provider
+        )
+        if row is None:
+            return None
+        action = link.actions(row["approved_declaration"]).get(capability, {})
+        return str(action.get("data_class_max") or "")
+
     async def handover(self, provider: str | None, capability: str | None) -> dict[str, Any]:
         """What flow-control hands over with a call of an approved REST action
         of a catalog link (ADR 0227): the name of its entry (``server``) and

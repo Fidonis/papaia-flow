@@ -72,6 +72,8 @@ from papaia_flow_services.language_model import (
     standin_complete,
 )
 from papaia_flow_services.observability import Telemetry
+from papaia_flow_services.trace_content import of_call
+from papaia_flow_services.trace_preparation import Preparation
 from papaia_flow_services.trial_reads import KIND as TRIAL_KIND
 from papaia_flow_services.trial_reads import MODEL_TYPE as TRIAL_MODEL_TYPE
 from papaia_flow_services.trial_reads import VERSION as TRIAL_VERSION
@@ -450,6 +452,8 @@ class RemoteWorker:
     _orphans: set[asyncio.Task[StepResult]] = field(default_factory=set)
 
     def __post_init__(self) -> None:
+        # The contents of spans in debug, looked through beside the steps.
+        self._contents = Preparation(self._send_later)
         if self.telemetry is None:
             self._tracer = tracing.Tracer("flow-worker")
             return
@@ -591,26 +595,91 @@ class RemoteWorker:
             return result
 
         run = int(call.get("run_id") or 0)
-        with self._tracer.span(
-            tracing.STEP, parent, tracing.CLIENT, attributes, export=own, run=run
-        ) as span:
-            if inner is None:
-                result = await execute(span.context)
-            else:
-                name, more = inner
-                more["gen_ai.operation.name"] = name
-                with self._tracer.span(
-                    name,
-                    span.context,
-                    tracing.CLIENT,
-                    more,
-                    export=own and parent is not None,
-                    run=run,
-                ) as called:
-                    result = await execute(called.context)
-                    self._end(called, result)
-            self._end(span, result)
+        # In debug the span of the call itself waits for its content.
+        debug = own and parent is not None and "content" in names
+        waits = debug and inner is None and calls
+        result: StepResult | None = None
+        try:
+            with self._tracer.span(
+                tracing.STEP, parent, tracing.CLIENT, attributes, export=own and not waits, run=run
+            ) as span:
+                result = await self._inner(
+                    span, inner, execute, names, step, own=own and parent is not None, debug=debug
+                )
+                self._end(span, result)
+        finally:
+            if waits:
+                self._prepare(span, names, step, result)
         return result
+
+    async def _inner(  # noqa: PLR0913 - the facts of one call
+        self,
+        span: tracing.Span,
+        inner: tuple[str, dict[str, Any]] | None,
+        execute: Callable[[tracing.TraceContext], Awaitable[StepResult]],
+        names: dict[str, Any],
+        step: dict[str, Any],
+        *,
+        own: bool,
+        debug: bool,
+    ) -> StepResult:
+        """The call itself, with a span of its own below the step if ``inner``."""
+        if inner is None:
+            return await execute(span.context)
+        name, more = inner
+        more["gen_ai.operation.name"] = name
+        result: StepResult | None = None
+        try:
+            with self._tracer.span(
+                name,
+                span.context,
+                tracing.CLIENT,
+                more,
+                export=own and not debug,
+                run=span.run,
+            ) as called:
+                result = await execute(called.context)
+                self._end(called, result)
+        finally:
+            if debug:
+                self._prepare(called, names, step, result)
+        return result
+
+    def _send_later(self, span: tracing.Span) -> None:
+        self._tracer.add(span)
+
+    def _prepare(
+        self,
+        span: tracing.Span,
+        names: dict[str, Any],
+        step: dict[str, Any],
+        result: StepResult | None,
+    ) -> None:
+        """A span that has ended, in debug (ADR 0242): it is sent once what went
+        into its call and came out of it was looked through. Never an error."""
+        call = None
+        if result is not None and not step.get("refused"):
+            connection = step.get("connection") or {}
+            try:
+                call = of_call(
+                    step["call"],
+                    names.get("content"),
+                    model=span.name == tracing.CHAT,
+                    output=result.output,
+                    succeeded=result.outcome is Outcome.OK,
+                    settings=connection.get("config"),
+                    given_with=(
+                        connection.get("secret_ref"),
+                        step.get("token"),
+                        step.get("context"),
+                    ),
+                )
+            except Exception as exc:  # noqa: BLE001 - a trace never stops a step
+                log.warning("content of a span not recorded: %s", type(exc).__name__)
+        if call is None:
+            self._tracer.add(span)
+        else:
+            self._contents.add(span, call)
 
     def _ran(
         self, above: tracing.TraceContext, ran: ActionRun, names: dict[str, Any], run: int
@@ -905,6 +974,7 @@ class RemoteWorker:
                     await asyncio.wait_for(stop.wait(), self.poll_s)
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self.idle(), drain_s)
+        await self._contents.settle()
         for task in list(self._tasks):
             task.cancel()
 

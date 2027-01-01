@@ -1,0 +1,123 @@
+"""Prepares the content of spans beside the steps of a worker (ADR 0242).
+
+A step reports its result first. Its span has ended by then and waits here until
+its content was looked through, which one thread does for the whole worker, one
+call after the other in the order they ended. So what was found in an earlier
+call of a run is known when a later one is looked through, and the loop of the
+worker, with the heartbeats of its other steps, never waits for it.
+
+Where that cannot be kept, the content is replaced: a call for which there is no
+room, one that takes too much work, and one that is left at the stop. What
+follows in that run is not known then. The measurements are always sent.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from collections import deque
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from typing import Any
+
+from papaia_flow_contract.tracing import Span
+from papaia_flow_services.trace_content import CallContent, not_looked_through
+from papaia_flow_services.trace_credentials import Search
+
+log = logging.getLogger("papaia.flow.worker")
+
+# Calls that wait. Each holds at most twice ``trace_content.MOST`` characters.
+WAITING = 64
+# Runs whose credentials a worker remembers, the latest.
+RUNS = 500
+# How long the stop of a worker waits for what is left, before its last spans go.
+STOP_S = 0.5
+
+
+@dataclass(frozen=True)
+class _Job:
+    span: Span
+    call: CallContent
+
+
+@dataclass
+class Preparation:
+    """``send`` takes the finished spans."""
+
+    send: Callable[[Span], None]
+    # Calls that ended just now, whole; and those cut to what will be looked at.
+    _new: deque[_Job] = field(default_factory=deque)
+    _jobs: deque[_Job] = field(default_factory=deque)
+    _runs: dict[int, Search] = field(default_factory=dict)
+    _trimming: asyncio.Task[None] | None = None
+    _task: asyncio.Task[None] | None = None
+    _thread: ThreadPoolExecutor | None = None
+
+    def _search(self, run: int) -> Search:
+        search = self._runs.pop(run, None) or Search()
+        self._runs[run] = search
+        while len(self._runs) > RUNS:
+            self._runs.pop(next(iter(self._runs)))
+        return search
+
+    def add(self, span: Span, call: CallContent) -> None:
+        """A span that has ended. Nothing waits for it."""
+        if len(self._new) + len(self._jobs) >= WAITING:
+            self._give_up(_Job(span, call))
+            return
+        self._new.append(_Job(span, call))
+        if self._trimming is None or self._trimming.done():
+            self._trimming = asyncio.ensure_future(self._trim())
+
+    async def _trim(self) -> None:
+        """One call at a time, with a turn for everybody else before each."""
+        while self._new:
+            await asyncio.sleep(0)
+            job = self._new.popleft()
+            try:
+                self._jobs.append(_Job(job.span, job.call.trimmed()))
+            except Exception as exc:  # noqa: BLE001 - a trace never stops a worker
+                log.warning("content of a span not recorded: %s", type(exc).__name__)
+                self._give_up(job)
+                continue
+            if self._task is None or self._task.done():
+                self._task = asyncio.ensure_future(self._work())
+
+    def _give_up(self, job: _Job) -> None:
+        self._search(job.span.run).doubt = True
+        job.span.content = not_looked_through(job.call)
+        self.send(job.span)
+
+    async def _work(self) -> None:
+        if self._thread is None:
+            self._thread = ThreadPoolExecutor(1, thread_name_prefix="trace-content")
+        loop = asyncio.get_running_loop()
+        while self._jobs:
+            job = self._jobs[0]
+            search = self._search(job.span.run)
+            try:
+                content: Any = await loop.run_in_executor(self._thread, job.call.look, search)
+            except Exception as exc:  # noqa: BLE001 - a trace never stops a worker
+                log.warning("content of a span not recorded: %s", type(exc).__name__)
+                search.doubt = True
+                content = not_looked_through(job.call)
+            job.span.content = content
+            self._jobs.popleft()
+            self.send(job.span)
+
+    async def settle(self, limit_s: float = STOP_S) -> None:
+        """Wait for what is left, but no longer than ``limit_s``."""
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(limit_s):
+                if self._trimming is not None:
+                    await self._trimming
+                if self._task is not None:
+                    await self._task
+        for waiting in (self._jobs, self._new):
+            while waiting:
+                self._give_up(waiting.popleft())
+        if self._thread is not None:
+            self._thread.shutdown(wait=False, cancel_futures=True)
+            self._thread = None
