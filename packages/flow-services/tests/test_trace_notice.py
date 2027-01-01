@@ -208,7 +208,7 @@ def test_tel_16_a_later_input_without_the_notice_ends_the_content_for_good(
                 await signal(*args, **kw)
 
             r.env.layer.signal = taking  # type: ignore[method-assign]
-            vote["form"] = {"draft": "what I think"}  # type: ignore[assignment]
+            vote["form"] = {"draft": "what I think"}
             decided = await r.http.post(
                 f"{PREFIX}/approvals/{task['id']}/decision",
                 json=vote,
@@ -309,11 +309,17 @@ def test_tel_16_only_who_may_see_it_learns_of_the_notice(dsn: str) -> None:  # n
             run_id = await _start(d.r, str(number))
             stranger = auth("flow-user", sub="stranger", groups=())
             url = PREFIX + "/debug-notice"
-            for query in ({"workflow": "hello"}, {"run": run_id}, {"task": 1}):
+            asked: tuple[dict[str, Any], ...] = (
+                {"workflow": "hello"},
+                {"run": run_id},
+                {"task": 1},
+            )
+            for query in asked:
                 answer = await d.r.http.get(url, params=query, headers=stranger)
                 assert answer.status_code in (403, 404), query
                 assert str(number) not in answer.json().get("detail", "")
-            for query in ({}, {"workflow": "hello", "run": run_id}):
+            both: dict[str, Any] = {"workflow": "hello", "run": run_id}
+            for query in ({}, both):
                 answer = await d.r.http.get(url, params=query, headers=auth("flow-admin"))
                 assert answer.status_code == 400
 
