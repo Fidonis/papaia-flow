@@ -51,7 +51,7 @@ def test_an_action_is_counted_and_says_when_it_ran() -> None:
         return {"echo": data}
 
     app = provider_app(MANIFEST, actions={"echo": echo}, telemetry=tel)
-    ran: list[tuple[int, int] | None] = []
+    ran: list[str | None] = []
 
     async def go() -> None:
         transport = httpx.ASGITransport(app=app)
@@ -70,17 +70,16 @@ def test_an_action_is_counted_and_says_when_it_ran() -> None:
                     headers={"Idempotency-Key": key, **trace},
                 )
                 assert r.status_code == 200  # noqa: PLR2004
-                ran.append(tracing.action_time(r.headers.get(tracing.ACTION_TIME)))
+                ran.append(r.headers.get(tracing.ACTION_TIME))
 
     before = time.time_ns()
     asyncio.run(go())
     lines = tel.registry.metrics["flow_provider_actions_total"].lines()
     assert 'flow_provider_actions_total{action="echo",outcome="succeeded"} 2' in lines
     assert 'flow_provider_actions_total{action="echo",outcome="forbidden"} 1' in lines
-    first, second, *others = ran
-    assert first is not None and second is not None
-    assert before <= first[0] <= first[1] <= second[0] <= second[1] <= time.time_ns()
-    assert others == [None, None]
+    times = [int(part) for said in ran[:2] for part in str(said).split("-")]
+    assert before <= times[0] and times == sorted(times) and times[-1] <= time.time_ns()
+    assert ran[2:] == [None, None]
 
 
 def test_events_are_counted_delivered_throttled_and_refused_by_a_full_buffer() -> None:

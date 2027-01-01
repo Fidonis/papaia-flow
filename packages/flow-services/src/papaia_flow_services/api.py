@@ -2274,7 +2274,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
     evidence_retention: evidence_lifecycle.Retention = field(
         default_factory=evidence_lifecycle.Retention
     )
-    # FLOW_OTEL_EXPORTER_OTLP_ENDPOINT is set: runs can leave traces at a
+    # FLOW_OTEL_EXPORTER_OTLP_ENDPOINT is usable: runs can leave traces at a
     # collector, and there is a mode to set (ADR 0240).
     collector: bool = False
     base_environment: Environment = field(init=False)
@@ -4708,6 +4708,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
             kind = "support" if support else "breakglass"
             await self.emergency.viewed(kind, run_id=view.run_id, person=person, actor=person)
         out = plain(view)
+        own_trace = out.pop("own_trace")
+        if own_trace is not None:
+            # The trace a collector knows the run by (ADR 0237).
+            out["traceparent"] = own_trace
         key = run_key(view.deployment_digest, view.started_at)
         out["version"] = (
             await self.versions.of_runs([(view.deployment_digest, view.started_at)])

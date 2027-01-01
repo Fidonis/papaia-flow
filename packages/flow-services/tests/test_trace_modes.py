@@ -10,6 +10,7 @@ The tests need ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 import uuid
 from collections.abc import Iterator
@@ -22,7 +23,19 @@ from api_support import HELLO, ApiRig, api_rig, auth, reset_api
 from engine_support import dsn, require_dsn, run  # noqa: F401 - fixture
 from interpreter_support import definition
 from services_support import Rig, rig
-from test_run_traces import EVENT, FLOW, MARKER, PERSON, Traced, _files, models, traced
+from test_run_traces import (
+    EVENT,
+    FLOW,
+    MARKER,
+    PERSON,
+    Control,
+    Traced,
+    _files,
+    _step,
+    _worker,
+    models,
+    traced,
+)
 from trace_contract_support import Collector, conforming, quality
 
 from papaia_flow_contract import tracing
@@ -32,7 +45,7 @@ from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_services import trace_modes
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.trace_modes import INSTALLATION, TraceModes, scope_of, store
-from papaia_flow_services.worker import StepResult
+from papaia_flow_services.worker import ProviderCaller, StepResult
 
 PROBE = scope_of("probe")
 SLOW = definition(
@@ -178,6 +191,31 @@ def test_tel_10_a_run_under_way_ends_its_trace_with_the_switch(
             assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
             assert await t.spans() == []
             assert t.collector.bodies == []
+
+    run(body())
+
+
+def test_tel_10_an_action_running_in_a_provider_leaves_nothing_after_the_switch(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """The provider got its call before the switch and answers after it."""
+
+    async def body() -> None:
+        await reset_api(dsn)
+        async with rig(dsn, tmp_path, evaluator) as r:
+            t = traced(r, modes=_modes(r))
+            await _files(t, tmp_path)
+            run_id = await r.start(SLOW, EVENT)
+            worker = await t.worker(local={"notify": _notify})
+
+            async def switch(_response: httpx.Response) -> None:
+                await store(r.env.pool, PROBE, tracing.OFF)
+
+            worker.caller.http.event_hooks["response"].append(switch)
+            assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            assert await t.spans() == []
 
     run(body())
 
@@ -392,6 +430,97 @@ def test_tel_10_an_exporter_sends_only_what_it_is_told() -> None:
     assert sent == 1
     assert [s["attributes"]["flow.attempt"] for s in conforming(collector.bodies)] == [1]
     assert asyncio.run(go(quality))[0] == 2  # noqa: PLR2004
+
+
+PROVIDED = {
+    "provider": "files",
+    "action": "read_file",
+    "workflow": "probe",
+    "step_id": "ask",
+}
+
+
+def _provided(header: str | None, body: dict[str, Any], status: int = 200) -> dict[str, Any]:
+    """The step and the action of a provider that answers this."""
+    collector = Collector()
+
+    def provider(_request: httpx.Request) -> httpx.Response:
+        headers = {} if header is None else {tracing.ACTION_TIME: header}
+        return httpx.Response(status, json=body, headers=headers)
+
+    step = _step("files/read_file@1", trace=PROVIDED)
+    step |= {
+        "deadline": (dt.datetime.now(dt.UTC) + dt.timedelta(seconds=30)).isoformat(),
+        "target": {"provider": "files", "endpoint": "https://p", "reach": "direct"},
+    }
+    step["call"] |= {"run_id": 7, "idempotency_key": "k"}
+
+    async def go() -> None:
+        worker = _worker(Control(), collector.http)
+        http = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+        worker.caller = ProviderCaller(worker.control, http)
+        await worker.run_step(step)
+        await worker._tracer.flush()
+
+    asyncio.run(go())
+    assert "ZEBRA" not in collector.text
+    return {s["name"]: s for s in conforming(collector.bodies)}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        None,
+        "",
+        "ZEBRA",
+        "1-2",
+        "1000000000000000000-1000000000000000001",  # long before the call
+        "9000000000000000000-9000000000000000001",  # long after it
+        "9000000000000000000-1000000000000000000",
+    ],
+)
+def test_tel_06_a_provider_cannot_choose_the_times_of_its_span(said: str | None) -> None:
+    spans = _provided(said, {"status": "succeeded", "output": {"ZEBRA": 1}})
+    step, action = spans["flow.step"], spans["flow.provider.action"]
+    assert action["service"] == "flow-provider"
+    assert action["parentSpanId"] == step["spanId"]
+    times = [
+        int(step["startTimeUnixNano"]),
+        int(action["startTimeUnixNano"]),
+        int(action["endTimeUnixNano"]),
+        int(step["endTimeUnixNano"]),
+    ]
+    assert times == sorted(times)
+
+
+def test_tel_06_the_times_of_a_provider_are_kept_within_the_call() -> None:
+    assert tracing.action_time(f"{5:019d}-{8:019d}", 1, 9) == (5, 8)
+    assert tracing.action_time(f"{5:019d}-{20:019d}", 1, 9) == (5, 9)
+    assert tracing.action_time(f"{0:019d}-{8:019d}", 1, 9) == (1, 8)
+    assert tracing.action_time(f"{20:019d}-{30:019d}", 1, 9) == (1, 9)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "outcome", "error"),
+    [
+        (200, {"status": "succeeded"}, "ok", None),
+        (200, {"status": "failed", "error": {"class": "auth"}}, "refused", "auth"),
+        (200, {"status": "failed", "error": {"class": "ZEBRA"}}, "failed", "other"),
+        (200, {"status": "ZEBRA"}, "failed", "unknown_outcome"),
+        (500, {"ZEBRA": 1}, "failed", "unknown_outcome"),
+    ],
+)
+def test_tel_06_no_word_of_a_provider_is_in_its_span(
+    status: int, body: dict[str, Any], outcome: str, error: str | None
+) -> None:
+    action = _provided(None, body, status)["flow.provider.action"]["attributes"]
+    assert action == {
+        "papaia.mode": "quality",
+        "papaia.outcome": outcome,
+        "flow.provider": "files",
+        "flow.action": "read_file",
+        **({} if error is None else {"error.type": error}),
+    }
 
 
 # --- the API ----------------------------------------------------------------

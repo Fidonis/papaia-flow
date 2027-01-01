@@ -9646,7 +9646,7 @@
   },
   {
     "key": "console.traces.about.quality",
-    "text": "Qualität: Von jedem Lauf werden Schritte, Modelle, Werkzeuge, Dauer, Tokens und Fehlercodes an die Telemetrie gesendet. Keine Inhalte und keine Personen.",
+    "text": "Qualität: Von jedem Lauf werden Schritte, Modelle, Funktionen, Dauer, Textumfang und Ergebniscodes an die Telemetrie gesendet. Keine Inhalte und keine Personen.",
     "kind": "text"
   },
   {

@@ -365,8 +365,8 @@ def stream_client(env: dict[str, str], limits: httpx.Limits | None = None) -> ht
 
 def provider_telemetry(env: dict[str, str]) -> Telemetry:
     """The telemetry of a hosted provider: the SDK's registry, served
-    at ``/metrics`` (OP-27, OP-87). It sends no spans: the worker does, with
-    the times the provider answers (ADR 0240)."""
+    at ``/metrics`` (OP-27, OP-87). It sends no spans: the worker does
+    (ADR 0240)."""
     quiet = {k: v for k, v in env.items() if k != ENV_ENDPOINT}
     return Telemetry.from_env(quiet, "flow-provider", TELEMETRY.registry)
 

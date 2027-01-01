@@ -137,7 +137,12 @@ SENDERS = {"flow-control", "flow-worker"}
 
 def test_every_process_can_export_spans_but_is_off_by_default() -> None:
     services = STACKS["addon"]["compose"]["services"]
-    for name in TRACED:
+    # A provider gets no setting of the collector (ADR 0240).
+    providers = {name: svc for name, svc in services.items() if name.startswith("provider-")}
+    assert len(providers) == 9  # noqa: PLR2004
+    for name, svc in providers.items():
+        assert not [key for key in svc["environment"] if "OTLP" in key or "OTEL" in key], name
+    for name in sorted(set(TRACED) - set(providers)):
         env = services[name]["environment"]
         assert env["FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"] == "${PAPAIA_FLOW_OTLP_ENDPOINT:-}", name
         assert env["FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"] == "${PAPAIA_FLOW_OTLP_CA:-}", name

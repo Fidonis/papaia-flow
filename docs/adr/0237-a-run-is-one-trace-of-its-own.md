@@ -47,7 +47,9 @@ optional: an installation without it must behave as before.
    trace id that left Flow.
 3. **The trace of a caller or event never leaves Flow.** flow-control marks a
    claim whose trace is the run's own. A worker with an endpoint sends and
-   passes on no other trace.
+   passes on no other trace. Providers send nothing (ADR 0240). So the trace of
+   a caller stays inside while the endpoint is set for some processes only, as
+   during a restart.
 4. **Spans.**
 
    | Span | Sent by | When |
@@ -56,7 +58,7 @@ optional: an installation without it must behave as before.
    | `flow.step` | worker, or flow-control for a step it executes itself | per attempt, also of a compensation |
    | `chat` | worker, below the step | per model call, so per round of `llm.tools@1` |
    | `execute_tool` | worker, below the step | per call of a tool a model asked for |
-   | `flow.provider.action` | provider | inside the provider |
+   | `flow.provider.action` | worker, as `flow-provider` (ADR 0240) | per call of a provider's action |
 
    A step that is itself the call of one action carries the `execute_tool`
    fields and has no span of that name. HTTP requests are no spans any more;
@@ -89,15 +91,16 @@ optional: an installation without it must behave as before.
    In the bundle flow-pki-init writes `PAPAIA_FLOW_OTLP_SECRET` into the own
    directory of each service that sends spans, as it does with every secret;
    an empty file says that the collector asks for none. An endpoint with a
-   user, a query or a fragment refuses the start, because the HTTP client logs
+   user, a query or a fragment is not used, because the HTTP client logs
    addresses.
 10. **Flow never waits for the collector.** Finished spans join a bounded queue
     and are sent in the background, at most 256 in a request. flow-control
     reads how a run ended in the background too. A collector that is away,
     refuses or is full loses the batch. An error while the names of a claim are
-    looked up makes them `other`, never a failed claim. A CA or secret file
-    that is missing or unusable switches the export off and is logged once:
-    Flow has to start after the add-on was removed.
+    looked up makes them `other`, never a failed claim. An endpoint, a CA or a
+    secret file that is missing or unusable switches the export off and is logged
+    once, without the value: Flow has to start after the add-on was removed,
+    and an installation with an address of the old kind after the upgrade.
 
 The schema and the reference rule of the contract lie unchanged, apart from
 neutral names in three fields without a rule, in
@@ -112,7 +115,7 @@ against both.
   correlation id (ADR 0132) still connects them inside Flow.
 - Flow keeps the trace id with the run, and the page of the run shows it to
   those who may open it. A trace is therefore pseudonymous, not anonymous.
-- flow-control, the worker and the providers share the one secret of Flow.
+- flow-control and the worker share the one secret of Flow.
   Whoever holds it can send any span of Flow. It serves the intake of traces
   only; ratings and deletions get secrets of their own.
 - **Backup and restore.** Migration `0026` of the engine only adds an empty
@@ -121,11 +124,17 @@ against both.
   backup keep their own trace. What they do after the restore is sent in the
   same trace again, so a run that had ended meanwhile gets a second root span
   with the same id.
+- **Switching off.** A run that got a trace of its own keeps it after the
+  endpoint is removed, and its page shows that one. If it ends without an endpoint, its `flow.run` is never sent, and the
+  trace at the collector stays without a root.
+- **Compensation.** flow-control gives no token for an `mcp@1` step of a
+  compensation whose target is outside `allow`. The worker refused the call
+  before as well. This holds without an endpoint too.
+- The export for a data-subject request holds the trace of its own beside
+  the one of the start, if the run has one.
 - Traces are no evidence. A process that dies loses the spans of its last
   seconds, and a worker that dies never sends the attempt it was in.
-- Not covered: providers on the back channel get no trace, so their action has
-  no span of its own (the step has). Approvals and waiting times are not
-  spans. A call the walk refuses before it is made (a tool that was not
+- Not covered: approvals and waiting times are not spans. A call the walk refuses before it is made (a tool that was not
   offered, arguments that do not fit, a call not approved) is none either.
 
 ## Alternatives considered

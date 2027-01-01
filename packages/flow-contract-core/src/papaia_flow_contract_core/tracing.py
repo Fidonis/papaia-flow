@@ -5,7 +5,8 @@
   to the provider as the HTTP header ``traceparent``; an invalid header is
   ignored, never an error, so a caller cannot break a run with it. With an
   OTLP endpoint a run has a trace of its own instead, and only that one leaves
-  Flow.
+  Flow. Only flow-control and the workers send spans, also the one of an
+  action in a provider (ADR 0240).
 * :class:`Tracer` records spans of one process. Spans leave the process only
   through :class:`OtlpExporter` (OTLP over HTTP with JSON encoding), and only
   when ``FLOW_OTEL_EXPORTER_OTLP_ENDPOINT`` names an ``https`` endpoint; the
@@ -55,8 +56,9 @@ ENV_SECRET = "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE"  # noqa: S105 - name of a var
 USER = "flow"
 _SECRET = re.compile(r"[!-~]{32,128}")
 
-# When an action ran in a provider, in its answer to a call with a
-# ``traceparent``: start and end in Unix nanoseconds (ADR 0240).
+# When an action ran, in the answer of a provider to a call with a
+# ``traceparent``: start and end in Unix nanoseconds. A hint, never trusted
+# (ADR 0240).
 ACTION_TIME = "flow-action-time"
 _ACTION_TIME = re.compile(r"([0-9]{19})-([0-9]{19})")
 
@@ -213,13 +215,24 @@ def reset(token: contextvars.Token[TraceContext | None]) -> None:
     _CURRENT.reset(token)
 
 
-def action_time(value: str | None) -> tuple[int, int] | None:
-    """Start and end in the header :data:`ACTION_TIME`; None without a valid one."""
+def action_time(value: str | None, opened: int, closed: int) -> tuple[int, int]:
+    """Start and end a provider named in :data:`ACTION_TIME`, kept within the
+    time the caller had the call open; that time itself for a value that is
+    missing or makes no sense."""
     found = _ACTION_TIME.fullmatch(value or "")
     if found is None:
-        return None
-    start, end = int(found[1]), int(found[2])
-    return (start, end) if start <= end else None
+        return opened, closed
+    start, end = max(int(found[1]), opened), min(int(found[2]), closed)
+    return (start, end) if start <= end else (opened, closed)
+
+
+def usable_endpoint(env: Mapping[str, str]) -> bool:
+    """Whether the installation names a collector Flow can send to."""
+    endpoint = env.get(ENV_ENDPOINT, "").strip()
+    try:
+        return bool(endpoint and _check_endpoint(endpoint))
+    except ValueError:
+        return False
 
 
 @dataclass
@@ -443,7 +456,7 @@ class Tracer:
 
 
 class _NoExportError(Exception):
-    """A file of the collector is not usable; names the variable only."""
+    """A setting of the collector is not usable; names the variable only."""
 
 
 def _sign_in(path: str) -> dict[str, str]:
@@ -474,15 +487,18 @@ def _trust(path: str) -> ssl.SSLContext:
 
 def from_env(env: Mapping[str, str], service: str) -> Tracer:
     """The tracer of a process; off unless the OTLP endpoint is set (OP-29).
-    An endpoint that is no address refuses the start. A missing or unusable
-    file of the collector does not: Flow has to start without the collector,
-    so the export stays off and the log says so once."""
+    An endpoint or a file that is not usable never refuses the start: Flow
+    works without the collector, so the export stays off and the log says so
+    once, without the value."""
     endpoint = env.get(ENV_ENDPOINT, "").strip()
     if not endpoint:
         return Tracer(service)
-    _check_endpoint(endpoint)
     secret_file = env.get(ENV_SECRET, "").strip()
     try:
+        try:
+            _check_endpoint(endpoint)
+        except ValueError as exc:
+            raise _NoExportError(f"{ENV_ENDPOINT} ({exc})") from None
         headers = _sign_in(secret_file) if secret_file else {}
         tls = _trust(env.get(ENV_CERTIFICATE, "").strip())
     except _NoExportError as exc:

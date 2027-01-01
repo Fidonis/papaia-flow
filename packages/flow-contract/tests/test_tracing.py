@@ -11,7 +11,6 @@ import base64
 import logging
 import re
 import ssl
-import traceback
 from pathlib import Path
 from typing import Any
 
@@ -302,37 +301,37 @@ def test_an_unusable_file_of_the_collector_switches_only_the_export_off(
     assert content is None or content not in caplog.text
 
 
-def test_a_secret_in_the_address_refuses_the_start(tmp_path: Path) -> None:
-    for endpoint in (f"https://flow:{SECRET}@otel:4318", f"https://{SECRET}@otel:4318"):
-        with pytest.raises(ValueError, match=t.ENV_SECRET) as caught:
-            t.from_env({t.ENV_ENDPOINT: endpoint}, "flow-api")
-        assert SECRET not in str(caught.value)
-    file = tmp_path / "secret"
-    env = {t.ENV_ENDPOINT: "https://otel:4318", t.ENV_SECRET: str(file)}
-    # An empty file: the collector asks for no sign-in.
-    file.write_text("", encoding="ascii")
-    plain = t.from_env(env, "flow-api").exporter
-    assert plain is not None and "authorization" not in plain.http.headers
-    # Without an endpoint nothing is sent and the file is not read.
-    assert t.from_env({t.ENV_SECRET: "/missing"}, "flow-api").exporter is None
+def test_without_an_endpoint_no_file_is_read(tmp_path: Path) -> None:
+    env = {t.ENV_SECRET: str(tmp_path / "missing"), t.ENV_CERTIFICATE: str(tmp_path / "missing")}
+    assert t.from_env(env, "flow-api").exporter is None
 
 
 @pytest.mark.parametrize(
     "endpoint",
     [
-        "https://otel:4318?token=ZEBRA7731",
+        f"https://flow:{SECRET}@otel:4318",
+        f"https://{SECRET}@otel:4318",
+        f"https://otel:4318?token={SECRET}",
         "https://otel:4318/?",
-        "https://otel:4318/#ZEBRA7731",
-        "https://otel:ZEBRA7731",
-        "https://[ZEBRA7731",
-        "http://ZEBRA7731",
+        f"https://otel:4318/#{SECRET}",
+        f"https://otel:{SECRET}",
+        f"https://[{SECRET}",
+        f"http://{SECRET}",
+        SECRET,
     ],
 )
-def test_an_endpoint_that_is_refused_is_not_repeated(endpoint: str) -> None:
-    with pytest.raises(ValueError, match="OTLP endpoint") as caught:
-        t.from_env({t.ENV_ENDPOINT: endpoint}, "flow-api")
-    shown = "".join(traceback.format_exception(caught.value))
-    assert "ZEBRA7731" not in shown.replace(repr(endpoint), "")
+def test_an_unusable_endpoint_switches_only_the_export_off(
+    caplog: pytest.LogCaptureFixture, endpoint: str
+) -> None:
+    """ADR 0237: an installation with such an address starts as before, and the
+    address is in no log: it may hold a secret."""
+    with caplog.at_level(logging.DEBUG):
+        tracer = t.from_env({t.ENV_ENDPOINT: endpoint}, "flow-worker")
+    assert tracer.exporter is None
+    (record,) = [r for r in caplog.records if r.name == "papaia.flow.tracing"]
+    assert record.getMessage().startswith(f"span export is off: {t.ENV_ENDPOINT} (")
+    assert record.exc_info is None
+    assert SECRET not in caplog.text
 
 
 def test_a_request_holds_at_most_256_spans() -> None:

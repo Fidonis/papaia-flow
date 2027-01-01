@@ -273,9 +273,9 @@ flow-control and flow-worker export spans over OTLP/HTTP when
 (`$PAPAIA_CONFIG_DIR/certs`). A collector that asks for a sign-in gets HTTP
 Basic with the user `flow` and the secret `PAPAIA_FLOW_OTLP_SECRET` (32 to 128
 characters `A-Z a-z 0-9 _ -`). flow-pki-init writes it as a file for
-flow-control and flow-worker, and for no other container. An address with a user, a secret, a query or a fragment is refused,
+flow-control and flow-worker, and for no other container. An address with a user, a secret, a query or a fragment is not used,
 because addresses are logged. A new secret takes effect with the next start.
-If the CA file or the secret file is missing or unusable, Flow starts and sends
+If the address, the CA file or the secret file is not usable, Flow starts and sends
 nothing; the log says so once (`span export is off`).
 
 With an endpoint a run is one trace of its own (ADR 0237): `flow.run`, its steps, the calls of models and

@@ -896,7 +896,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -915,7 +915,6 @@ services:
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-files}}
       - flow-files:/data
-      - *local-ca
     networks:
       flow-p-files: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.21"}
     deploy:
@@ -933,7 +932,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -948,7 +947,6 @@ services:
       FLOW_SIGNING_SECRET: /run/flow/signing.secret
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-schedule}}
-      - *local-ca
     networks: [flow-p-schedule]
     deploy:
       resources: {limits: {memory: 128m}}
@@ -1027,7 +1025,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1064,7 +1062,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1082,7 +1080,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-mail}}
-      - *local-ca
     networks:
       flow-p-mail: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.21"}
     deploy:
@@ -1106,7 +1103,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1151,7 +1148,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1168,7 +1165,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-soap}}
-      - *local-ca
     networks:
       flow-p-soap: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.25.21"}
     deploy:
@@ -1191,7 +1187,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       FLOW_PROVIDER: webhook
@@ -1207,7 +1203,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-webhook}}
-      - *local-ca
     networks:
       flow-p-webhook: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.32.21"}
       flow-webhook-in: {}
@@ -1259,7 +1254,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1277,7 +1272,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-sql}}
-      - *local-ca
     networks:
       flow-p-sql: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.27.21"}
     deploy:
@@ -1319,7 +1313,7 @@ services:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       FLOW_PROVIDER: link
@@ -1356,7 +1350,6 @@ services:
         read_only: true
       # The bundle of the suite PKI (certificates only), nothing else of it.
       - ${PAPAIA_PKI_DIR:-./pki}/ca-bundle.crt:/etc/papaia-flow/ca-bundle.crt:ro
-      - *local-ca
     networks:
       flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.61.21"}
     deploy:

@@ -15,7 +15,7 @@ superseded_by: null
 
 # ADR 0240: Traces have a mode for the installation and per workflow
 
-> Amends ADR 0237, decisions 2, 4, 8 and 9.
+> Amends ADR 0098, decision 2, and ADR 0237, decisions 2, 3, 4, 8 and 9.
 
 ## Context
 
@@ -62,19 +62,22 @@ off while its action ran.
    after 5 seconds. Switching off is answered once no earlier answer can be in
    use any more, at most 5 seconds later. From then on nothing leaves.
 8. **The worker sends the span of a provider's action.** A provider no longer
-   sends. It answers a call that carries a `traceparent` with the header
-   `flow-action-time`, the start and the end of the action in Unix nanoseconds.
-   The worker makes `flow.provider.action` of it, still as the service
-   `flow-provider`, with names from flow-control and the outcome of the answer.
-   Providers need neither the secret of the collector nor a way to it.
+   sends and gets no setting of the collector: no endpoint, no CA, no secret. The
+   worker sends `flow.provider.action`, still as the service `flow-provider`, for
+   every action a provider was called for, also over the back channel.
+9. **Nothing in that span is a word of the provider.** Workflow, provider and action
+   come from flow-control. The outcome comes from the answer, and its error class
+   only if the contract names it, else `other`. The SDK answers a call that carries
+   a `traceparent` with `flow-action-time`, the start and the end of the action in
+   Unix nanoseconds. The worker keeps them within the time it had the call open. If
+   they are missing or make no sense, that time itself counts.
 
 ## Consequences
 
 - What was sent before the switch stays at the collector.
-- A provider whose answer never arrives, or that breaks down in an action, has no
-  span of its own any more; the step says that its outcome is unknown.
-- A provider built with an older SDK has no span of its own either. It gets no trace
-  of a run that is off.
+- A provider with an older SDK, or one of somebody else, has its span with the times
+  of the worker. Without the settings of the collector it sends nothing itself.
+- A provider on the back channel has a span too, with the times of the worker.
 - While flow-control does not answer, workers drop their spans.
 - Migration `0060` of flow-api adds one empty table. A backup taken after it goes
   back into this release or a later one.

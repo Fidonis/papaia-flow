@@ -174,6 +174,7 @@ def test_access_erasure_and_restore_for_one_person(  # noqa: PLR0915
             runs = {x["run_id"]: x for x in data["runs"]}
             assert runs[about]["input"]["data"] == {"customer": {"mail": MAIL}}
             assert runs[mine]["started_by"] == ADA and runs[mine]["journal"]
+            assert "own_trace" not in runs[mine]  # no collector, none kept (ADR 0237)
             assert [e["key"] for e in data["state_entries"]] == [MAIL]
             assert [e["seq"] for e in data["approval_evidence"]] == [seq]
             assert [e["run_id"] for e in data["access_log"]] == [mine]

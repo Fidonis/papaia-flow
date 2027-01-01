@@ -9646,7 +9646,7 @@
   },
   {
     "key": "console.traces.about.quality",
-    "text": "Quality: of every run, the steps, models, tools, durations, tokens and error codes are sent to the telemetry. No content and no persons.",
+    "text": "Quality: of every run, the steps, models, functions, durations, amount of text and result codes are sent to the telemetry. No content and no persons.",
     "kind": "text"
   },
   {

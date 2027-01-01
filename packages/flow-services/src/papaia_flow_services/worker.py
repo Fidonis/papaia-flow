@@ -92,8 +92,9 @@ PROVIDERS = "flow-provider"
 
 @dataclass(frozen=True)
 class ActionRun:
-    """An action as it ran inside a provider: its time in Unix nanoseconds,
-    the outcome of the span and ``error.type`` (ADR 0240)."""
+    """An action a provider was called for: its time in Unix nanoseconds, the
+    outcome of the span and ``error.type`` (ADR 0240). Nothing in it is a word
+    of the provider."""
 
     start_ns: int
     end_ns: int
@@ -106,7 +107,7 @@ class StepResult:
     outcome: Outcome
     output: Any = None
     retry_after: float | None = None
-    # Only of a provider that ran the action and said when.
+    # Only when a provider got the call.
     ran: ActionRun | None = None
 
 
@@ -162,15 +163,16 @@ def answer_result(answer: dict[str, Any] | None) -> StepResult:
     return StepResult(Outcome.UNKNOWN_OUTCOME, {"class": "unknown_outcome", "status": status})
 
 
-def action_run(header: str | None, result: StepResult) -> ActionRun | None:
-    """The run of an action from the time a provider answered it with."""
-    time_ns = tracing.action_time(header)
-    if time_ns is None:
-        return None
+def called(result: StepResult, opened: int, said: str | None = None) -> StepResult:
+    """``result`` of a call a provider got, open since ``opened``. ``said``: when
+    the action ran, as the provider has it. Its error class counts only if
+    the contract names it."""
     output = result.output if isinstance(result.output, dict) else {}
     named = "succeeded" if result.outcome is Outcome.OK else output.get("class")
     known = named if named in tracing.ERROR_CLASSES else tracing.OTHER
-    return ActionRun(*time_ns, tracing.outcome_of(str(named)), known)
+    start, end = tracing.action_time(said, opened, max(opened, time.time_ns()))
+    ran = ActionRun(start, end, tracing.outcome_of(str(known)), str(known))
+    return dataclasses.replace(result, ran=ran)
 
 
 STANDIN_LLM_TEXT = "Stand-in summary: fixed text, no model was called."
@@ -341,6 +343,7 @@ class ProviderCaller:
         if tracing.TraceContext.parse(trace) is not None:
             headers[tracing.HEADER] = str(trace)  # OP-29: the span of the step
         remaining = max(0.001, (deadline - dt.datetime.now(dt.UTC)).total_seconds())
+        opened = time.time_ns()
         try:
             r = await self.http.post(
                 f"{endpoint.rstrip('/')}/v1/actions/{action}",
@@ -352,17 +355,16 @@ class ProviderCaller:
         except httpx.ConnectError:
             return StepResult(Outcome.NOT_SENT, {"class": "not_sent"})
         except httpx.HTTPError as exc:
-            return StepResult(
-                Outcome.UNKNOWN_OUTCOME, {"class": "unknown_outcome", "error": type(exc).__name__}
-            )
-        if r.status_code in (200, 202):
-            result = (
-                answer_result(r.json())
-                if r.status_code == 200  # noqa: PLR2004
-                else StepResult(Outcome.OK, {"status": "accepted"})
-            )
-            ran = action_run(r.headers.get(tracing.ACTION_TIME), result)
-            return dataclasses.replace(result, ran=ran)
+            broken = {"class": "unknown_outcome", "error": type(exc).__name__}
+            return called(StepResult(Outcome.UNKNOWN_OUTCOME, broken), opened)
+        return called(self._answered(r), opened, r.headers.get(tracing.ACTION_TIME))
+
+    @staticmethod
+    def _answered(r: httpx.Response) -> StepResult:
+        if r.status_code == 202:  # noqa: PLR2004
+            return StepResult(Outcome.OK, {"status": "accepted"})
+        if r.status_code == 200:  # noqa: PLR2004
+            return answer_result(r.json())
         if r.status_code >= 500:  # noqa: PLR2004
             return StepResult(
                 Outcome.UNKNOWN_OUTCOME, {"class": "unknown_outcome", "http": r.status_code}
@@ -376,6 +378,7 @@ class ProviderCaller:
     async def _back_channel(
         self, action: str, body: dict[str, Any], proof: str, deadline: dt.datetime
     ) -> StepResult:
+        opened = time.time_ns()
         job = await self.control.post("jobs", {"proof": proof, "action": action, "call": body})
         while True:
             answer = await self.control.post(
@@ -389,8 +392,8 @@ class ProviderCaller:
             if state == "answered":
                 inner = answer["answer"] or {}
                 if inner.get("status") == "accepted":
-                    return StepResult(Outcome.OK, {"status": "accepted"})
-                return answer_result(inner)
+                    return called(StepResult(Outcome.OK, {"status": "accepted"}), opened)
+                return called(answer_result(inner), opened)
             if state == "provider_unavailable":
                 return StepResult(Outcome.PERMANENT, {"class": "provider_unavailable"})
             if state == "reassign":
