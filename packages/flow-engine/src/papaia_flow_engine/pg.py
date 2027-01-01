@@ -1817,9 +1817,7 @@ class PgExecutionLayer:
         No run of the restore point leaves content any more: what somebody
         entered since without having been told of debug is not known (ADR 0246)."""
         async with self._tx() as con:
-            await con.execute(
-                "UPDATE flow_exec.runs SET told_at = NULL WHERE told_at IS NOT NULL"
-            )
+            await con.execute("UPDATE flow_exec.runs SET told_at = NULL WHERE told_at IS NOT NULL")
             rows = await con.fetch(
                 "SELECT r.run_id, r.subject FROM flow_exec.runs r JOIN flow_exec.queue q"
                 " USING (run_id) WHERE r.identity_kind = 'person' AND r.finished_at IS NULL"

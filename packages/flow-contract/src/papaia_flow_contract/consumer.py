@@ -246,7 +246,7 @@ class Consumer:
 def _told_at(row: asyncpg.Record) -> dt.datetime | None:
     """Nobody enters anything into the event of a schedule. Who is behind any
     other event is never told of debug by Flow (ADR 0246)."""
-    return NOBODY_ENTERED if row["provider"] == "schedule" else None
+    return NOBODY_ENTERED if row.get("provider") == "schedule" else None
 
 
 def _traceparent(envelope: object) -> str | None:

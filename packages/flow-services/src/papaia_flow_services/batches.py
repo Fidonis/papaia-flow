@@ -494,9 +494,11 @@ class Batches:
         answer = {"outcome": row["state"], "output": summary}
         woken = False
         if row["state"] != "cancelled":
-            woken = bool(await self.layer.deliver_signal(
+            woken = bool(
+                await self.layer.deliver_signal(
                     BATCH_SIGNAL, str(batch["id"]), answer, told_at=NOBODY_ENTERED
-                ))
+                )
+            )
         if woken or parent_finished:
             await con.execute(
                 "UPDATE flow_api.batches SET delivered_at = clock_timestamp() WHERE id = $1",
