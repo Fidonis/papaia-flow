@@ -518,6 +518,9 @@ class SubjectRights:
             except RunNotFoundError:
                 continue
             entry = _plain(view)
+            if entry["own_trace"] is None:
+                # Kept only with a collector of traces (ADR 0237).
+                del entry["own_trace"]
             entry["journal"] = [_plain(j) for j in journal]
             entry["found_by"] = "started_by" if person and view.started_by == person else "value"
             entry["by_itself"] = summary.by_itself

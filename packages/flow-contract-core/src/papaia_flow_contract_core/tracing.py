@@ -5,7 +5,9 @@
   to the provider as the HTTP header ``traceparent``; an invalid header is
   ignored, never an error, so a caller cannot break a run with it. With an
   OTLP endpoint a run has a trace of its own instead, and only that one leaves
-  Flow.
+  Flow: the worker marks it with the header :data:`OWN_HEADER`, and a provider
+  exports its span only with that mark. A ``traceparent`` alone may be the one
+  of a caller (ADR 0237).
 * :class:`Tracer` records spans of one process. Spans leave the process only
   through :class:`OtlpExporter` (OTLP over HTTP with JSON encoding), and only
   when ``FLOW_OTEL_EXPORTER_OTLP_ENDPOINT`` names an ``https`` endpoint; the
@@ -49,6 +51,9 @@ import httpx
 log = logging.getLogger("papaia.flow.tracing")
 
 HEADER = "traceparent"
+# Beside ``traceparent``: this trace is the run's own and may leave Flow.
+OWN_HEADER = "x-papaia-flow-own-trace"
+OWN = "1"
 ENV_ENDPOINT = "FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"
 ENV_CERTIFICATE = "FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"
 ENV_SECRET = "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE"  # noqa: S105 - name of a variable, no value
@@ -392,7 +397,7 @@ class Tracer:
 
 
 class _NoExportError(Exception):
-    """A file of the collector is not usable; names the variable only."""
+    """A setting of the collector is not usable; names the variable only."""
 
 
 def _sign_in(path: str) -> dict[str, str]:
@@ -423,15 +428,18 @@ def _trust(path: str) -> ssl.SSLContext:
 
 def from_env(env: Mapping[str, str], service: str) -> Tracer:
     """The tracer of a process; off unless the OTLP endpoint is set (OP-29).
-    An endpoint that is no address refuses the start. A missing or unusable
-    file of the collector does not: Flow has to start without the collector,
-    so the export stays off and the log says so once."""
+    An endpoint or a file that is not usable never refuses the start: Flow
+    works without the collector, so the export stays off and the log says so
+    once, without the value."""
     endpoint = env.get(ENV_ENDPOINT, "").strip()
     if not endpoint:
         return Tracer(service)
-    _check_endpoint(endpoint)
     secret_file = env.get(ENV_SECRET, "").strip()
     try:
+        try:
+            _check_endpoint(endpoint)
+        except ValueError as exc:
+            raise _NoExportError(f"{ENV_ENDPOINT} ({exc})") from None
         headers = _sign_in(secret_file) if secret_file else {}
         tls = _trust(env.get(ENV_CERTIFICATE, "").strip())
     except _NoExportError as exc:

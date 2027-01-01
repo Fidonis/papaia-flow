@@ -20,9 +20,12 @@ file mirrors the published releases.
   HTTP requests, run numbers and folders are no longer sent; fields have other
   names. Names from a folder at most one person reaches are sent as `other`.
   `FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE` holds the secret for a collector that
-  asks for a sign-in. An endpoint with a user, a query or a fragment is refused;
-  a missing CA or secret file only switches the export off. Without an endpoint
-  everything stays as it was.
+  asks for a sign-in. An endpoint with a user, a query or a fragment, and a CA or
+  secret file that is not usable, only switch the export off; the log says so
+  once. Without an endpoint no run changes.
+- In a compensation flow-control gives no token any more for an `mcp@1` step
+  whose target is outside `allow`; the worker refused the call before as well.
+  This holds with and without an endpoint.
 - A signal can name the run it is for: `run_id` on
   `POST /api/v1/workflows/{name}/signals` wakes only that run of the caller, or
   the run that continues it, and the answer says `delivered`, `gone` or, as

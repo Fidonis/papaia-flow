@@ -59,19 +59,32 @@ def test_an_action_continues_the_trace_and_is_counted() -> None:
                 r = await c.post(
                     "/v1/actions/echo",
                     json=_call(key, data),
-                    headers={"Idempotency-Key": key, "traceparent": PARENT},
+                    headers={
+                        "Idempotency-Key": key,
+                        "traceparent": PARENT,
+                        "x-papaia-flow-own-trace": "1",
+                    },
                 )
                 assert r.status_code == 200  # noqa: PLR2004
-            # Called for no run (a delivery, a test run): no trace.
-            r = await c.post(
-                "/v1/actions/echo", json=_call("c", {}), headers={"Idempotency-Key": "c"}
-            )
-            assert r.status_code == 200  # noqa: PLR2004
+            # No mark: it may be the trace of a caller. No trace: a delivery or
+            # a test run. Neither is exported, both are answered.
+            unmarked: list[dict[str, str]] = [
+                {"traceparent": PARENT},
+                {"traceparent": PARENT, "x-papaia-flow-own-trace": "0"},
+                {},
+            ]
+            for n, headers in enumerate(unmarked):
+                r = await c.post(
+                    "/v1/actions/echo",
+                    json=_call(f"c{n}", {}),
+                    headers={"Idempotency-Key": f"c{n}", **headers},
+                )
+                assert r.status_code == 200  # noqa: PLR2004
         await tel.tracer.flush()
 
     asyncio.run(go())
     lines = tel.registry.metrics["flow_provider_actions_total"].lines()
-    assert 'flow_provider_actions_total{action="echo",outcome="succeeded"} 2' in lines
+    assert 'flow_provider_actions_total{action="echo",outcome="succeeded"} 4' in lines
     assert 'flow_provider_actions_total{action="echo",outcome="forbidden"} 1' in lines
     spans = conforming(collector.bodies)
     assert {s["traceId"] for s in spans} == {TRACE}

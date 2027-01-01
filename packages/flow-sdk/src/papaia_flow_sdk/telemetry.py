@@ -4,6 +4,11 @@ One schema for every provider: actions by outcome (``succeeded`` or the
 error class of AR-57) and events by delivery outcome. The provider host
 serves the registry at ``/metrics``; spans continue the worker's
 ``traceparent``. Neither carries input, output or event data.
+
+A span is exported only if the call also has the header
+``x-papaia-flow-own-trace: 1`` (``tracing.OWN_HEADER``). With it the worker says
+that the trace is the run's own. Without it, also from an older worker, the
+trace may be the one of a caller, and nothing is exported (ADR 0237).
 """
 
 from __future__ import annotations

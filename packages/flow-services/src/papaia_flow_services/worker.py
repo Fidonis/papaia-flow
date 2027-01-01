@@ -282,6 +282,7 @@ class ProviderCaller:
                 deadline,
                 context=step.get("context"),
                 trace=step.get("traceparent"),
+                own_trace=isinstance(step.get("trace"), dict),
             )
         if (
             result.outcome is Outcome.OK
@@ -301,6 +302,7 @@ class ProviderCaller:
         *,
         context: str | None = None,
         trace: str | None = None,
+        own_trace: bool = False,
     ) -> StepResult:
         endpoint = target.get("endpoint")
         if not endpoint:
@@ -312,6 +314,9 @@ class ProviderCaller:
             headers[CONTEXT_HEADER] = context  # SE-06, bound to the token
         if tracing.TraceContext.parse(trace) is not None:
             headers[tracing.HEADER] = str(trace)  # OP-29: the span of the step
+            if own_trace:
+                # Only a trace flow-control marked may leave the provider (ADR 0237).
+                headers[tracing.OWN_HEADER] = tracing.OWN
         remaining = max(0.001, (deadline - dt.datetime.now(dt.UTC)).total_seconds())
         try:
             r = await self.http.post(
@@ -543,6 +548,9 @@ class RemoteWorker:
             passed = False
 
         async def execute(context: tracing.TraceContext) -> StepResult:
+            if own and parent is not None and self._tracer.exporter is None:
+                # This worker sends no span: the provider's hangs on the run.
+                context = parent
             header = context.header if passed else None
             return await self._guarded(
                 path, proof, self._execute({**step, "traceparent": header}, proof)

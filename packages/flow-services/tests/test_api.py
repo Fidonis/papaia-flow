@@ -1767,6 +1767,19 @@ def test_a_run_started_over_the_api_continues_the_trace_of_the_request(
             view = await r.env.layer.run(answer.json()["run_id"])
             assert view.traceparent is not None
             assert view.traceparent.split("-")[1] == trace
+            # Without a collector the answer is as before (ADR 0237); with one
+            # it names the trace the collector knows, and never the field.
+            path = f"{PREFIX}/runs/{view.run_id}"
+            shown = (await r.http.get(path, headers=auth("flow-user"))).json()
+            assert shown["traceparent"] == view.traceparent
+            assert "own_trace" not in shown
+            own = "00-" + "ab" * 16 + "-" + "cd" * 8 + "-01"
+            await r.env.sql(
+                "UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1", view.run_id, own
+            )
+            shown = (await r.http.get(path, headers=auth("flow-user"))).json()
+            assert shown["traceparent"] == own
+            assert "own_trace" not in shown
             # Without the middleware there is no span, and no trace is invented.
             plain = await r.env.layer.run(await r.start())
             assert plain.traceparent is None

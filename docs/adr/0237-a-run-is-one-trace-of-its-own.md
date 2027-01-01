@@ -44,7 +44,12 @@ optional: an installation without it must behave as before.
    trace id that left Flow.
 3. **The trace of a caller or event never leaves Flow.** flow-control marks a
    claim whose trace is the run's own. A worker with an endpoint sends and
-   passes on no other trace.
+   passes on no other trace. To a provider it marks the trace with the header
+   `x-papaia-flow-own-trace: 1`; without that header, also from an older
+   worker, a provider exports nothing. So the trace of a caller stays inside
+   while the endpoint is set for some processes only, as during a restart.
+   Without an
+   endpoint the header is not sent.
 4. **Spans.**
 
    | Span | Sent by | When |
@@ -86,15 +91,16 @@ optional: an installation without it must behave as before.
    In the bundle flow-pki-init writes `PAPAIA_FLOW_OTLP_SECRET` into the own
    directory of each service that sends spans, as it does with every secret;
    an empty file says that the collector asks for none. An endpoint with a
-   user, a query or a fragment refuses the start, because the HTTP client logs
+   user, a query or a fragment is not used, because the HTTP client logs
    addresses.
 10. **Flow never waits for the collector.** Finished spans join a bounded queue
     and are sent in the background, at most 256 in a request. flow-control
     reads how a run ended in the background too. A collector that is away,
     refuses or is full loses the batch. An error while the names of a claim are
-    looked up makes them `other`, never a failed claim. A CA or secret file
-    that is missing or unusable switches the export off and is logged once:
-    Flow has to start after the add-on was removed.
+    looked up makes them `other`, never a failed claim. An endpoint, a CA or a
+    secret file that is missing or unusable switches the export off and is logged
+    once, without the value: Flow has to start after the add-on was removed,
+    and an installation with an address of the old kind after the upgrade.
 
 The schema and the reference rule of the contract lie unchanged, apart from
 neutral names in three fields without a rule, in
@@ -118,6 +124,15 @@ against both.
   backup keep their own trace. What they do after the restore is sent in the
   same trace again, so a run that had ended meanwhile gets a second root span
   with the same id.
+- **Switching off.** A run that got a trace of its own keeps it after the
+  endpoint is removed: its page shows that one, and its steps pass it to the
+  providers. If it ends without an endpoint, its `flow.run` is never sent, and the
+  trace at the collector stays without a root.
+- **Compensation.** flow-control gives no token for an `mcp@1` step of a
+  compensation whose target is outside `allow`. The worker refused the call
+  before as well. This holds without an endpoint too.
+- The export for a data-subject request holds the trace of its own beside
+  the one of the start, if the run has one.
 - Traces are no evidence. A process that dies loses the spans of its last
   seconds, and a worker that dies never sends the attempt it was in.
 - Not covered: providers on the back channel get no trace, so their action has

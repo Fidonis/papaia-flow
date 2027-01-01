@@ -617,6 +617,85 @@ def test_tel_03_flow_control_traces_runs_with_an_endpoint(
     run(body())
 
 
+@pytest.mark.parametrize("provider_on", [False, True])
+@pytest.mark.parametrize("worker_on", [False, True])
+@pytest.mark.parametrize("control_on", [False, True])
+def test_tel_06_the_trace_of_a_caller_stays_inside_whoever_exports(  # noqa: PLR0913, PLR0917
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: pytest.MonkeyPatch,
+    control_on: bool,
+    worker_on: bool,
+    provider_on: bool,
+) -> None:
+    """The processes read the endpoint one by one, at a restart or when a file
+    of the collector is repaired: only the run's own trace may leave, and each
+    span that leaves has a parent that is known."""
+    headers: list[dict[bytes, bytes]] = []
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            collector = Collector()
+            exporter = tracing.OtlpExporter(collector.http, "https://collector:4318")
+
+            def tracer(service: str, on: bool) -> tracing.Tracer:
+                return tracing.Tracer(service, exporter if on else None)
+
+            monkeypatch.setattr(TELEMETRY, "tracer", tracer("flow-provider", provider_on))
+            root = tmp_path / "share"
+            root.mkdir()
+            app = files.create_app(root)
+
+            async def recording(scope: Any, receive: Any, send: Any) -> None:
+                if scope["type"] == "http" and "/actions/" in scope["path"]:
+                    headers.append(dict(scope["headers"]))
+                await app(scope, receive, send)
+
+            url = await r.provider("files", recording)
+            await r.registry.register(files.MANIFEST, endpoint=url)
+            telemetry = Telemetry("flow-control", Metrics(), tracer("flow-control", control_on))
+            access = AccessStore(r.env.pool)
+            traces = trace_runs(telemetry, access, "dev", r.env.layer, r.protocol)
+            if traces is not None:
+                monkeypatch.setattr(traces, "private", _shared)
+            text = definition(
+                """
+- {id: store, type: files/write_file@1, connection: share, input: {path: a.txt, text: x}}
+"""
+            )
+            start = r.interp.run_start(r.interp.load(text), EVENT, trigger="manual")
+            run_id = await r.env.layer.start(dataclasses.replace(start, traceparent=CALLER))
+            tel = Telemetry("flow-worker", Metrics(), tracer("flow-worker", worker_on))
+            worker = await r.worker(telemetry=tel)
+            assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            if traces is not None:
+                await traces.collect()
+            await exporter.flush()
+
+            assert CALLER.split("-")[1] not in collector.text
+            spans = conforming(collector.bodies)
+            expected = [
+                *(["flow.run"] if control_on else []),
+                *(["flow.step"] if control_on and worker_on else []),
+                *(["flow.provider.action"] if control_on and provider_on else []),
+            ]
+            assert [s["name"] for s in spans] == expected
+            known = {s["spanId"] for s in spans}
+            assert all(s["parentSpanId"] in known for s in spans[1:])
+            (sent,) = headers
+            assert (b"x-papaia-flow-own-trace" in sent) is control_on
+            if not control_on and not worker_on:
+                # As before (ADR 0081): the provider gets the trace of the run.
+                assert CALLER.split("-")[1] in sent[b"traceparent"].decode()
+
+    run(body())
+
+
+async def _shared(_folder: str) -> bool:
+    return False
+
+
 def test_tel_03_the_process_of_flow_control_uses_that_wiring() -> None:
     source = inspect.getsource(control._serve)
     assert "traces = trace_runs(telemetry," in source
