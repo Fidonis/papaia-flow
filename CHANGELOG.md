@@ -12,6 +12,14 @@ file mirrors the published releases.
 
 ### Added
 
+- `flow person export` and `flow person erase`: the data protection officer gives
+  out or erases what Flow holds about a person. `erase` shows what it found, asks
+  for the person, and says at the end what is left to do, what stays and for how
+  long. Steps: `docs/operations/auskunft-und-loeschung.md` and
+  `access-and-erasure.md` (ADR 0087).
+- The export of a data-subject request also holds shares, rights of use, rights of
+  service accounts, unsaved drafts and the entry of the directory. Parts longer
+  than 10,000 rows are named in `truncated`, and runs come page by page.
 - The text of a message follows a restriction of its run: while that is in
   force, its recipients see that there is a message and not what it says, on
   the page and in mails, digests and events that had not left yet.
@@ -213,6 +221,10 @@ file mirrors the published releases.
 
 ### Changed
 
+- User name, display name and mail address of a person leave Flow's directory with
+  the first reconciliation after their account was deleted at the identity
+  provider, and at an erasure. Until now they stayed. Lists then show the id. This
+  also applies to accounts deleted before the update.
 - **Check workflows that use `on_undeliverable: fail`.** A `notify@1` step now
   also fails when a person it names has no channel, for example because mail is
   not set up. Before, such a step succeeded although nothing told the person.

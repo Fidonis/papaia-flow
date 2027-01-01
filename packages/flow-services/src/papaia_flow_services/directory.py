@@ -40,7 +40,7 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -157,6 +157,23 @@ async def standing(con: asyncpg.Connection | asyncpg.Pool, person_id: str) -> St
         return None
     roles = None if row["roles"] is None else frozenset(row["roles"])
     return Standing(bool(row["active"]), frozenset(row["groups"]), roles)
+
+
+async def forget(con: asyncpg.Connection, person_id: str) -> bool:
+    """Take the names of a person out of the directory (Art. 17, ADR 0087).
+    The row stays with the id alone: it is what keeps a token of the person
+    refused. While the account is active the source names the person again with
+    the next reconciliation; from its lock on it does not."""
+    active = await con.fetchval(
+        "UPDATE flow_directory.persons SET user_name = person_id, display_name = NULL,"
+        " forgotten_at = coalesce(forgotten_at, clock_timestamp()),"
+        " roles = CASE WHEN active OR roles IS NULL THEN roles ELSE '{}' END,"
+        " updated_at = clock_timestamp() WHERE person_id = $1 RETURNING active",
+        person_id,
+    )
+    if active is False:
+        await con.execute("DELETE FROM flow_directory.memberships WHERE person_id = $1", person_id)
+    return active is not None
 
 
 async def unknown(con: asyncpg.Connection | asyncpg.Pool, person_id: str) -> bool:
@@ -279,7 +296,8 @@ class Directory:
         source_writes = origin == self.source
         async with self.pool.acquire() as con, con.transaction():
             current = await con.fetchrow(
-                "SELECT person_id, external_id, active, roles FROM flow_directory.persons"
+                "SELECT person_id, external_id, active, roles, forgotten_at"
+                " FROM flow_directory.persons"
                 " WHERE person_id = $1 OR external_id = $2 FOR UPDATE",
                 person.person_id,
                 person.external_id,
@@ -293,6 +311,11 @@ class Directory:
                 # The reconciliation of a SCIM installation only locks known persons.
                 return person
             active = person.active if source_writes else (person.active and current["active"])
+            if current is not None and current["forgotten_at"] is not None and not active:
+                # Erased on request: the id stays, for the lock; names, mail
+                # address, groups and roles of the source are not taken again.
+                person = replace(person, user_name=person.person_id, mail="", groups=(), display="")
+                person = replace(person, roles=() if person.roles is not None else None)
             # Only the source names a person; the other side leaves the name as it is.
             display = _display(person.display) if source_writes else None
             await con.execute(
@@ -572,8 +595,29 @@ class Directory:
             # Gone in the IdP: a leaver, also when the SCIM delete was lost.
             await self.set_active(row["external_id"], False, origin=self.source, actor=actor)
             counts["locked"] += 1
+        await self._forget_gone(seen)
         counts["check_persons"] = await self._check_persons(check, actor)
         return counts
+
+    async def _forget_gone(self, seen: Collection[str]) -> None:
+        """The names of persons whose account the IdP no longer has: the id
+        stays locked, nobody is named by it any more. A person the IdP lists
+        again is named again."""
+        gone = await self.pool.fetch(
+            "UPDATE flow_directory.persons SET user_name = person_id, display_name = NULL,"
+            " updated_at = clock_timestamp() WHERE NOT active"
+            " AND NOT (person_id = ANY($1::text[]))"
+            " AND (user_name <> person_id OR display_name IS NOT NULL)"
+            " RETURNING person_id, external_id",
+            sorted(seen),
+        )
+        for row in gone:
+            if self.on_person is not None:
+                # No mail address either.
+                person, external = str(row["person_id"]), str(row["external_id"])
+                await self.on_person(Person(person, external, person, False, mail=""))
+        if gone:
+            log.info("names of %d persons without an account removed", len(gone))
 
     async def _check_persons(self, listed: Sequence[Person], actor: str) -> int:
         """The check persons the IdP lists now; one chain entry per one

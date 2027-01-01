@@ -10,8 +10,9 @@ state, so repeating the same apply has no second effect; the other commands
 take ``--idempotency-key`` or create one and print it on stderr.
 
 Exit codes: 0 done, 1 findings or a refused request, 2 usage, 3 the API is
-not reachable. Errors show the code with text, cause and next step from the
-catalogue (FA-30) in the language of ``--lang`` / ``LANG``.
+not reachable, 4 done with something left to do (``flow person``). Errors show
+the code with text, cause and next step from the catalogue (FA-30) in the
+language of ``--lang`` / ``LANG``.
 """
 
 from __future__ import annotations
@@ -1566,6 +1567,9 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: PLR0915 - one line per c
     from papaia_flow_services import cli_operations  # noqa: PLC0415 - it builds on this module
 
     cli_operations.register(top, wf, rn, link)
+    from papaia_flow_services import cli_person  # noqa: PLC0415 - it builds on this module
+
+    cli_person.register(top)
     return p
 
 

@@ -543,6 +543,10 @@ OPERATIONS: tuple[Op, ...] = (
                 "items": _obj(["workflow", "key"], workflow=_TEXT, key=_TEXT),
                 "maxItems": 100,
             },
+            skip_active={
+                "type": "boolean",
+                "description": "erasure: leave out runs that have not ended and name them",
+            },
         ),
         status=201,
     ),
@@ -555,11 +559,22 @@ OPERATIONS: tuple[Op, ...] = (
     ),
     Op(
         "GET",
+        "/data-subjects/requests/{request}/overview",
+        "subject_request_overview",
+        "compliance",
+        "What Flow holds on the person of an access request, by count and run id, and what"
+        " an erasure leaves; no payload",
+        query=("before",),
+        no_store=True,
+    ),
+    Op(
+        "GET",
         "/data-subjects/requests/{request}/export",
         "export_subject_request",
         "compliance",
         "Everything Flow holds on the person of an access request (Art. 15); built on"
         " every call, never stored",
+        query=("before", "limit"),
         no_store=True,
     ),
     Op(
@@ -2120,6 +2135,14 @@ def _str(body: dict[str, Any], name: str, required: bool = True) -> str | None:
     if not isinstance(value, str) or (required and not value):
         raise ApiError("FLOW-API-INVALID-REQUEST", f"{name} must be a string")
     return value
+
+
+def _older_than(value: str | None) -> int | None:
+    """``before``: the id of a run, or None."""
+    number = _int(value, "before")
+    if number is not None and not 0 < number < 2**63:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "before is the id of a run")
+    return number
 
 
 def _int(value: str | None, name: str) -> int | None:
@@ -4454,9 +4477,22 @@ class FlowApi(NotificationApi, DeadLettersApi):
     async def export_subject_request(self, call: Call) -> tuple[int, Any]:
         person = await self._require_dpo(call)
         request = _int(call.params["request"], "request")
-        return 200, await self.control.send(
-            "subject_export", {"request": request, "actor": person}, secrets.token_hex(32)
-        )
+        limit = _int(call.query.get("limit"), "limit")
+        args = {
+            "request": request,
+            "actor": person,
+            "before": _older_than(call.query.get("before")),
+            "limit": subject_rights.RUNS_MAX if limit is None else limit,
+        }
+        return 200, await self.control.send("subject_export", args, secrets.token_hex(32))
+
+    async def subject_request_overview(self, call: Call) -> tuple[int, Any]:
+        await self._require_dpo(call)
+        args = {
+            "request": _int(call.params["request"], "request"),
+            "before": _older_than(call.query.get("before")),
+        }
+        return 200, await self.control.send("subject_overview", args, secrets.token_hex(32))
 
     async def works_council_feed(self, call: Call) -> tuple[int, Any]:
         """ADR 0073 point 4: auditors see every item, a member of the works

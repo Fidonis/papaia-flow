@@ -2502,13 +2502,18 @@ class PgExecutionLayer:
     # -- data-subject rights and retention (DS-09, DS-02; ADR 0087, 0088) ----------
 
     async def find_runs(
-        self, *, started_by: str | None = None, values: tuple[str, ...] = (), limit: int = 500
+        self,
+        *,
+        started_by: str | None = None,
+        values: tuple[str, ...] = (),
+        limit: int = 500,
+        before: int | None = None,
     ) -> list[RunSummary]:
         """Runs started by ``started_by`` or whose payload (input, output, step
         outputs and errors) holds one of ``values`` as a whole string at any
         depth, or whose notes (ADR 0187) contain one, since a note is text
-        built around values; newest first. Erased runs hold no payload and no
-        starter."""
+        built around values; newest first, with ``before`` only older ones.
+        Erased runs hold no payload and no starter."""
         wanted = [v for v in values if v]
         if not started_by and not wanted:
             return []
@@ -2516,7 +2521,8 @@ class PgExecutionLayer:
             "SELECT r.run_id, r.workflow, r.folder, r.deployment_digest, r.state,"
             " r.wait_reason, r.created_at, r.finished_at, r.started_by, r.run_mode,"
             " r.restricted FROM flow_exec.runs r"
-            " WHERE ($1::text <> '' AND r.started_by = $1)"
+            " WHERE ($4::bigint IS NULL OR r.run_id < $4)"
+            " AND (($1::text <> '' AND r.started_by = $1)"
             " OR (cardinality($2::text[]) > 0 AND r.erased_at IS NULL AND EXISTS ("
             "  SELECT 1 FROM unnest($2::text[]) AS v(value),"
             "  LATERAL (SELECT jsonb_build_object('v', v.value) AS vars) AS x"
@@ -2526,11 +2532,12 @@ class PgExecutionLayer:
             "   WHERE strpos(n.value, v.value) > 0)"
             "  OR EXISTS (SELECT 1 FROM flow_exec.step_states s WHERE s.run_id = r.run_id"
             "   AND (jsonb_path_exists(s.output, '$.** ? (@ == $v)', x.vars)"
-            "   OR jsonb_path_exists(s.error, '$.** ? (@ == $v)', x.vars)))))"
+            "   OR jsonb_path_exists(s.error, '$.** ? (@ == $v)', x.vars))))))"
             " ORDER BY r.run_id DESC LIMIT $3",
             started_by or "",
             wanted,
             max(1, min(limit, 500)),
+            before,
         )
         return [_summary(r) for r in rows]
 

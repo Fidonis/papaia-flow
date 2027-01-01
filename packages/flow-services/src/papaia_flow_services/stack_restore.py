@@ -74,12 +74,14 @@ from papaia_kit.erasure import (
 
 from papaia_flow_engine.interface import ExecutionLayer
 from papaia_flow_services import (
+    directory,
     erasure_copy,
     erasure_journal,
     governance,
     journal_service,
     limits,
     notifications,
+    person_data,
     person_settings,
     platform_audit,
     retention,
@@ -152,6 +154,8 @@ _PERSONS = (
     " UNION SELECT person_id FROM flow_api.notification_addresses"
     " UNION SELECT person_id FROM flow_api.notification_preferences"
     " UNION SELECT person_id FROM flow_api.person_settings"
+    " UNION SELECT person FROM flow_api.draft_scratch"
+    " UNION SELECT person_id FROM flow_directory.persons"
 )
 _RECIPIENTS = "SELECT DISTINCT person_id AS p FROM flow_api.notification_deliveries"
 
@@ -183,6 +187,8 @@ class Replay:
                         await notifications.erase_person(con, person)
                         await limits.erase_person(con, person)
                         await person_settings.erase_person(con, person)
+                        await person_data.erase_drafts(con, person)
+                        await directory.forget(con, person)
 
     async def _revoke(self, delegation_id: uuid.UUID, entry: JournalEntry) -> None:
         reason = entry.reason if entry.reason in run_delegation.REASONS else "person"
