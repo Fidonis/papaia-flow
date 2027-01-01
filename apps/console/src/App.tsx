@@ -15,6 +15,8 @@ import { GuidedStartPage, Overview, TemplatesPage } from "./Start";
 import { ServiceAccountsPage, SettingsPage } from "./Admin";
 import { AuditPage, ConnectionsPage, EmergencyStopPage, ServicesPage } from "./AdminPages";
 import { MePage } from "./MePage";
+import { NoticePage } from "./NoticePage";
+import { NoticesPage } from "./Notices";
 
 // The editor and the run view draw on the canvas of the graph library, whose
 // stylesheets are the console's only ones. They are loaded with their page,
@@ -34,6 +36,8 @@ export interface AppProps {
 const APPROVAL = /^\/tasks\/approvals\/([0-9]{1,18})$/;
 const REAUTH = /^\/tasks\/runs\/([0-9]{1,19})$/;
 const FORM = /^\/forms\/([A-Za-z0-9._-]{1,128})$/;
+// The link of a mail to one notice of the person (ADR 0113).
+const NOTICE = /^\/notifications\/([0-9]{1,18})$/;
 const RELEASE = /^\/tasks\/releases\/([0-9]{1,18})$/;
 const TEST_RUN = /^\/workflows\/([A-Za-z0-9._-]{1,128})\/test$/;
 const VERSIONS = /^\/workflows\/([A-Za-z0-9._-]{1,128})\/versions$/;
@@ -93,6 +97,9 @@ function Page({
   if (path === "/tasks") {
     return <TasksPage lang={lang} csrf={csrf} />;
   }
+  if (path === "/notifications") {
+    return <NoticesPage lang={lang} csrf={csrf} />;
+  }
   if (path === "/forms") {
     return <FormsPage lang={lang} />;
   }
@@ -116,6 +123,10 @@ function Page({
   const run = REAUTH.exec(path)?.[1];
   if (run !== undefined) {
     return <ReauthPage lang={lang} runId={run} csrf={csrf} />;
+  }
+  const notice = NOTICE.exec(path)?.[1];
+  if (notice !== undefined) {
+    return <NoticePage lang={lang} id={notice} csrf={csrf} />;
   }
   const release = RELEASE.exec(path)?.[1];
   if (release !== undefined) {

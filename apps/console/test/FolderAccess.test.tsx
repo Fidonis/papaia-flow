@@ -112,6 +112,27 @@ describe("who has which role in a folder", () => {
     expect(dialog.queryByText("Die Änderung wurde abgelehnt.")).toBeNull();
   });
 
+  it("keeps a word that is no person and says so, and hints at a group nobody is known in", async () => {
+    const access = {
+      ...ops([ANNA]),
+      add: vi.fn(async (_folder: string, kind: string) => (kind === "person" ? { ok: false as const, code: "FLOW-API-PERSON-UNKNOWN", text: "x" } : { ok: true as const, nobody: true as const })),
+    };
+    render(<AccessDialog lang="de" folder={FOLDER} ops={access} close={() => undefined} directory={DIRECTORY} />);
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Person"), { target: { value: "Sommer" } });
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Rolle vergeben" }));
+    });
+    expect(dialog.getByText(/^Diese Person kennt das Verzeichnis nicht\. Nichts wurde gespeichert\./)).toBeTruthy();
+    expect((dialog.getByLabelText("Person") as HTMLInputElement).value).toBe("Sommer");
+    fireEvent.change(dialog.getByLabelText("Teilen mit"), { target: { value: "group" } });
+    fireEvent.change(dialog.getByLabelText("Gruppe"), { target: { value: "/sommer" } });
+    await act(async () => {
+      fireEvent.click(dialog.getByRole("button", { name: "Rolle vergeben" }));
+    });
+    expect(dialog.getByText(/ist vergeben.*In dieser Gruppe kennt das Verzeichnis noch niemanden/)).toBeTruthy();
+  });
+
   it("says so when the roles cannot be read", async () => {
     render(<AccessDialog lang="de" folder={FOLDER} ops={ops(null)} close={() => undefined} directory={DIRECTORY} />);
     expect(await screen.findByText(/Die Rollen dieses Ordners konnten nicht geladen werden/)).toBeTruthy();

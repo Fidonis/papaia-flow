@@ -71,9 +71,9 @@ export interface Field {
   readonly suggestions?: readonly string[];
 }
 
-/** Who decides an approval, checked by flow-api against the installation (FLO-30). */
-export type AssigneeCode = "FLOW-APPROVAL-ASSIGNEE-UNKNOWN" | "FLOW-APPROVAL-GROUP-UNCHECKED" | "FLOW-APPROVAL-ROLE-UNCHECKED" | "FLOW-APPROVAL-ASSIGNEE-NOBODY";
-export const ASSIGNEE_CODES: readonly AssigneeCode[] = ["FLOW-APPROVAL-ASSIGNEE-UNKNOWN", "FLOW-APPROVAL-GROUP-UNCHECKED", "FLOW-APPROVAL-ROLE-UNCHECKED", "FLOW-APPROVAL-ASSIGNEE-NOBODY"];
+/** Who decides an approval or is told, checked by flow-api against the installation (FLO-30, ADR 0113). */
+export type AssigneeCode = "FLOW-APPROVAL-ASSIGNEE-UNKNOWN" | "FLOW-APPROVAL-GROUP-UNCHECKED" | "FLOW-APPROVAL-ROLE-UNCHECKED" | "FLOW-APPROVAL-ASSIGNEE-NOBODY" | "FLOW-NOTIFY-NO-CHANNEL";
+export const ASSIGNEE_CODES: readonly AssigneeCode[] = ["FLOW-APPROVAL-ASSIGNEE-UNKNOWN", "FLOW-APPROVAL-GROUP-UNCHECKED", "FLOW-APPROVAL-ROLE-UNCHECKED", "FLOW-APPROVAL-ASSIGNEE-NOBODY", "FLOW-NOTIFY-NO-CHANNEL"];
 
 export type ProblemCode =
   | "FLOW-REQUIRED-MISSING"

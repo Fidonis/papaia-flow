@@ -13,6 +13,7 @@ texts:
   help_contact: Questions go to {contact}.
   help_contact_missing: No contact point is set.
   run_title: Run
+  notice_title: Notification
   editor_title: Edit workflow
   versions_title: Versions and figures
   new_workflow_title: New workflow
@@ -22,6 +23,7 @@ texts:
   loading: Loading Flow …
   nav_work: Work
   tasks_title: My tasks
+  notices_title: My notifications
   forms_title: Forms
   runs_title: Runs
   start_title: Guided setup

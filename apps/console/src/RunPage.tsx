@@ -30,7 +30,7 @@ import {
   type PayloadView,
   type RunStep,
   type StepDetails,
-  type Unreachable,
+  type Unreachable, type Unreached,
 } from "./runs";
 
 // The run view (FL-07, FLO-08): header with version, origin and identity as
@@ -814,6 +814,30 @@ function UnreachableApprovals({ lang, items, named }: { readonly lang: Language;
   );
 }
 
+/** Messages of steps that no channel brings to everyone they name (ADR 0113): stored is not delivered, and the page says so. */
+function UnreachedNotices({ lang, items, named }: { readonly lang: Language; readonly items: readonly Unreached[]; readonly named: Named }) {
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="run-unreached">
+      <h3 id="run-unreached">{text(lang, "run.unreached")}</h3>
+      <Alert tone="warning">
+        <ul className={classes.stack}>
+          {items.map((u, i) => (
+            <li key={`${u.step}:${i}`}>
+              <p>
+                {text(lang, "run.unreached.what", { step: named(u.step) })} {u.reasons.map((r) => text(lang, `run.unreached.${r}`)).join(" ")}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <Message>{text(lang, "run.unreached.todo")}</Message>
+      </Alert>
+    </section>
+  );
+}
+
 export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, details = readDetails, names = readBlockNames }: RunPageProps) {
   const [answer, setAnswer] = useState<RunAnswer | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1022,6 +1046,7 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
       )}
       {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} names={titles ?? undefined} />}
       <UnreachableApprovals lang={lang} items={run.unreachable ?? []} named={named} />
+      <UnreachedNotices lang={lang} items={run.unreached ?? []} named={named} />
       <Steps
         key={run.runId}
         lang={lang}

@@ -184,5 +184,9 @@ ASSIGNEE_CODES: frozenset[str] = frozenset(
     }
 )
 
+# A message to persons in an installation without any channel (ADR 0113): a
+# warning of the same check.
+NOTICE_CODES: frozenset[str] = frozenset({"FLOW-NOTIFY-NO-CHANNEL"})
+
 # Every code the console shows from a check or a plan.
-SHOWN_CODES: frozenset[str] = VALIDATION_CODES | PLAN_CODES | ASSIGNEE_CODES
+SHOWN_CODES: frozenset[str] = VALIDATION_CODES | PLAN_CODES | ASSIGNEE_CODES | NOTICE_CODES

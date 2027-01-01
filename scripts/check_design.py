@@ -45,14 +45,15 @@ PAGES = ROOT / "ui" / "pages.yaml"
 MAX_FILE = 256 * 1024
 MAX_REPORT = 16 * 1024 * 1024
 # The ids the design job opens the pages with a parameter with: the run, the
-# approval, the run waiting for a sign-in, the form and the workflow in the
-# editor of the synthetic data of apps/console/e2e/design_serve.py.
+# approval, the run waiting for a sign-in, the form, the workflow in the
+# editor and the notification of the synthetic data of apps/console/e2e/design_serve.py.
 SAMPLE_IDS: dict[str, str] = {
     "run_id": "7",
     "task": "1",
     "run": "7",
     "name": "leave-request",
     "id": "leave-request",
+    "notice": "5",
 }
 
 # An issue of this repository or, until it exists, the plan's ticket id of Flow.

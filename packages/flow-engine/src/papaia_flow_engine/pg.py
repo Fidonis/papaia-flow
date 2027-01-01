@@ -19,7 +19,7 @@ import dataclasses
 import datetime as dt
 import random
 import re
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
@@ -151,6 +151,18 @@ RETRY_WAY = "retry"
 # What the run view says about a held run (modul-flow, error catalogue).
 TARGET_UNREACHABLE = "FLOW-TARGET-UNREACHABLE"
 MODEL_UNREACHABLE = "FLOW-MODEL-UNREACHABLE"
+
+
+async def restricted_runs(
+    con: asyncpg.Connection | asyncpg.Pool, run_ids: Iterable[int]
+) -> frozenset[int]:
+    """The runs of ``run_ids`` whose processing is restricted (Art. 18), read
+    on ``con``: a caller in a transaction needs no second connection."""
+    rows = await con.fetch(
+        "SELECT run_id FROM flow_exec.runs WHERE run_id = ANY($1::bigint[]) AND restricted",
+        list(run_ids),
+    )
+    return frozenset(r["run_id"] for r in rows)
 
 
 class PgExecutionLayer:
@@ -2563,6 +2575,10 @@ class PgExecutionLayer:
                 run_id,
             )
             return True
+
+    async def restricted_among(self, run_ids: Iterable[int]) -> frozenset[int]:
+        """The runs of ``run_ids`` whose processing is restricted (Art. 18)."""
+        return await restricted_runs(self._pool, run_ids)
 
     async def restrict_run(self, run_id: int, on: bool, *, actor: str, reason: str) -> None:
         """Restrict processing (Art. 18) or lift the restriction. A running or
