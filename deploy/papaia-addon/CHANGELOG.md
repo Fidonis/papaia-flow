@@ -30,6 +30,8 @@ All notable changes to the papaia Flow add-on bundle.
   workflow in the console.
 - After `papaia-ctl restore` the traces are off until an administrator switches
   them on again under *Einstellungen* (ADR 0241).
+- New: `PAPAIA_FLOW_RATINGS_SECRET`, the secret of Flow for ratings at the telemetry
+  add-on (ADR 0245). Empty, as it is at first, results of runs cannot be rated.
 - `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file
   of the run while it hands it to an action (ADR 0228).
 

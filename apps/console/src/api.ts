@@ -59,3 +59,15 @@ export function postJson(
     }),
   );
 }
+
+/** A change that says the same when it is sent twice; it carries no idempotency key. */
+export function putJson(path: string, body: unknown, csrf: string, fetcher: Fetch = fetch, lang?: string): Promise<Answer> {
+  return answer(
+    fetcher(path, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { ...accept(lang), "Content-Type": "application/json", "X-Flow-CSRF": csrf },
+      body: JSON.stringify(body),
+    }),
+  );
+}

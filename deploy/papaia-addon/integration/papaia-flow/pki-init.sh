@@ -342,6 +342,13 @@ for dir in control worker; do
         chown 10001:10001 "$PKI/$dir/otlp.secret"
     fi
 done
+# Secret of Flow for ratings of results (ADR 0245): flow-control only, replaced
+# on every start. An empty file says that there is no receiver of them.
+put_secret PAPAIA_FLOW_RATINGS_SECRET "$PKI/control/ratings.secret" 10001:10001 optional
+if [ ! -e "$PKI/control/ratings.secret" ]; then
+    (umask 077 && : > "$PKI/control/ratings.secret")
+    chown 10001:10001 "$PKI/control/ratings.secret"
+fi
 # The database server reads the owner password at its initialisation only,
 # as uid 999 of the image.
 put_secret PAPAIA_FLOW_DB_PASSWORD "$PKI/db/password" 999:999

@@ -39,6 +39,14 @@
   margin: 0;
 }
 
+.flow-run-rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pk-space-1) var(--pk-space-2);
+  align-items: center;
+  margin-block: var(--pk-space-2);
+}
+
 .flow-run-debug {
   display: flex;
   flex-wrap: wrap;

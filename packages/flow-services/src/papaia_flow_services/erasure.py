@@ -38,7 +38,7 @@ import asyncpg
 
 from papaia_flow_contract import artifact_holds
 from papaia_flow_engine.interface import ExecutionLayer, RunNotFoundError
-from papaia_flow_services import notifications, workflow_settings
+from papaia_flow_services import notifications, run_ratings, workflow_settings
 
 _CODE_ONLY = (
     "CASE WHEN jsonb_typeof(error) = 'object' THEN coalesce(nullif(jsonb_strip_nulls("
@@ -99,6 +99,7 @@ async def erase(
         if ended:
             await workflow_settings.drop_pins(con, [run_id])
     payload = await layer.erase_run(run_id, actor=actor, reason=reason)
+    await run_ratings.forget(pool, run_id)
     return Erased(payload, artifacts)
 
 

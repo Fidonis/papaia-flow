@@ -42,7 +42,7 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -55,6 +55,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from papaia_flow_access.model import definition_folder
+from papaia_flow_contract import tracing
 from papaia_flow_contract.actions import PgActions
 from papaia_flow_contract.admin import Catalog
 from papaia_flow_contract.consumer import Admit, Consumer, Signal
@@ -163,6 +164,7 @@ from papaia_flow_services.releases import (
     escalation_days,
 )
 from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
+from papaia_flow_services.run_ratings import RunRatings, Sender
 from papaia_flow_services.run_traces import RunTraces
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
@@ -692,6 +694,17 @@ def trace_runs(
     return traces
 
 
+def rate_runs(
+    env: Mapping[str, str], pool: asyncpg.Pool, layer: PgExecutionLayer, modes: TraceModes
+) -> RunRatings:
+    """The ratings of results (ADR 0245); without a receiver none is taken."""
+    ratings = RunRatings(pool, layer, modes)
+    receiver = tracing.ratings_from_env(env)
+    if receiver is not None:
+        ratings.sender = Sender(*receiver, ratings.may_leave)
+    return ratings
+
+
 async def serve(env: dict[str, str]) -> None:  # pragma: no cover - entry point
     """Probe listener (ADR 0110) for the whole life of the process: a
     standby waiting for the leader lock is ready while its database answers."""
@@ -1193,13 +1206,19 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     if loops.watchdog is not None:
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
+    rated: Sender | None = None
     traces = trace_runs(
         telemetry, AccessStore(pool), environment.name, layer, protocol, debug=debug
     )
     if traces is not None:
         serving.append(asyncio.create_task(traces.run(stop)))
+        ratings = rate_runs(env, pool, layer, traces.modes)
+        rated = ratings.sender
+        if rated is not None:
+            serving.append(asyncio.create_task(rated.run(stop)))
         if "FLOW_COMMAND_PORT" in env:
             commands.traced = traces.modes
+            commands.ratings = ratings
     if audit_ingest is not None:
         # The one delivery loop of the audit outbox: in order, a row is
         # deleted only after the audit of the platform acknowledged it.
@@ -1224,6 +1243,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         await pool.close()
         await leader.release()
         evaluator.close()
+        if rated is not None:
+            # Last: a receiver that hangs holds up nobody who leads next.
+            await rated.close()
 
 
 def address_keeper(outbox: Notifications) -> Callable[[Person], Awaitable[None]]:
