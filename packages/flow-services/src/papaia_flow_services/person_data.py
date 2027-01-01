@@ -18,6 +18,7 @@ _COUNTS: dict[str, str] = {
         " UNION ALL SELECT 1 FROM flow_api.person_settings WHERE person_id = $1) s"
     ),
     "drafts": "SELECT count(*) FROM flow_api.draft_scratch WHERE person = $1",
+    "requests": "SELECT count(*) FROM flow_api.workflow_requests WHERE requested_by = $1",
     "approvals": (
         "SELECT count(*) FROM (SELECT task_id FROM flow_api.approval_votes WHERE person = $1 OR"
         " deputy = $1"

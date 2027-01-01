@@ -75,6 +75,12 @@ pages:
     needs_neighbours: false
     person: anna
   - module: flow
+    path: /workflows/requests
+    title_key: flow.requests_title
+    kinds: [liste, formular]
+    needs_neighbours: false
+    person: dana
+  - module: flow
     path: /templates
     title_key: flow.templates_title
     kinds: [liste]

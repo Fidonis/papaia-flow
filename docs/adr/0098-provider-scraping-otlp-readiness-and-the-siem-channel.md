@@ -161,5 +161,5 @@ target. The spec lists OpenTelemetry under Apache-2.0 as allowed (part 4,
 
 `FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE` (`PAPAIA_FLOW_OTLP_SECRET_FILE`) names a
 file with the secret of Flow at the collector, and an endpoint with a user or a
-secret is refused (ADR 0237). Every provider reports as the service
+secret is refused (ADR 0239). Every provider reports as the service
 `flow-provider`.

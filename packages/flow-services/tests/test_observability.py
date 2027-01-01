@@ -100,7 +100,7 @@ def test_http_requests_are_counted_by_code_class_and_are_no_spans() -> None:
     assert samples['flow_http_requests_total{code_class="2xx",service="flow-api"}'] == 2  # noqa: PLR2004
     assert samples['flow_http_requests_total{code_class="5xx",service="flow-api"}'] == 1
     assert samples['flow_http_request_seconds_count{service="flow-api"}'] == 3  # noqa: PLR2004
-    assert collector.bodies == []  # ADR 0237
+    assert collector.bodies == []  # ADR 0239
 
 
 def test_entry_points_count_by_code_and_time_successes_only() -> None:

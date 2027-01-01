@@ -228,6 +228,9 @@ def test_openapi_describes_every_route_and_resource() -> None:
         "delete_draft_scratch",
         "take_edit_lock",
         "release_edit_lock",
+        # Requests for workflows (ADR 0235).
+        "submit_workflow_request",
+        "decide_workflow_request",
     }
 
 
@@ -1003,6 +1006,30 @@ async def _my_workflow_settings(r: ApiRig) -> Any:
     return "/me/workflow-settings", {"greeting": False}, stored
 
 
+async def _submit_workflow_request(r: ApiRig) -> Any:
+    """A person asks for a workflow (ADR 0235)."""
+
+    async def stored() -> Any:
+        return await r.env.pool.fetchval("SELECT count(*) FROM flow_api.workflow_requests")
+
+    return "/workflow-requests", {"title": "Check incoming invoices"}, stored
+
+
+async def _decide_workflow_request(r: ApiRig) -> Any:
+    """An open request that the administrator accepts (ADR 0235)."""
+    request = await r.env.pool.fetchval(
+        "INSERT INTO flow_api.workflow_requests (title, requested_by) VALUES ('x', 'P-anna')"
+        " RETURNING id"
+    )
+
+    async def state() -> Any:
+        return await r.env.pool.fetchval(
+            "SELECT state FROM flow_api.workflow_requests WHERE id = $1", request
+        )
+
+    return f"/workflow-requests/{request}/decision", {"decision": "accept"}, state
+
+
 async def _erase_my_notifications(r: ApiRig) -> Any:
     """A notification delivered to the caller, which they delete (ADR 0142)."""
     now = dt.datetime.now(dt.UTC)
@@ -1477,6 +1504,8 @@ SETUPS: dict[str, Setup] = {
     "set_my_settings_group": _my_notifications,
     "erase_my_notifications": _erase_my_notifications,
     "set_workflow_settings": _my_workflow_settings,
+    "submit_workflow_request": _submit_workflow_request,
+    "decide_workflow_request": _decide_workflow_request,
     "revoke_my_delegation": _revoke_my_delegation,
     "revoke_my_delegation_purpose": _revoke_my_delegation_purpose,
     "change_my_setting_item": _end_my_deputy,
@@ -1716,7 +1745,7 @@ def test_authentication_roles_and_languages(dsn: str) -> None:  # noqa: F811
 def test_a_run_started_over_the_api_has_a_trace_of_its_own(
     dsn: str,  # noqa: F811
 ) -> None:
-    """OP-29 (ADR 0237): the caller's traceparent is not taken over."""
+    """OP-29 (ADR 0239): the caller's traceparent is not taken over."""
     trace = "4bf92f3577b34da6a3ce929d0e0e4736"
 
     async def body() -> None:

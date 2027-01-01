@@ -359,7 +359,12 @@ describe("tags and kept workflows (#63)", () => {
     fireEvent.click(keep);
     expect(keep.getAttribute("aria-pressed")).toBe("true");
     expect(JSON.parse(window.localStorage.getItem("flow-favourites") ?? "[]")).toEqual(["b"]);
-    const titles = () => screen.getAllByRole("link").map((l) => l.textContent);
+    // The link to the requests for workflows stands above the list.
+    const titles = () =>
+      screen
+        .getAllByRole("link")
+        .filter((l) => l.getAttribute("href") !== "/workflows/requests")
+        .map((l) => l.textContent);
     expect(titles()[0]).toBe("Auftrag B");
     fireEvent.click(screen.getByLabelText("Nur gemerkte"));
     expect(titles()).toEqual(["Auftrag B"]);

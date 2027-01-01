@@ -730,3 +730,100 @@ def test_details_never_carry_payload_or_messages() -> None:
     assert out["steps"][0]["error_code"] is None
     assert out["error_code"] is None
     assert out["stuck_reason"] is None
+
+
+# -- the waiting step (issue 291, ADR 0236) ------------------------------------------
+
+WAITING = """\
+apiVersion: flow.papaia/v1beta1
+kind: Workflow
+metadata: {name: w, folder: f}
+spec:
+  data_class: internal
+  run_as: {mode: service, identity: svc-flow-d1}
+  triggers:
+    - {id: start, type: manual@1}
+  steps:
+    - id: release
+      title: "  Purchase\\n approval  "
+      type: approval@1
+      assignees: {persons: [P-ben]}
+      outcomes: [ok]
+      details: {Item: "${trigger.data.item}"}
+    - id: route
+      type: switch@1
+      cases:
+        - when: "true"
+          steps:
+            - id: fill
+              type: approval@1
+              title: Cost centre
+              assignees: {persons: [P-ben]}
+              outcomes: [ok]
+              form: {schema: {type: object, properties: {cc: {type: string}}}}
+    - {id: pause, type: wait@1, duration: PT1H}
+"""
+
+
+def _waiting(step_id: str, reason: str | None, state: str = "waiting") -> RunView:
+    steps = (_step("release", "succeeded"), _step(step_id, "waiting"))
+    return _view(*steps, identity=None, state=state, position=1, wait_reason=reason, finished=False)
+
+
+def test_a_waiting_run_names_its_step_with_title_and_kind() -> None:
+    view = _view(
+        _step("release", "waiting"),
+        identity=None,
+        state="waiting",
+        position=0,
+        wait_reason="approval",
+        finished=False,
+    )
+    assert run_view.waiting_step(view, WAITING) == {
+        "id": "release",
+        "title": "Purchase approval",
+        "kind": "approval",
+    }
+
+
+def test_a_step_in_a_branch_is_found_by_the_last_part_of_its_path() -> None:
+    assert run_view.waiting_step(_waiting("route[0]/fill", "approval"), WAITING) == {
+        "id": "route[0]/fill",
+        "title": "Cost centre",
+        "kind": "form",
+    }
+
+
+def test_without_a_title_the_id_of_the_step_is_shown() -> None:
+    assert run_view.waiting_step(_waiting("pause", "timer"), WAITING) == {
+        "id": "pause",
+        "title": "pause",
+        "kind": "timer",
+    }
+    # A step the definition does not know (or no definition) keeps its run id.
+    assert run_view.waiting_step(_waiting("gone[1]/x", "signal"), WAITING) == {
+        "id": "gone[1]/x",
+        "title": "gone[1]/x",
+        "kind": "signal",
+    }
+    assert run_view.waiting_step(_waiting("pause", "backoff"), None) == {
+        "id": "pause",
+        "title": "pause",
+        "kind": "retry",
+    }
+    odd = run_view.waiting_step(_waiting("pause", "odd"), "not: [yaml")
+    assert odd is not None and odd["kind"] == "other"
+
+
+def test_only_a_waiting_run_names_a_waiting_step() -> None:
+    for state in ("running", "paused", "succeeded", "needs_reauth"):
+        assert run_view.waiting_step(_waiting("pause", "timer", state=state), WAITING) is None
+    out_of_range = _view(identity=None, state="waiting", position=3, wait_reason="timer")
+    assert run_view.waiting_step(out_of_range, WAITING) is None
+
+
+def test_the_waiting_step_carries_no_settings_of_the_step() -> None:
+    shown = run_view.waiting_step(_waiting("release", "approval"), WAITING)
+    assert shown is not None
+    assert set(shown) == {"id", "title", "kind"}
+    assert "trigger.data" not in str(shown) and "P-ben" not in str(shown)

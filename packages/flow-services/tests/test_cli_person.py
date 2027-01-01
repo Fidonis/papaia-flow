@@ -76,6 +76,11 @@ async def _everything(r: ApiRig) -> dict[str, int]:
         " ('meter', $1, 'draft of Ada'), ('meter', 'P-other', 'draft of another')",
         ADA,
     )
+    await pool.execute(
+        "INSERT INTO flow_api.workflow_requests (title, requested_by) VALUES"
+        " ('request of Ada', $1), ('request of another', 'P-other')",
+        ADA,
+    )
     folder = "/meter"
     await pool.execute(
         "INSERT INTO flow_access.folders (path, parent, created_by) VALUES ($1, '/', 'rig')", folder
@@ -133,6 +138,8 @@ def test_the_export_is_complete_and_in_a_file_of_its_owner(
             (entry,) = data["directory"]
             assert (entry["display_name"], entry["groups"]) == ("Ada Muster", [ALL, "/meter"])
             assert "draft of another" not in target.read_text()
+            assert [x["title"] for x in data["workflow_requests"]] == ["request of Ada"]
+            assert "request of another" not in target.read_text()
             # Never over a file that is there, and nothing of it is lost.
             again = await flow(r, *args)
             assert again[0] == cli.USAGE
@@ -213,6 +220,8 @@ def test_erase_asks_for_the_person_erases_and_says_what_is_left(
                 assert (await r.env.layer.run(run_id)).input is None
             left = await pool.fetch("SELECT person FROM flow_api.draft_scratch")
             assert [x["person"] for x in left] == ["P-other"]
+            asked = await pool.fetch("SELECT requested_by FROM flow_api.workflow_requests")
+            assert [x["requested_by"] for x in asked] == ["P-other"]
             row = await pool.fetchrow(
                 "SELECT * FROM flow_directory.persons WHERE person_id = $1", ADA
             )

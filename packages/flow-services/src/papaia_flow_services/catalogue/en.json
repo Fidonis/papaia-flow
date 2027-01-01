@@ -1808,5 +1808,20 @@
   "text": "No channel is set up in this installation. The message reaches nobody by itself.",
   "cause": "Without a channel, for example mail, the message lies in Flow only and nothing points anyone to it. With “on_undeliverable: fail” the step fails.",
   "next": "Ask an operator to set up a channel. If the entry in Flow is enough, name the channel “tasklist” in the step."
+ },
+ "FLOW-REQUEST-INVALID": {
+  "text": "The request is incomplete or invalid.",
+  "cause": "Title, description, app, decision, reason or workflow break the rules: a title is one line of at most 200 characters, a decline needs a reason, a link names a workflow.",
+  "next": "Check the details and send them again."
+ },
+ "FLOW-REQUEST-LIMIT": {
+  "text": "You have too many undecided requests.",
+  "cause": "One person can have at most 20 undecided requests at a time.",
+  "next": "Wait until one of your requests is decided, then ask again."
+ },
+ "FLOW-REQUEST-CLOSED": {
+  "text": "This request has been decided already.",
+  "cause": "The request was declined or linked to a workflow, or it was accepted already.",
+  "next": "Reload the list of requests and check its current state."
  }
 }

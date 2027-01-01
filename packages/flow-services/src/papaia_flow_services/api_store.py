@@ -108,6 +108,8 @@ def api_grants(role: str) -> list[str]:
         # Links of add-ons and their quarantine are written by flow-control
         # and the receiver (ADR 0115).
         f"GRANT SELECT ON flow_api.links, flow_api.link_events TO {role}",
+        # Requests for workflows are written by flow-control (ADR 0235).
+        f"GRANT SELECT ON flow_api.workflow_requests TO {role}",
         f"GRANT SELECT ON flow_gov.approval_evidence TO {role}",
         f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA flow_access TO {role}",
         f"GRANT USAGE ON ALL SEQUENCES IN SCHEMA flow_api, flow_access TO {role}",

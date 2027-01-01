@@ -269,6 +269,9 @@ export function Library({
         <button type="button" className={classes.btn} data-pk-variant="secondary" onClick={() => setImporting(true)}>
           {text(lang, "bundle.import")}
         </button>
+        <a className={classes.btn} data-pk-variant="ghost" href="/workflows/requests">
+          {text(lang, "requests.open")}
+        </a>
       </p>
       {importing && (
         <ImportDialog

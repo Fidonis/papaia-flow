@@ -1,4 +1,4 @@
-"""Trace context and span export (OP-29, B-20; ADR 0081, ADR 0237).
+"""Trace context and span export (OP-29, B-20; ADR 0081, ADR 0239).
 
 W3C Trace Context for ``traceparent``; spans leave the process only when an
 OTLP endpoint is configured (default off) and carry no payload.
@@ -226,7 +226,7 @@ SECRET = "s3cr3t-" + "x" * 32
 def test_the_secret_signs_in_and_is_never_logged(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """ADR 0237: the collector asks for HTTP Basic. Every library logs at
+    """ADR 0239: the collector asks for HTTP Basic. Every library logs at
     DEBUG here, over a real connection."""
     pki = Pki.create(tmp_path)
     files = pki.server("collector")

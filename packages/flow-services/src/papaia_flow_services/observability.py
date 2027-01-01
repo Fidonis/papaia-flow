@@ -17,11 +17,11 @@ its environment:
     ``https`` endpoint of an OpenTelemetry collector; unset: spans stay in
     the process (OP-29: off by default). The trace context is passed on
     either way. ``FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE`` holds the secret of
-    Flow at the collector (ADR 0237).
+    Flow at the collector (ADR 0239).
 
 :class:`HttpTelemetry` counts the requests of an ASGI app by status class
 (the SLI "accepted without 5xx" of OP-76). Requests are no spans: a trace
-shows the steps of a run, not the use of pages (ADR 0237).
+shows the steps of a run, not the use of pages (ADR 0239).
 """
 
 from __future__ import annotations

@@ -223,7 +223,7 @@ class Claim:
     lease_until: dt.datetime
     deadline: dt.datetime
     plan: StepPlan | None = None  # what the worker executes (type, rendered config)
-    traceparent: str | None = None  # the run's own trace (OP-29, ADR 0237)
+    traceparent: str | None = None  # the run's own trace (OP-29, ADR 0239)
     # First attempt of a run continued at its failed step (ADR 0116).
     origin_run: int | None = None
 
@@ -344,7 +344,7 @@ class RunView:
     erased_at: dt.datetime | None = None
     restricted: bool = False
     # The run's own trace: a random trace id and the id of its root span, as
-    # a W3C traceparent (OP-29, ADR 0237); None for runs that ended before
+    # a W3C traceparent (OP-29, ADR 0239); None for runs that ended before
     # it was kept.
     traceparent: str | None = None
     # Recovery (ADR 0116): the run this one continues and the first attempt
@@ -375,7 +375,7 @@ class RunView:
 
 @dataclass(frozen=True)
 class RunEnding:
-    """How a finished run ended, for its trace (ADR 0237): names, times and
+    """How a finished run ended, for its trace (ADR 0239): names, times and
     codes, nothing of its payload."""
 
     workflow: str

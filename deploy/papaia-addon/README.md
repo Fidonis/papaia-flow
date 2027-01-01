@@ -144,8 +144,11 @@ person's rights on every call.
 | `GET /api/v1/workflows?startable=true&channel=conversation` | Studio, assistant | workflows startable from a conversation (ADR 0150) |
 | `GET /api/v1/workflows?startable=true&channel=studio` | Studio, assistant | workflows the person may start from Studio: active, visible and startable for her, the rule of `POST /api/v1/runs` |
 | `GET /api/v1/workflows/{name}/input-schema` | Studio, assistant | input schema of a workflow the person may start |
-| `POST /api/v1/runs`, `GET /api/v1/runs/{run_id}` | Studio, assistant | start (input checked against the schema, else 422 `FLOW-RUN-INPUT-INVALID`) and state of a run |
+| `POST /api/v1/runs`, `GET /api/v1/runs/{run_id}` | Studio, assistant | start (input checked against the schema, else 422 `FLOW-RUN-INPUT-INVALID`) and state of a run, with the step a waiting run waits at (`waiting_step`, ADR 0236) |
 | `POST /api/v1/workflows/{name}/signals` | Studio | signal to waiting runs |
+| `GET /api/v1/studio-apps/{app}/workflows` | Studio | workflows the person may see with a step served by the app (ADR 0234) |
+| `GET /api/v1/catalog-operations/{entry}/{operation}/workflows` | Studio | workflows the person may see with a step of the operation, each step with the app it fixes (ADR 0234) |
+| `POST /api/v1/workflow-requests`, `GET /api/v1/me/workflow-requests`, `GET /api/v1/workflow-requests/{request}` | Studio | ask for a workflow as the person and read the state and reason of her own requests (ADR 0235) |
 
 A module may send `X-Papaia-Origin-Label` ("Studio / <App>", one line, at
 most 120 characters): a run keeps it as `origin` of its input, a decision
@@ -274,7 +277,7 @@ readable by uid 10001. Whoever mounts that directory can read it. An address
 with a user or a secret is refused, because addresses are logged. The
 processes read the file when they start.
 
-A run is one trace (ADR 0237): `flow.run`, its steps, the calls of models and
+A run is one trace (ADR 0239): `flow.run`, its steps, the calls of models and
 tools and the actions of providers, with durations, tokens, outcomes and
 codes. No content, no person and no run number is sent. Workflow, steps and tools
 in a folder only one person reaches are sent as `other`. A collector that is

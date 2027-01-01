@@ -238,7 +238,7 @@ class WorkerProtocol:
     # A run as the owner waits for a new delegation: the owner and the
     # deputy are told (ADR 0214).
     owner_reauth: Callable[[int], Awaitable[object]] | None = None
-    # The traces of the runs (ADR 0237); None: no OTLP endpoint is set, and a
+    # The traces of the runs (ADR 0239); None: no OTLP endpoint is set, and a
     # claim names nothing for a span.
     traces: RunTraces | None = None
     # Steps handed out, for the access log at the report: start, scope and the
@@ -699,7 +699,7 @@ class WorkerProtocol:
 
     async def _trace(self, workflow: Workflow, view: Any, path: str) -> dict[str, dict[str, str]]:
         """What the spans of a step handed to a worker may say of the
-        definition (ADR 0237); nothing without an OTLP endpoint."""
+        definition (ADR 0239); nothing without an OTLP endpoint."""
         if self.traces is None:
             return {}
         return {"trace": await self.traces.names(workflow.data, view, path)}

@@ -1,4 +1,4 @@
-"""The trace contract, version 1, as the tests use it (ADR 0237).
+"""The trace contract, version 1, as the tests use it (ADR 0239).
 
 ``trace_contract/`` holds the schema and the content rules of the contract as
 the telemetry add-on publishes them; only ``$id``, ``title`` and ``format``,

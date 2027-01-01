@@ -1,4 +1,4 @@
-"""Trace context through the provider contract and span export (OP-29; ADR 0081, ADR 0237).
+"""Trace context through the provider contract and span export (OP-29; ADR 0081, ADR 0239).
 
 * :class:`TraceContext` is the W3C Trace Context ``traceparent`` (version
   ``00``). Every run has one of its own, drawn when it is created: the trace

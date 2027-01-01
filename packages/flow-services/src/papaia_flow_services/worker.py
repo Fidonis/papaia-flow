@@ -500,7 +500,7 @@ class RemoteWorker:
     async def _traced(self, path: str, step: dict[str, Any], proof: str) -> StepResult:
         """One attempt as the span ``flow.step`` below the run, and the call
         in it of a model (``chat``) or of a tool a model asked for
-        (``execute_tool``) as a span below that (ADR 0237). The provider
+        (``execute_tool``) as a span below that (ADR 0239). The provider
         continues the innermost one. What the spans say of the definition
         comes from flow-control with the claim."""
         parent = tracing.TraceContext.parse(step.get("traceparent"))

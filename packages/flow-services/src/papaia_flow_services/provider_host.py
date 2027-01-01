@@ -366,7 +366,7 @@ def provider_telemetry(env: dict[str, str]) -> Telemetry:
     """The telemetry of a hosted provider: the SDK's registry, served
     at ``/metrics`` (OP-27, OP-87), and the tracer from the environment.
     Every provider is the service ``flow-provider``; which one it is stands
-    in ``flow.provider`` of its spans (ADR 0237)."""
+    in ``flow.provider`` of its spans (ADR 0239)."""
     telemetry = Telemetry.from_env(env, "flow-provider", TELEMETRY.registry)
     TELEMETRY.tracer = telemetry.tracer
     return telemetry

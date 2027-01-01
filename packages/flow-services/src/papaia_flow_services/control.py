@@ -1141,7 +1141,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
     if telemetry.tracer.exporter is not None:
-        # The traces of the runs (ADR 0237), only with an OTLP endpoint.
+        # The traces of the runs (ADR 0239), only with an OTLP endpoint.
         private = functools.partial(AccessStore(pool).private, environment=environment.name)
         traces = RunTraces(telemetry.tracer, layer, lambda f: private(definition_folder(f)))
         protocol.traces = traces
