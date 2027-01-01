@@ -138,6 +138,58 @@ describe("the notice of debug", () => {
     expect(await named()).toBe("7,9");
   });
 
+  it("TEL-16 is not named once it was taken off the page or hidden in it", async () => {
+    const { container } = await shown(api({ notice: ON }).fetcher);
+    await seen();
+    const sentence = container.querySelector("strong")!;
+    vi.mocked(HTMLElement.prototype.getClientRects).mockReturnValue([] as unknown as DOMRectList);
+    expect(await named()).toBeUndefined();
+    vi.mocked(HTMLElement.prototype.getClientRects).mockReturnValue([{}] as unknown as DOMRectList);
+    expect(await named()).toBe("7,9");
+    const parent = sentence.parentElement!;
+    sentence.remove();
+    expect(await named()).toBeUndefined();
+    parent.append(sentence); // as React left it, for the clean-up
+  });
+
+  it.each([
+    ["another workflow", { workflow: "invoice" }],
+    ["a task", { task: "7" }],
+    ["a run", { run: "7" }],
+  ] as const)("TEL-16 has to be seen anew for %s with the same release", async (_what, target) => {
+    const { fetcher } = api({ notice: ON });
+    const { rerender } = await shown(fetcher);
+    await seen();
+    see(0);
+    await act(async () => rerender(<DebugNotice lang="de" target={target} fetcher={fetcher} />));
+    await later(3_000);
+    expect(screen.getByRole("region")).toBeTruthy();
+    expect(await named()).toBeUndefined();
+    await seen();
+    expect(await named()).toBe("7,9");
+  });
+
+  it("TEL-16 has to be seen anew when it says something else", async () => {
+    const { fetcher } = api({ notice: ON });
+    const { rerender } = await shown(fetcher);
+    await seen();
+    see(0);
+    await act(async () => rerender(<DebugNotice lang="en" target={{ workflow: "offer" }} fetcher={fetcher} />));
+    expect(await named()).toBeUndefined();
+  });
+
+  it("TEL-16 counts the time away by the clock, not by timers that may sleep", async () => {
+    await shown(api({ notice: { ...ON, seconds_left: 86_400 } }).fetcher);
+    await seen();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    // The device slept: the clock went on, no timer ran.
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    hidden.mockReturnValue(false);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(await named()).toBeUndefined();
+  });
+
   it("TEL-16 does not count the time a page is hidden", async () => {
     await shown(api({ notice: ON }).fetcher);
     see(1);

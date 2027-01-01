@@ -5,18 +5,22 @@
 
 export const NOTICE_HEADER = "X-Flow-Debug-Notice";
 
-const seen = new Map<object, readonly number[]>();
+/** The notices that were seen, each with the element that shows them. */
+const seen = new Map<Element, readonly number[]>();
 
-/** `holder` shows the notices `ids` now; none takes them away. */
-export function setSeen(holder: object, ids: readonly number[]): void {
+/** `shows` has shown the notices `ids` long enough; none takes them away. */
+export function setSeen(shows: Element, ids: readonly number[]): void {
   if (ids.length === 0) {
-    seen.delete(holder);
+    seen.delete(shows);
   } else {
-    seen.set(holder, ids);
+    seen.set(shows, ids);
   }
 }
 
+/** As it is right now: a notice that was seen may be covered, but it has to be on the
+ * page still, and not hidden in it. */
 export function noticeHeaders(): Record<string, string> {
-  const ids = [...new Set([...seen.values()].flat())];
+  const there = [...seen].filter(([shows]) => shows.isConnected && shows.getClientRects().length > 0);
+  const ids = [...new Set(there.flatMap(([, numbers]) => numbers))];
   return ids.length === 0 ? {} : { [NOTICE_HEADER]: ids.join(",") };
 }

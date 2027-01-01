@@ -28,7 +28,7 @@ const DETAILS: CSSProperties = { maxBlockSize: "40vh", overflow: "auto" };
 // is looked at.
 const SEEN_MS = 2000;
 const LOOK_MS = 250;
-// Away for so long, somebody has to see it anew.
+// Away for so long by the clock, somebody has to see it anew.
 const AWAY_MS = 30 * 60 * 1000;
 
 // Points looked at across each line of the text, and down it.
@@ -98,13 +98,18 @@ function useNotice(target: NoticeTarget, fetcher: Fetch | undefined): NoticeAnsw
   return answer;
 }
 
+// Everything the notice says about what can be read.
+const WORDS = ["debugNotice.line", "debugNotice.what", "debugNotice.who", "debugNotice.names", "debugNotice.from"] as const;
+
 export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
   const answer = useNotice(target, fetcher);
   const notice = answer?.notice ?? null;
   const sentence = useRef<HTMLElement>(null);
   const ids = notice?.ids.join(",") ?? "";
-  // What it says: with another end or limit it is another notice.
-  const says = notice === null ? "" : JSON.stringify([ids, notice.until, notice.maxClass]);
+  // What it says and for what: another end, limit, wording, workflow, run or task
+  // makes it another notice, also with the same ids.
+  const words = WORDS.map((key) => text(lang, key)).join("\n");
+  const says = notice === null ? "" : JSON.stringify([ids, notice.until, notice.maxClass, words, target]);
   // Seen once, it stays seen while this page is open, also below the keyboard of a
   // phone or a dialog that comes up later.
   useEffect(() => {
@@ -112,19 +117,18 @@ export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
     if (says === "" || element === null) {
       return undefined;
     }
-    const holder = {};
     let looks = 0;
     let look: number | undefined;
     const begin = () => {
       window.clearInterval(look);
-      setSeen(holder, []);
+      setSeen(element, []);
       looks = 0;
       look = window.setInterval(() => {
         looks = uncovered(element) ? looks + 1 : 0;
         // The first look begins the time.
         if (looks > SEEN_MS / LOOK_MS) {
           window.clearInterval(look);
-          setSeen(holder, ids.split(",").map(Number));
+          setSeen(element, ids.split(",").map(Number));
         }
       }, LOOK_MS);
     };
@@ -144,7 +148,7 @@ export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
     return () => {
       window.clearInterval(look);
       document.removeEventListener("visibilitychange", away);
-      setSeen(holder, []);
+      setSeen(element, []);
     };
   }, [says, ids]);
   const state = answer?.content ?? null;
