@@ -82,6 +82,26 @@ class Env:
         rows: list[asyncpg.Record] = await self.pool.fetch(query, *args)
         return rows
 
+    async def above_run(self, run_id: int) -> int | None:
+        """The run above ``run_id`` (ADR 0240)."""
+        found: int | None = await self.val(
+            "SELECT above_run FROM flow_exec.runs WHERE run_id = $1", run_id
+        )
+        return found
+
+    async def bare_run(self, workflow: str, above: int | None) -> int:
+        """A row of a run without a plan, below ``above``."""
+        run_id: int = await self.val(
+            "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, above_run)"
+            " VALUES ($1, 'demo', 'sha256:' || repeat('0', 64), '[]', $2) RETURNING run_id",
+            workflow,
+            above,
+        )
+        return run_id
+
+    async def set_own_trace(self, run_id: int, trace: str) -> None:
+        await self.sql("UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1", run_id, trace)
+
     async def expire_lease(self, run_id: int) -> None:
         await self.sql(
             "UPDATE flow_exec.queue SET lease_until = clock_timestamp() - interval '1 second'"

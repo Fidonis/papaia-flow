@@ -288,22 +288,13 @@ def test_tel_10_a_run_below_one_that_is_off_is_off(
     def start(above: int | None = None) -> RunStart:
         return RunStart("new", "demo", "sha256:" + "0" * 64, above_run=above)
 
-    async def created(r: Rig, workflow: str, above: int | None) -> int:
-        found: int = await r.env.pool.fetchval(
-            "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, above_run)"
-            " VALUES ($1, 'demo', 'sha256:' || repeat('0', 64), '[]', $2) RETURNING run_id",
-            workflow,
-            above,
-        )
-        return found
-
     async def body() -> None:
         await reset_api(dsn)
         async with rig(dsn, tmp_path, evaluator) as r:
             modes = _modes(r)
-            top = await created(r, "top", None)
-            middle = await created(r, "middle", top)
-            low = await created(r, "low", middle)
+            top = await r.env.bare_run("top", None)
+            middle = await r.env.bare_run("middle", top)
+            low = await r.env.bare_run("low", middle)
             runs = [top, middle, low]
             async with r.env.pool.acquire() as con:
                 assert sorted(await modes.of(runs)) == runs
@@ -319,8 +310,8 @@ def test_tel_10_a_run_below_one_that_is_off_is_off(
                 assert sorted(await modes.of(runs)) == [top]
                 assert not await modes.starts(con, start(low))
                 # Not known (a run of an earlier version) or gone: in doubt nothing.
-                unknown = await created(r, "other", 0)
-                gone = await created(r, "other", 10**9)
+                unknown = await r.env.bare_run("other", 0)
+                gone = await r.env.bare_run("other", 10**9)
                 assert await modes.of([unknown, gone]) == {}
                 assert not await modes.starts(con, start(0))
                 assert not await modes.goes_on(con, unknown)
@@ -374,8 +365,7 @@ def test_tel_10_a_continued_run_below_one_that_is_off_is_off(  # noqa: PLR0913, 
             assert (await r.env.layer.run(again)).own_trace is None
             assert await r.until(worker, again, {"failed"}) == "failed"
             assert len(await t.spans()) == before
-            kept = "SELECT above_run FROM flow_exec.runs WHERE run_id = $1"
-            assert await r.env.pool.fetchval(kept, again) == await r.env.pool.fetchval(kept, below)
+            assert await r.env.above_run(again) == await r.env.above_run(below)
 
     run(body())
 
@@ -393,11 +383,10 @@ def test_tel_10_flow_control_names_the_run_above(dsn: str) -> None:  # noqa: F81
             subflows = Subflows(r.env.pool, r.env.layer, r.api.deployments, r.api.interpreter)
             above = await r.start("parent")
             _, result = await start_step(r, subflows)
-            kept = "SELECT above_run FROM flow_exec.runs WHERE run_id = $1"
-            assert await r.env.pool.fetchval(kept, result.output["run_id"]) == above
-            assert await r.env.pool.fetchval(kept, above) is None
+            assert await r.env.above_run(result.output["run_id"]) == above
+            assert await r.env.above_run(above) is None
             claimed = {"type": "subflow", "parent": {"run_id": above}}
-            assert await r.env.pool.fetchval(kept, await r.start("child", claimed)) is None
+            assert await r.env.above_run(await r.start("child", claimed)) is None
             identity = RunIdentity.from_record((await r.env.layer.run(above)).identity)
             batch = {
                 "id": 1,

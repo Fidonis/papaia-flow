@@ -23,13 +23,14 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 import asyncpg
 
 from papaia_flow_access.matrix import Action
+from papaia_flow_engine.run_lines import RunOrigin
 from papaia_flow_services import four_eyes, governance
 from papaia_flow_services.problems import ApiError
 from papaia_flow_services.responsibility import Deputies
@@ -104,22 +105,26 @@ class TraceDebug:
     against_one: Callable[[], str]
     clock: Callable[[], dt.datetime] = now
 
-    async def standing(self, runs: Collection[int]) -> dict[int, int]:
+    async def standing(self, runs: Mapping[int, RunOrigin]) -> dict[int, int]:
         """The end, in Unix seconds, of the release each of ``runs`` belongs to.
         Right at the moment: it does not wait for :meth:`settle`."""
-        if not in_use():
+        if not in_use() or not runs:
             return {}
         rows = await self.pool.fetch(
-            "SELECT r.run_id, d.expires_at FROM flow_exec.runs r"
-            " JOIN flow_api.trace_debug d ON d.workflow = r.workflow"
-            " WHERE r.run_id = ANY($1::bigint[]) AND d.ended_at IS NULL"
-            " AND r.created_at >= d.approved_at AND d.expires_at > $2"
-            " AND (NOT d.self_approved OR $3)",
-            list(runs),
+            "SELECT workflow, approved_at, expires_at FROM flow_api.trace_debug"
+            " WHERE workflow = ANY($1::text[]) AND ended_at IS NULL AND expires_at > $2"
+            " AND (NOT self_approved OR $3)",
+            sorted({run.workflow for run in runs.values()}),
             self.clock(),
             not self.against_one(),
         )
-        return {int(r["run_id"]): int(r["expires_at"].timestamp()) for r in rows}
+        releases = {r["workflow"]: r for r in rows}
+        out = {}
+        for number, run in runs.items():
+            release = releases.get(run.workflow)
+            if release is not None and run.created_at >= release["approved_at"]:
+                out[number] = int(release["expires_at"].timestamp())
+        return out
 
     async def settle(self) -> int:
         """Write down what has ended by itself, so that it stays ended whatever
