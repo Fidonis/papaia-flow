@@ -53,7 +53,7 @@ describe("an approval nobody can decide", () => {
 });
 
 describe("a message no channel carries", () => {
-  const SENT = { ...BODY, state: "succeeded", wait_reason: null, unreachable_approvals: [], unreached_notices: [{ step: "release", recipients: 2, reasons: ["no_channel", "x"] }, { step: 3 }] };
+  const SENT = { ...BODY, state: "succeeded", wait_reason: null, unreachable_approvals: [], unreached_notices: [{ step: "release", reasons: ["no_channel", "x"] }, { step: 3 }] };
 
   it("is named on the page of the run although the step succeeded", async () => {
     expect(parseUnreached(SENT.unreached_notices)).toEqual([{ step: "release", reasons: ["no_channel"] }]);

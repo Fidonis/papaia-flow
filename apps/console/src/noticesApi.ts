@@ -12,6 +12,10 @@ export interface Notice {
   readonly createdAt: string | null;
   readonly urgent: boolean;
   readonly read: boolean;
+  /** Nobody the workflow names was found; the person gets it as the one who started the run. */
+  readonly nobody: boolean;
+  /** flow-api holds the text back from this person. */
+  readonly withheld: boolean;
   /** The page that asks for something (a task, a version); null when the notice is all there is. */
   readonly target: string | null;
 }
@@ -41,6 +45,8 @@ export function parseNotice(value: unknown): Notice | null {
     createdAt: typeof row.created_at === "string" && !Number.isNaN(Date.parse(row.created_at)) ? row.created_at : null,
     urgent: row.urgency === "urgent",
     read: row.read === true,
+    nobody: row.nobody_reached === true,
+    withheld: row.withheld === true,
     target: typeof row.href === "string" && TARGET.test(row.href) ? row.href : null,
   };
 }

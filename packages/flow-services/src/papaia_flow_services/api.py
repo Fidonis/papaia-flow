@@ -341,6 +341,7 @@ OPERATIONS: tuple[Op, ...] = (
         "tasks",
         "The caller's own notifications, newest first",
         query=("unread", "limit"),
+        no_store=True,
     ),
     Op(
         "GET",
@@ -348,6 +349,7 @@ OPERATIONS: tuple[Op, ...] = (
         "my_notification",
         "tasks",
         "One of the caller's own notifications",
+        no_store=True,
     ),
     Op(
         "POST",

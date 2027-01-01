@@ -107,6 +107,13 @@ names must therefore carry an id that the identity provider assigns once and
 that nobody can change or choose, never a user name, a display name or a mail
 address.
 
+Once the directory has persons, a right or a duty for a person it does not know
+is refused (`FLOW-API-PERSON-UNKNOWN`). A directory that was filled once and is
+no longer kept therefore refuses every new person: bring its reconciliation
+back (`flow-control reconcile-directory` shows why it fails), or the SCIM
+delivery of the identity provider, before you
+give rights to new persons.
+
 Release 0.1.0 did not check the value: an installation that started with
 `CHANGE_ME` gave the owner binding to that id, and nobody can administer it.
 With a later release its flow-api does not start until the value is right, and

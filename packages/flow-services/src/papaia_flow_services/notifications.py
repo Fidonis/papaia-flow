@@ -47,7 +47,7 @@ import hashlib
 import logging
 import re
 import secrets
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -106,7 +106,7 @@ NO_CHANNEL = "no_channel"
 NO_ADDRESS = "no_address"
 # The entry of the task list as an operator and the person read it: it lies
 # there and nothing points to it, so it is not called "sent".
-UNREACHED = frozenset({NO_CHANNEL, "unresolved", "channel_unavailable", "no_recipient"})
+UNREACHED = frozenset({NO_CHANNEL, NO_ADDRESS, "unresolved", "channel_unavailable", "no_recipient"})
 _STATE = "CASE WHEN d.channel = 'tasklist' AND d.state = 'sent' THEN 'listed' ELSE d.state END"
 # The receiver of a webhook channel does not know the person: the next
 # channel is tried (FLO-39-A4).
@@ -1180,11 +1180,12 @@ class Notifications:
         ]
         undeliverable = undeliverable or bool(gaps)
         # Nobody found: the starter is told on the task list only, on purpose.
-        if NO_CHANNEL in gaps and recipients:
+        why = [{"code": c, "count": gaps.count(c)} for c in (NO_CHANNEL, NO_ADDRESS) if c in gaps]
+        if why and recipients:
             await con.execute(
                 "UPDATE flow_api.notifications SET warnings = warnings || $2 WHERE id = $1",
                 notification,
-                [{"code": NO_CHANNEL, "count": gaps.count(NO_CHANNEL)}],
+                why,
             )
         if undeliverable:
             await con.execute(
@@ -1847,38 +1848,42 @@ class Notifications:
         )
 
     async def unreached(self, run_id: int) -> list[dict[str, Any]]:
-        """The messages of the steps of a run that no channel brings to
-        everyone they name: step, number of persons and the reasons as codes,
-        never a person or a text. The run page says so in plain words."""
+        """The messages of the steps of a run that, when they were recorded,
+        had no way to everyone they name: step and reasons as codes, never a
+        person, a number or a text. The run page says so in plain words. It
+        is no proof of delivery: what a channel does later is not in it."""
         rows = await self.pool.fetch(
-            "SELECT n.step, n.recipients, n.warnings, EXISTS (SELECT 1"
-            "  FROM flow_api.notification_deliveries d WHERE d.notification_id = n.id"
-            "  AND d.error = $2) AS no_address"
-            " FROM flow_api.notifications n"
-            " WHERE n.run_id = $1 AND n.kind = 'step' AND n.undeliverable ORDER BY n.id",
+            "SELECT step, warnings FROM flow_api.notifications"
+            " WHERE run_id = $1 AND kind = 'step' AND undeliverable ORDER BY id",
             run_id,
-            NO_ADDRESS,
         )
         return [
             {
                 "step": r["step"],
-                "recipients": r["recipients"],
-                "reasons": [w["code"] for w in r["warnings"] if w["code"] in UNREACHED]
-                + ([NO_ADDRESS] if r["no_address"] else []),
+                "reasons": [w["code"] for w in r["warnings"] if w["code"] in UNREACHED],
             }
             for r in rows
         ]
 
     async def mine(
-        self, person: str, *, unread: bool = False, limit: int = 50, only: int | None = None
+        self,
+        person: str,
+        *,
+        unread: bool = False,
+        limit: int = 50,
+        only: int | None = None,
+        sees_run: Callable[[int], Awaitable[bool]] | None = None,
     ) -> list[dict[str, Any]]:
         """What the task list holds for the person, newest first; ``only``
-        one message of theirs."""
+        one message of theirs. The starter of a run gets a message that
+        reached nobody (``nobody_reached``), with its text only where
+        ``sees_run`` says that they see the data of the run."""
         if not person:
             return []
         rows = await self.pool.fetch(
             "SELECT n.id, n.kind, n.urgency, n.workflow, n.folder, n.run_id, n.subject, n.body,"
-            " n.approval_task, n.release_id, n.created_at, n.warnings, d.state, d.mode,"
+            " n.approval_task, n.release_id, n.created_at, n.warnings, n.recipients,"
+            " d.state, d.mode,"
             " p.locale,"
             " ARRAY(SELECT o.channel FROM flow_api.notification_deliveries o"
             "  WHERE o.notification_id = n.id AND o.person_id = d.person_id"
@@ -1896,9 +1901,13 @@ class Notifications:
         )
         out = []
         for row in rows:
+            nobody = row["recipients"] == 0 and row["kind"] == "step"
+            mode = row["mode"]
+            if nobody and sees_run is not None and not await sees_run(row["run_id"]):
+                mode = "pointer"
             subject, text, href = render(
                 row,
-                row["mode"],
+                mode,
                 row["locale"] or self.locale,
                 own_urls=(self.base_url, *self.own_urls),
             )
@@ -1915,6 +1924,9 @@ class Notifications:
                     "run_id": row["run_id"],
                     "created_at": row["created_at"].isoformat(),
                     "read": row["state"] == "read",
+                    "nobody_reached": nobody,
+                    # The title and text are the built-in ones of a pointer.
+                    "withheld": mode != "full" and row["kind"] in TEXT_KINDS,
                     "warnings": [w["code"] for w in row["warnings"]],
                     # Never silent: the outbound channels that did not reach
                     # the person; the entry here stays (ADR 0119).

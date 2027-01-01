@@ -4,6 +4,7 @@ the check of the draft name it."""
 
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from pathlib import Path
 from typing import Any
@@ -69,9 +70,8 @@ def test_a_message_without_a_channel_is_not_taken_for_delivered(  # noqa: PLR091
             run_id = await r.start(_tell(extra))
             worker = await r.worker(notifications=True)
             assert await r.until(worker, run_id, DONE) == state
-            expected = [] if reasons is None else [(1, reasons)]
-            found = await notifications.unreached(run_id)
-            assert [(f["recipients"], f["reasons"]) for f in found] == expected
+            expected = [] if reasons is None else [{"step": "tell", "reasons": reasons}]
+            assert await notifications.unreached(run_id) == expected
             # Stored for the person either way, and never called sent.
             (mine,) = await notifications.mine("P-anna")
             assert mine["text"].startswith("Salary")
@@ -95,8 +95,40 @@ def test_a_person_without_an_address_is_named_as_such(
             worker = await r.worker(notifications=True)
             assert await r.until(worker, run_id, DONE) == "succeeded"
             (found,) = await notifications.unreached(run_id)
+            assert set(found) == {"step", "reasons"}
             assert sorted(found["reasons"]) == ["no_address", "unresolved"]
             assert "P-" not in str(found)
+
+    run(body())
+
+
+@pytest.mark.parametrize("sees", [True, False])
+def test_the_starter_reads_a_message_that_reached_nobody_only_with_a_view_of_the_run(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,  # noqa: F811
+    sees: bool,
+) -> None:
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator, connections=_in_force) as r:
+            notifications = await _setup(r, Smtp(), Clock())
+            await person(r.env.pool, "P-starter")
+            loaded = r.interp.load(_tell(to="{roles: [meter-team]}"))
+            start = r.interp.run_start(loaded, {"id": "e-1", "data": {}}, trigger="manual")
+            run_id = await r.env.layer.start(dataclasses.replace(start, started_by="P-starter"))
+            worker = await r.worker(notifications=True)
+            assert await r.until(worker, run_id, DONE) == "succeeded"
+            (found,) = await notifications.unreached(run_id)
+            assert found["reasons"] == ["no_recipient"]
+
+            async def sees_run(asked: int) -> bool:
+                assert asked == run_id
+                return sees
+
+            (mine,) = await notifications.mine("P-starter", sees_run=sees_run)
+            assert (mine["nobody_reached"], mine["withheld"]) == (True, not sees)
+            assert ("Huber" in mine["text"]) is sees
+            assert ("4711" in mine["title"]) is sees
 
     run(body())
 
@@ -175,6 +207,12 @@ def test_one_notice_is_read_by_its_person_only(
             own = await get("anna", number)
             # The page shows the text a mail holds back (class employee).
             assert (own.status_code, own.json()["text"]) == (200, "Meter 12")
+            assert (own.json()["nobody_reached"], own.json()["withheld"]) == (False, False)
+            listed = await r.http.get(
+                f"{PREFIX}/me/notifications", headers=auth("flow-user", sub="anna")
+            )
+            for answer in (own, listed):
+                assert answer.headers["cache-control"] == "no-store"
             others = (("ben", number), ("anna", number + 1), ("anna", "x"), ("anna", "9" * 30))
             for sub, which in others:
                 assert (await get(sub, which)).status_code == 404, which  # noqa: PLR2004

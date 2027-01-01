@@ -1155,6 +1155,8 @@
   "notice.fromAt": "Aus dem Ablauf „{name}“, {at}",
   "notice.urgent": "Dringend",
   "notice.open": "Aufgabe öffnen",
+  "notice.nobody": "Dieser Bescheid hat niemanden erreicht. Sie sehen ihn, weil Sie den Ablauf gestartet haben.",
+  "notice.withheld": "Der Inhalt wird Ihnen hier nicht angezeigt.",
   "notice.hidden": "Diese Benachrichtigung gibt es für Sie nicht",
   "notice.hiddenText": "Sie ist nicht an Sie gerichtet, oder sie wurde gelöscht.",
   "run.decision.approved": "genehmigt",

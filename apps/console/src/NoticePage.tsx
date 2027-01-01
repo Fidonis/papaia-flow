@@ -19,7 +19,10 @@ export interface NoticePageProps {
 }
 
 /** The text of a notice line by line: plain text, never markup. */
-export function NoticeText({ notice }: { readonly notice: Notice }): ReactElement {
+export function NoticeText({ lang, notice }: { readonly lang: Language; readonly notice: Notice }): ReactElement {
+  if (notice.withheld) {
+    return <p>{text(lang, "notice.withheld")}</p>;
+  }
   return (
     <>
       {notice.text
@@ -80,7 +83,12 @@ export function NoticePage({ lang, id, csrf, read = readNotice, mark = markRead,
           <Badge tone="warning" text={text(lang, "notice.urgent")} />
         </p>
       )}
-      <NoticeText notice={notice} />
+      {notice.nobody && (
+        <Alert tone="warning">
+          <Message>{text(lang, "notice.nobody")}</Message>
+        </Alert>
+      )}
+      <NoticeText lang={lang} notice={notice} />
       <Lead>
         {notice.createdAt === null
           ? text(lang, "notice.from", { name: notice.workflow })

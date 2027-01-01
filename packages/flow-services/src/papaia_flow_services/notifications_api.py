@@ -12,15 +12,17 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from starlette.responses import JSONResponse
 
 from papaia_flow_access.matrix import Action
+from papaia_flow_engine.interface import ExecutionLayer, RunNotFoundError
 from papaia_flow_release.environment import Environment
 from papaia_flow_services.access_store import AccessStore
 from papaia_flow_services.commands import ControlPort
-from papaia_flow_services.guard import run_target
+from papaia_flow_services.guard import payload_view, run_target
 from papaia_flow_services.notifications import LIST_MAX, Notifications
 from papaia_flow_services.problems import ApiError
 
@@ -44,6 +46,7 @@ class NotificationApi:
     access: AccessStore
     control: ControlPort
     environment: Environment
+    layer: ExecutionLayer
     # The core decides channel, quiet hours, digest and muting (ADR 0153).
     core_preference: bool
     # Addresses of the installation whose links a text keeps (ADR 0159).
@@ -61,12 +64,29 @@ class NotificationApi:
             raise ApiError("FLOW-API-FORBIDDEN", "notifications belong to persons")
         return person
 
+    def _sees_run(self, call: Call) -> Callable[[int], Awaitable[bool]]:
+        """Whether the caller sees the data of a run, as the page of the run
+        decides it; a run that is gone or restricted shows nothing."""
+
+        async def sees(run_id: int) -> bool:
+            try:
+                view = await self.layer.run(run_id)
+            except RunNotFoundError:
+                return False
+            target = run_target(
+                view.folder, view.started_by, view.run_mode, self.environment.name, view.workflow
+            )
+            return not view.restricted and payload_view(call.guard, target) == "full"
+
+        return sees
+
     async def my_notifications(self, call: Call) -> tuple[int, Any]:
         """The caller's own notifications; another person's are never listed."""
         items = await self._outbox().mine(
             call.principal.person_id,
             unread=call.query.get("unread") in ("true", "1"),
             limit=_number(call.query.get("limit"), "limit", 50),
+            sees_run=self._sees_run(call),
         )
         return 200, {"notifications": items}
 
@@ -75,7 +95,9 @@ class NotificationApi:
         raw = call.params["notification"]
         if not raw.isascii() or not raw.isdigit() or len(raw) > ID_DIGITS:
             raise ApiError("FLOW-API-NOT-FOUND")
-        found = await self._outbox().mine(self._person(call), only=int(raw))
+        found = await self._outbox().mine(
+            self._person(call), only=int(raw), sees_run=self._sees_run(call)
+        )
         if not found:
             raise ApiError("FLOW-API-NOT-FOUND")
         return 200, found[0]

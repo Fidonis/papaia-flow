@@ -1155,6 +1155,8 @@
   "notice.fromAt": "From the workflow “{name}”, {at}",
   "notice.urgent": "Urgent",
   "notice.open": "Open task",
+  "notice.nobody": "This message reached nobody. You see it because you started the workflow.",
+  "notice.withheld": "The content is not shown to you here.",
   "notice.hidden": "There is no such notification for you",
   "notice.hiddenText": "It is not addressed to you, or it was deleted.",
   "run.decision.approved": "approved",

@@ -5,7 +5,9 @@ outbox of flow-control (ADR 0113). Every message reaches the task list of
 its recipient (`GET /me/notifications`, state `listed`); nothing points the
 person to that entry. Only a channel does. A `notify@1` step that names a
 person without a channel counts as undeliverable: with
-`on_undeliverable: fail` it fails, otherwise the page of the run says so. Where
+`on_undeliverable: fail` it fails, otherwise the page of the run says so (what was
+known when the message was recorded; a mail that fails later is under
+`flow notification list --state failed`). Where
 the entry is enough, the step names `channel: tasklist`. The editor warns with
 `FLOW-NOTIFY-NO-CHANNEL` while no channel is turned on. The link of a message
 opens it in the console (`/notifications/<id>`), for its recipient only. The worker hands `notify@1` to the outbox with

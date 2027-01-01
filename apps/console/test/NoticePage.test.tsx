@@ -48,6 +48,13 @@ describe("one notice", () => {
     expect(mark).not.toHaveBeenCalled();
   });
 
+  it("tells the starter that it reached nobody, and shows no text that is held back", async () => {
+    shown({ kind: "found", notice: parseNotice({ ...ROW, nobody_reached: true, withheld: true, text: "pointer" })! });
+    expect(await screen.findByText("Dieser Bescheid hat niemanden erreicht. Sie sehen ihn, weil Sie den Ablauf gestartet haben.")).toBeTruthy();
+    expect(screen.getByText("Der Inhalt wird Ihnen hier nicht angezeigt.")).toBeTruthy();
+    expect(screen.queryByText("pointer")).toBeNull();
+  });
+
   it("says plainly that a notice is not there for the person", async () => {
     const { mark } = shown({ kind: "hidden" });
     expect(await screen.findByText("Sie ist nicht an Sie gerichtet, oder sie wurde gelöscht.")).toBeTruthy();

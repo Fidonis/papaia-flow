@@ -5780,6 +5780,16 @@
     "kind": "text"
   },
   {
+    "key": "console.notice.nobody",
+    "text": "This message reached nobody. You see it because you started the workflow.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.withheld",
+    "text": "The content is not shown to you here.",
+    "kind": "text"
+  },
+  {
     "key": "console.notice.hidden",
     "text": "There is no such notification for you",
     "kind": "text"

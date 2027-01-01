@@ -5780,6 +5780,16 @@
     "kind": "text"
   },
   {
+    "key": "console.notice.nobody",
+    "text": "Dieser Bescheid hat niemanden erreicht. Sie sehen ihn, weil Sie den Ablauf gestartet haben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.withheld",
+    "text": "Der Inhalt wird Ihnen hier nicht angezeigt.",
+    "kind": "text"
+  },
+  {
     "key": "console.notice.hidden",
     "text": "Diese Benachrichtigung gibt es für Sie nicht",
     "kind": "text"

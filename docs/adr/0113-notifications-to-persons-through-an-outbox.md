@@ -289,9 +289,12 @@ the address attributes of a live identity provider or SCIM client.
      undeliverable: no channel is turned on, or none of those the
      preferences of the person name. The message carries the warning
      `no_channel` with the number of persons. With `continue` the run goes on
-     and `GET /runs/{run_id}` lists it in `unreached_notices` (step, number of
-     recipients, reasons as codes; no person and no text); the page of the run
-     shows it. With `fail` the step fails.
+     and `GET /runs/{run_id}` lists it in `unreached_notices`, with the
+     step and the reasons as codes, without a person, a number or a text (a
+     number tells who holds a role that one person has). The page of the run
+     shows it. It names what was known when the message was recorded and is no
+     proof of delivery: a mail that fails later is not in it.
+     With `fail` the step fails.
    - **What `fail` means.** `fail` asks that the message goes out to
      everybody it names, without their doing anything. The entry in Flow is a
      way too, but one a person has to look up, and the author cannot know when
@@ -320,3 +323,7 @@ the address attributes of a live identity provider or SCIM client.
    back: the ceiling guards what leaves the installation, and the page is
    read in Flow after the sign-in. A deputy still reads that there is a
    message, not its text (ADR 0119).
+   A message that reached nobody goes to the starter of the run, as before.
+   It now says so (`nobody_reached`), and its text follows the view of the run:
+   a starter who does not see the data of the run gets the pointer only
+   (`withheld`).
