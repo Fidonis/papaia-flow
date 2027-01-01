@@ -869,6 +869,16 @@
   "cause": "then: reject ends the task with the outcome reject or rejected; a later step would see a value it does not expect.",
   "next": "Add reject or rejected to outcomes, or use then: cancel."
  },
+ "FLOW-SIGNAL-NOT-WAITING-YET": {
+  "text": "The run does not wait for this signal yet.",
+  "cause": "The run is on its way to the step that waits, or it is paused. Nothing was changed and the signal was not kept.",
+  "next": "Send the same signal again later; the same idempotency key may be used."
+ },
+ "FLOW-SIGNAL-CLIENT-REFUSED": {
+  "text": "This client may not send this signal.",
+  "cause": "The client may send only certain signals, for a run it names and without content.",
+  "next": "Send what the contract of the signals route allows this client (contract/relay-routes.yaml)."
+ },
  "FLOW-SIGNAL-UNKNOWN": {
   "text": "A trigger signals a name no step waits for.",
   "cause": "An event of this trigger would wake nothing: no wait_signal step of the workflow has this signal name.",

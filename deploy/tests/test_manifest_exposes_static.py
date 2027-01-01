@@ -356,6 +356,8 @@ def test_an_input_schema_is_the_body_and_the_path_of_the_route(name: str) -> Non
     for field, spec in properties.items():
         if spec["type"] == "string":
             assert spec.get("maxLength") or spec.get("pattern"), field
+        elif spec["type"] == "integer":
+            assert {"minimum", "maximum"} <= set(spec), field
         else:
             assert spec["type"] == "object", field
 
@@ -366,6 +368,7 @@ def test_a_declared_signal_is_no_wider_than_the_route_accepts() -> None:
     assert declared["signal"]["pattern"] == served["signal"]["pattern"]
     assert declared["correlation"]["minLength"] == served["correlation"]["minLength"]
     assert declared["correlation"]["maxLength"] == served["correlation"]["maxLength"]
+    assert declared["run_id"] == served["run_id"]
 
 
 def test_tasks_are_declared_in_the_shared_task_format() -> None:

@@ -61,6 +61,7 @@ from papaia_flow_engine.interface import (
     RunStart,
     RunSummary,
     RunView,
+    SignalTarget,
     StepPlan,
     StepRecord,
     StepView,
@@ -98,6 +99,22 @@ _ERROR_CODE_MAX = 100
 # The shape of a code of the error catalogue (scripts/check_error_catalogue.py).
 _ERROR_CODE = re.compile(r"FLOW-[A-Z0-9]+(?:-[A-Z0-9]+)+")
 _ERROR_CODE_OTHER = "other"
+
+
+# A run of the workflow $4 the person $5 started; a run that acts as a person
+# acts as this one (ADR 0238).
+_RUN_OF_PERSON = (
+    "r.workflow = $4 AND r.started_by = $5"
+    " AND (r.identity_kind IS DISTINCT FROM 'person' OR r.subject = $5)"
+)
+# The run waits for the signal $2, alone or as one of several, with the
+# correlation $3.
+_WAITS_FOR = (
+    "r.wait_reason = 'signal'"
+    " AND r.steps -> r.position -> 'config' ->> 'correlation' = $3"
+    " AND (r.steps -> r.position -> 'config' ->> 'signal' = $2"
+    "  OR r.steps -> r.position -> 'config' -> 'signals' ? $2)"
+)
 
 
 @dataclass(frozen=True)
@@ -1342,12 +1359,58 @@ class PgExecutionLayer:
             await self._step_set(con, run, "output = $3", output)
             await self._step_done(con, run, "approve" if kind == "approval" else "signal")
 
+    async def signal_target(
+        self, run_id: int, name: str, correlation: str, *, workflow: str, person: str
+    ) -> SignalTarget | None:
+        """The run a signal of ``person`` for the run ``run_id`` may still
+        reach (ADR 0238); changes nothing. A run continued at its failed step
+        has a new id, so the last run that continues ``run_id`` stands for it.
+
+        None for every reason alike: no such run, a run of another person or
+        workflow, a run that ended, one whose person was revoked, and one
+        whose wait with this correlation was answered."""
+        if not person:
+            return None
+        row = await self._pool.fetchrow(
+            "WITH RECURSIVE chain AS ("  # noqa: S608 - fixed fragments
+            "  SELECT run_id FROM flow_exec.runs r WHERE run_id = $1"
+            f"   AND {_RUN_OF_PERSON}"
+            "  UNION ALL SELECT n.run_id FROM chain"
+            "   JOIN flow_exec.runs n ON n.retry_of = chain.run_id AND n.run_id > chain.run_id)"
+            " SELECT r.run_id, r.folder,"
+            f"  coalesce(r.state = 'waiting' AND {_WAITS_FOR}, false) AS waiting"
+            " FROM flow_exec.runs r WHERE r.run_id = (SELECT max(run_id) FROM chain)"
+            f" AND {_RUN_OF_PERSON} AND r.finished_at IS NULL AND r.identity_revoked_at IS NULL"
+            " AND r.state NOT IN ('failed', 'cancelled', 'compensating')"
+            " AND NOT EXISTS (SELECT 1 FROM flow_exec.step_states s"
+            "  WHERE s.run_id = r.run_id AND s.status = 'succeeded' AND s.idx <> r.position"
+            "  AND r.steps -> s.idx ->> 'wait' = 'signal'"
+            "  AND r.steps -> s.idx -> 'config' ->> 'correlation' = $3"
+            "  AND (r.steps -> s.idx -> 'config' ->> 'signal' = $2"
+            "   OR r.steps -> s.idx -> 'config' -> 'signals' ? $2))",
+            run_id,
+            name,
+            correlation,
+            workflow,
+            person,
+        )
+        return None if row is None else SignalTarget(row["run_id"], row["folder"], row["waiting"])
+
     async def deliver_signal(
-        self, name: str, correlation: str, payload: Any = None, workflow: str | None = None
+        self,
+        name: str,
+        correlation: str,
+        payload: Any = None,
+        workflow: str | None = None,
+        *,
+        run_id: int | None = None,
+        person: str | None = None,
     ) -> list[int]:
         """Wake exactly the runs waiting for ``name`` with this correlation
         (FA-35). With ``workflow`` only runs of that workflow: a signal from
-        outside never wakes a run of another workflow (ADR 0095)."""
+        outside never wakes a run of another workflow (ADR 0095). With
+        ``run_id`` and ``person`` only that run, and only if it is a run of
+        the person (ADR 0238)."""
         async with self._tx() as con:
             rows = await con.fetch(
                 "SELECT r.run_id FROM flow_exec.queue q JOIN flow_exec.runs r USING (run_id)"
@@ -1358,10 +1421,14 @@ class PgExecutionLayer:
                 "   AND r.steps -> r.position -> 'config' -> 'signals' ? $1))"
                 " AND r.steps -> r.position -> 'config' ->> 'correlation' = $2"
                 " AND ($3::text IS NULL OR r.workflow = $3)"
+                " AND ($4::bigint IS NULL OR (r.run_id = $4 AND r.started_by = $5"
+                "  AND (r.identity_kind IS DISTINCT FROM 'person' OR r.subject = $5)))"
                 " ORDER BY r.run_id FOR UPDATE OF q",
                 name,
                 correlation,
                 workflow,
+                run_id,
+                person,
             )
             woken = []
             for row in rows:

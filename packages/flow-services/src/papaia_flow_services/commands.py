@@ -838,8 +838,17 @@ class LocalControl:
             str(args["correlation"]),
             args.get("payload"),
             workflow=str(args["workflow"]),
+            run_id=args.get("run_id"),
+            person=args.get("person"),
         )
-        return {"workflow": args["workflow"], "signal": args["signal"], "woken": woken}
+        answer = {"workflow": args["workflow"], "signal": args["signal"], "woken": woken}
+        if args.get("run_id") is None:
+            return answer
+        if not woken:
+            # The run left its wait since flow-api looked. An error is not
+            # kept, so the same command may come again (ADR 0238).
+            raise _error("FLOW-SIGNAL-NOT-WAITING-YET", result="not_waiting_yet")
+        return answer | {"result": "delivered"}
 
     async def cancel(self, args: dict[str, Any]) -> dict[str, Any]:
         run_id = int(args["run_id"])

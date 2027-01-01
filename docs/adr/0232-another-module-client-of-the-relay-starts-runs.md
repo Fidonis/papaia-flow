@@ -83,6 +83,16 @@ session, also when no browser session of the person is left, and no
 `client_id`. The realm of the platform was not part of that measurement; its
 policy for audiences of persons demands the same `sid` of the subject token.
 
+## Addendum (2027-01-01): the client signals its runs
+
+A run the client started may ask the person something and wait for the answer.
+The client has to wake it, so it is named for a second route,
+`POST /api/v1/workflows/{name}/signals`, and no other. Point 2 holds for the
+rest, and the pairing is the same (w). What it may send there is limited by
+ADR 0238: one signal name, always for a named run of the person, without
+payload. The signal therefore brings no content into a run, and it reaches no
+run of another person.
+
 ## Alternatives considered
 
 - **Every client with a confirmed pairing, as for the tools (ADR 0221)** — the

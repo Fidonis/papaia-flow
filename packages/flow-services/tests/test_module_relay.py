@@ -322,10 +322,27 @@ def test_the_allowlist_names_every_caller_of_the_contract_and_no_other() -> None
     assert named == set(allow["relay"])
 
 
-def test_the_messenger_is_named_for_the_start_of_a_run_only() -> None:
-    """ADR 0232."""
+def test_the_messenger_is_named_for_starts_and_signals_only() -> None:
+    """ADR 0232 and its addendum."""
     named = {(r.method, r.path) for r in relay_routes.ROUTES if MESSENGER in r.callers}
-    assert named == {("POST", "/runs")}
+    assert named == {("POST", "/runs"), ("POST", "/workflows/{name}/signals")}
+
+
+def test_the_contract_states_what_a_client_may_send_as_a_signal() -> None:
+    """ADR 0238: the published limits are those flow-api applies, for callers
+    of the route only, and no other route has limits."""
+    limited = [r for r in _contract()["routes"] if "limits" in r]
+    (route,) = limited
+    assert route["path"] == "/api/v1/workflows/{name}/signals"
+    assert set(route["limits"]) <= set(route["callers"])
+    assert {
+        client: {
+            "signals": sorted(rule.names or ()),
+            "run_id": "required" if rule.run_id_required else "optional",
+            "payload": "any" if rule.payload else "none",
+        }
+        for client, rule in relay_routes.SIGNAL_RULES.items()
+    } == route["limits"]
 
 
 @pytest.mark.parametrize(
@@ -340,7 +357,6 @@ def test_the_messenger_is_named_for_the_start_of_a_run_only() -> None:
         ("GET", "/api/v1/tasks/12"),
         ("POST", "/api/v1/tasks/12/decision"),
         ("POST", "/api/v1/tasks/12/form"),
-        ("POST", "/api/v1/workflows/leave/signals"),
         ("GET", "/api/v1/studio-apps/purchase-app/workflows"),
         ("GET", "/api/v1/catalog-operations/studio.api/assign_entry/workflows"),
         ("GET", "/api/v1/me/workflow-requests"),
@@ -357,6 +373,15 @@ async def test_the_messenger_is_refused_on_every_other_route(method: str, path: 
     assert upstream.seen == []
     started, upstream = await _call("POST", "/api/v1/runs", json={}, headers=headers)
     assert (started.status_code, len(upstream.seen)) == (201, 1)
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+@_sync
+async def test_the_signals_route_has_one_method(method: str) -> None:
+    path = "/api/v1/workflows/leave/signals"
+    answer, upstream = await _call(method, path, headers=bearer(MESSENGER))
+    assert (answer.status_code, answer.json()["code"]) == (404, "FLOW-RELAY-NOT-FORWARDED")
+    assert upstream.seen == []
 
 
 def _example(path: str) -> str:
