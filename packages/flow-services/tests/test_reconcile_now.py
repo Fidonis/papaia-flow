@@ -19,7 +19,7 @@ import httpx
 import pytest
 
 from papaia_flow_services import control, reconcile_now
-from papaia_flow_services.directory import Person, listing_failure
+from papaia_flow_services.directory import NobodyListedError, Person, listing_failure
 from papaia_flow_services.directory_report import DirectoryReport
 from papaia_flow_services.exchange import ExchangeError
 
@@ -184,3 +184,13 @@ class _LockingDirectory:
 
     async def apply_locks(self) -> int:
         return 0
+
+
+def test_an_answer_without_persons_fails_the_command(capsys: pytest.CaptureFixture[str]) -> None:
+    class Refusing(_Directory):
+        async def reconcile(self, listed: list[Person]) -> dict[str, int]:
+            raise NobodyListedError("nobody")
+
+    pool = _Pool()
+    assert _run({"FLOW_DSN": "x"}, lambda _env, _pool: (Refusing(), _Reader([]), 300.0), pool) == 1
+    assert capsys.readouterr().out == "directory not reconciled: no person listed\n"

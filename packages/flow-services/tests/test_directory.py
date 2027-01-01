@@ -296,7 +296,9 @@ def test_reconciliation_locks_what_the_idp_disabled_or_removed(dsn: str) -> None
             assert (await directory.person("kc-1")).groups == ("/flow/c",)  # type: ignore[union-attr]
             assert not (await directory.person("kc-2")).active  # type: ignore[union-attr]
             # Gone in the IdP: locked as well.
-            assert await directory.reconcile([]) == {"persons": 0, "locked": 1, "check_persons": 0}
+            cyn = Person("P-cyn", "kc-3", "cyn", True)
+            counts = await directory.reconcile([cyn])
+            assert counts == {"persons": 1, "locked": 1, "check_persons": 0}
             assert await directory.apply_locks() == 2  # noqa: PLR2004
             # They stay recorded, so a lost account of the directory is told.
             assert await directory.filled()

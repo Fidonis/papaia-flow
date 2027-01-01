@@ -399,6 +399,18 @@ class RunSummary:
     at_step: str | None = None
 
 
+@dataclass(frozen=True)
+class FoundRun(RunSummary):
+    """A run of :meth:`ExecutionLayer.find_runs`.
+
+    ``by_itself``: an event or a schedule started it, not a person's hand. A
+    run that repeats such a run keeps it, whoever asked for the repetition:
+    it works on the same event. So do a chunk run and a subflow run of it, and
+    so does a run whose origin can no longer be told."""
+
+    by_itself: bool = False
+
+
 # Reasons of the watchdog flag (ADR 0116).
 STUCK_REASONS = ("wait_overdue", "wait_long", "queue_age")
 
@@ -818,8 +830,13 @@ class ExecutionLayer(Protocol):
     # -- data-subject rights and retention (DS-09, DS-02; ADR 0087, 0088) ----------
 
     async def find_runs(
-        self, *, started_by: str | None = None, values: tuple[str, ...] = (), limit: int = 500
-    ) -> list[RunSummary]: ...
+        self,
+        *,
+        started_by: str | None = None,
+        values: tuple[str, ...] = (),
+        limit: int = 500,
+        before: int | None = None,
+    ) -> list[FoundRun]: ...
 
     async def erase_run(self, run_id: int, *, actor: str, reason: str) -> bool: ...
 

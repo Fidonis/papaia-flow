@@ -45,6 +45,12 @@ def _failure(exc: BaseException, reader: Any) -> str:
     return listing_failure(exc, reader)
 
 
+def _nobody_listed() -> type[Exception]:
+    from papaia_flow_services.directory import NobodyListedError  # noqa: PLC0415 - heavy
+
+    return NobodyListedError
+
+
 async def _once(env: dict[str, str], connect: Connect, parts: Parts) -> tuple[int, str]:
     pool = await connect(env["FLOW_DSN"])
     try:
@@ -55,7 +61,10 @@ async def _once(env: dict[str, str], connect: Connect, parts: Parts) -> tuple[in
             listed = await reader.listing()
         except Exception as exc:  # noqa: BLE001 - an incomplete listing changes nothing
             return EX_FAILED, f"directory not reconciled: {_failure(exc, reader)}"
-        counts = await directory.reconcile(listed)
+        try:
+            counts = await directory.reconcile(listed)
+        except _nobody_listed() as exc:
+            return EX_FAILED, f"directory not reconciled: {_failure(exc, reader)}"
         return 0, "directory reconciled: " + " ".join(f"{k}={v}" for k, v in counts.items())
     finally:
         await pool.close()
