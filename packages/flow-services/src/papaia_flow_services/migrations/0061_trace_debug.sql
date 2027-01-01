@@ -8,6 +8,9 @@ CREATE TABLE flow_api.trace_debug (
     -- NULL: forgotten, 90 days after the end or with the person.
     reason text CHECK (char_length(reason) BETWEEN 1 AND 500),
     requested_by text,
+    -- Who made the person who asked the deputy of the workflow, kept from the
+    -- request on; NULL: they asked as owner or administrator.
+    appointed_by text,
     requested_at timestamptz NOT NULL,
     -- The clock of the database, as the designations have it: only one from
     -- before the request makes an independent second person.

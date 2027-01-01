@@ -224,9 +224,14 @@ class RunTraces:
                 log.warning("span not recorded: %s", type(exc).__name__)
 
     async def run(self, stop: asyncio.Event) -> None:
-        while not stop.is_set():
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), EVERY_S)
-            await self.collect()
-        # The tracer may have sent its last batch before.
-        await self.tracer.flush()
+        async def work() -> None:
+            while not stop.is_set():
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), EVERY_S)
+                await self.collect()
+            # The tracer may have sent its last batch before.
+            await self.tracer.flush()
+
+        # Beside the tracer, within the same time: flow-control gives up the
+        # leadership only after both.
+        await tracing.until_ended(stop, work())

@@ -166,7 +166,8 @@ _PERSONS = (
     " UNION SELECT person_id FROM flow_directory.persons"
     " UNION SELECT requested_by FROM flow_api.workflow_requests"
     " UNION SELECT person FROM flow_api.trace_debug,"
-    "  unnest(ARRAY[requested_by, approved_by, ended_by]) person WHERE person IS NOT NULL"
+    "  unnest(ARRAY[requested_by, approved_by, ended_by, appointed_by]) person"
+    "  WHERE person IS NOT NULL"
 )
 _RECIPIENTS = "SELECT DISTINCT person_id AS p FROM flow_api.notification_deliveries"
 
