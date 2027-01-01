@@ -43,6 +43,7 @@ from papaia_flow_engine.interface import (
     FailedRun,
     FencedError,
     FinishedRun,
+    FoundRun,
     HeartbeatStatus,
     HeldRun,
     InvalidTransitionError,
@@ -2508,7 +2509,7 @@ class PgExecutionLayer:
         values: tuple[str, ...] = (),
         limit: int = 500,
         before: int | None = None,
-    ) -> list[RunSummary]:
+    ) -> list[FoundRun]:
         """Runs started by ``started_by`` or whose payload (input, output, step
         outputs and errors) holds one of ``values`` as a whole string at any
         depth, or whose notes (ADR 0187) contain one, since a note is text
@@ -2520,7 +2521,19 @@ class PgExecutionLayer:
         rows = await self._pool.fetch(
             "SELECT r.run_id, r.workflow, r.folder, r.deployment_digest, r.state,"
             " r.wait_reason, r.created_at, r.finished_at, r.started_by, r.run_mode,"
-            " r.restricted FROM flow_exec.runs r"
+            " r.restricted,"
+            # Each run with the runs it is a chunk of: an event or a schedule
+            # started one of them, or its input is the event of a subscription,
+            # which a repetition by hand takes over.
+            " (WITH RECURSIVE up AS ("
+            "  SELECT r.input, r.trigger_kind"
+            "  UNION ALL SELECT p.input, p.trigger_kind FROM up JOIN flow_exec.runs p"
+            "   ON p.run_id = CASE WHEN up.input ->> 'type' = 'batch'"
+            "    AND jsonb_typeof(up.input -> 'parent' -> 'run_id') = 'number'"
+            "    THEN (up.input -> 'parent' ->> 'run_id')::bigint END)"
+            "  SELECT coalesce(bool_or(up.trigger_kind IN ('event', 'schedule')"
+            "   OR up.input ? 'flowsubscription'), false) FROM up) AS by_itself"
+            " FROM flow_exec.runs r"
             " WHERE ($4::bigint IS NULL OR r.run_id < $4)"
             " AND (($1::text <> '' AND r.started_by = $1)"
             " OR (cardinality($2::text[]) > 0 AND r.erased_at IS NULL AND EXISTS ("
@@ -2539,7 +2552,7 @@ class PgExecutionLayer:
             max(1, min(limit, 500)),
             before,
         )
-        return [_summary(r) for r in rows]
+        return [FoundRun(**vars(_summary(r)), by_itself=r["by_itself"]) for r in rows]
 
     async def erase_run(self, run_id: int, *, actor: str, reason: str) -> bool:
         """Erase the payload of a finished run: input, output, step outputs,

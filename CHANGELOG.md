@@ -15,8 +15,11 @@ file mirrors the published releases.
 - `flow person export` and `flow person erase`: the data protection officer gives
   out or erases what Flow holds about a person. `erase` shows what it found, asks
   for the person, and says at the end what is left to do, what stays and for how
-  long. Steps: `docs/operations/auskunft-und-loeschung.md` and
-  `access-and-erasure.md` (ADR 0087).
+  long. Runs under the account of the person that an event or a schedule started
+  can hold messages of other people: they are shown, stand on their own in the
+  export, and are erased only with `--run` or `--event-runs`. Steps:
+  `docs/operations/auskunft-und-loeschung.md` and `access-and-erasure.md`
+  (ADR 0087).
 - The export of a data-subject request also holds shares, rights of use, rights of
   service accounts, unsaved drafts and the entry of the directory. Parts longer
   than 10,000 rows are named in `truncated`, and runs come page by page.

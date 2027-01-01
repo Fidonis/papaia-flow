@@ -445,6 +445,9 @@ class SubjectRights:
                     "finished": r.finished,
                     # Else another person's run that names this one.
                     "started": bool(person) and r.started_by == person,
+                    # Under an account, but started by an event or a schedule:
+                    # what it works on can come from somebody else.
+                    "by_itself": r.by_itself,
                 }
                 for r in found
             ],
@@ -514,6 +517,7 @@ class SubjectRights:
             entry = _plain(view)
             entry["journal"] = [_plain(j) for j in journal]
             entry["found_by"] = "started_by" if person and view.started_by == person else "value"
+            entry["by_itself"] = summary.by_itself
             runs.append(entry)
         out: dict[str, Any] = {
             "format": EXPORT_FORMAT,
