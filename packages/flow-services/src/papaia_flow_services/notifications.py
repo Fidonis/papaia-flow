@@ -526,8 +526,6 @@ def render(
     )
     if row["kind"] in ("release", "release_waiting") and row.get("release_id") is not None:
         href = f"/tasks/releases/{row['release_id']}"
-    if row["kind"] == "trace_debug":
-        href = f"/workflows/{row['workflow']}/debug"
     lang = locale if locale in LOCALES else "en"
     texts = TEXTS[row["kind"]][lang]
     subject, text = (t.format(w=row["workflow"]) for t in texts)
@@ -1432,9 +1430,10 @@ class Notifications:
         return "" if reached_any else NO_ADDRESS
 
     async def settle(self) -> int:
-        """Open deliveries of approval tasks that are decided or closed, and
-        of persons who voted, are suppressed: nobody is asked for a decision
-        that is no longer theirs."""
+        """Open deliveries of approval tasks that are decided or closed, of
+        persons who voted, and of requests for debug that are released, turned
+        down or ended are suppressed: nobody is asked for a decision that is no
+        longer theirs."""
         done: int = await self.pool.fetchval(
             "WITH s AS (UPDATE flow_api.notification_deliveries d SET state = 'suppressed',"
             " updated_at = $1 FROM flow_api.notifications n, flow_api.approval_tasks t"
@@ -1448,7 +1447,18 @@ class Notifications:
             " SELECT count(*) FROM s",
             self.clock(),
         )
-        return done
+        asked: int = await self.pool.fetchval(
+            "WITH s AS (UPDATE flow_api.notification_deliveries d SET state = 'suppressed',"
+            " updated_at = $1 FROM flow_api.notifications n, flow_api.trace_debug t"
+            " WHERE d.notification_id = n.id AND n.kind = 'trace_debug'"
+            " AND n.dedup_key = 'trace_debug:' || t.id"
+            " AND (t.approved_at IS NOT NULL OR t.ended_at IS NOT NULL)"
+            " AND (d.state = 'held' OR (d.state = 'pending' AND d.lease_until IS NULL)"
+            "  OR (d.channel = 'tasklist' AND d.state = 'sent')) RETURNING 1)"
+            " SELECT count(*) FROM s",
+            self.clock(),
+        )
+        return done + asked
 
     # -- delivery through a worker ---------------------------------------------------
 

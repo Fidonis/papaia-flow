@@ -170,7 +170,7 @@ class Consumer:
             correlation,
             row["envelope"],
             workflow=row["workflow"],
-            **_vouched(row),
+            told_at=_told_at(row),
         )
         if not woken and or_start:
             # No run waits: start one, or find the one started for this
@@ -241,11 +241,6 @@ class Consumer:
             return await self.starter.start(start)
         except ConcurrencyLimitError:
             return None
-
-
-def _vouched(row: asyncpg.Record) -> dict[str, Any]:
-    told_at = _told_at(row)
-    return {} if told_at is None else {"told_at": told_at}
 
 
 def _told_at(row: asyncpg.Record) -> dt.datetime | None:

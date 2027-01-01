@@ -367,6 +367,38 @@ def test_tel_16_a_request_reaches_exactly_who_can_release_it(dsn: str) -> None: 
     run(body())
 
 
+@pytest.mark.parametrize("how", ["released", "declined", "lapsed"])
+def test_tel_16_the_message_about_a_request_goes_once_it_is_decided(
+    dsn: str,  # noqa: F811
+    how: str,
+) -> None:
+    async def body() -> None:
+        async with rigged(dsn, "on") as d:
+            r, outbox = d.r, d.control.notifications
+            await _person(r, "P-dpo", "flow-user")
+            number = (await d.ask()).json()["id"]
+            (shown,) = await outbox.mine("P-dpo")
+            # A message links to itself; one press more leads to the release.
+            assert (shown["kind"], shown["workflow"]) == ("trace_debug", "hello")
+            assert shown["href"] == f"/notifications/{shown['id']}"
+            assert await outbox.settle() == 0
+            assert await outbox.unread("P-dpo") == 1
+            if how == "released":
+                officer: dict[str, Any] = {"sub": "dpo", "groups": ()}
+                done = await d.approve(number, "flow-user", **officer)
+                assert done.status_code == 200, done.text
+            elif how == "declined":
+                assert (await d.end(number, False)).status_code == 200
+            else:
+                d.later(days=8)
+                assert await d.control.trace_debug.settle() == 1
+            assert await outbox.settle() == 1
+            assert await outbox.mine("P-dpo") == []
+            assert await outbox.unread("P-dpo") == 0
+
+    run(body())
+
+
 def test_tel_16_who_stands_behind_a_deputy_is_not_told_of_their_request(
     dsn: str,  # noqa: F811
 ) -> None:

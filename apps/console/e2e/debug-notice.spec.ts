@@ -29,6 +29,8 @@ async function open(page: Page, path: string, on = { now: true }): Promise<void>
 
 /** The notices the page names when it sends the form. */
 async function sent(page: Page): Promise<string | undefined> {
+  // Answered here: the stand-in would keep a run the other specs then see.
+  await page.route(/\/submissions$|\/api\/v1\/runs$/, (route) => route.fulfill({ status: 201, json: { run_id: 999, state: "queued" } }));
   const waiting = page.waitForRequest((r) => r.method() === "POST" && /\/submissions$|\/api\/v1\/runs$/.test(r.url()));
   await page.evaluate(async () => {
     document.querySelectorAll("form")[0]?.setAttribute("novalidate", "");
@@ -81,15 +83,14 @@ test("TEL-16 a form sent at once is sent and names no notice", async ({ page }) 
 });
 
 test("TEL-16 a notice that is cut off does not count as shown", async ({ page }) => {
-  await page.addInitScript(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      const style = document.createElement("style");
-      style.textContent = "section[aria-label='Hinweis auf Debug'] { block-size: 12px; overflow: hidden; }";
-      document.head.append(style);
-    });
-  });
   await open(page, "/forms/leave-request");
-  await expect(notice(page)).toBeAttached();
+  // Over the style of the element: the rules of the page refuse an added sheet.
+  const cut = await notice(page).evaluate((e) => {
+    (e as HTMLElement).style.blockSize = "12px";
+    (e as HTMLElement).style.overflow = "hidden";
+    return e.getBoundingClientRect().height;
+  });
+  expect(cut).toBeLessThan(40);
   await page.waitForTimeout(3000);
   expect(await sent(page)).toBeUndefined();
 });
@@ -125,10 +126,10 @@ for (const size of [
     on.now = true;
     const line = notice(page).getByText(LINE);
     await expect(line).toBeInViewport({ ratio: 1 });
-    const free = await line.evaluate((e) => {
-      const { left, right, top, bottom } = e.getBoundingClientRect();
-      return [top + 1, (top + bottom) / 2, bottom - 1].every((y) => [left + 1, (left + right) / 2].every((x) => e.contains(document.elementFromPoint(x, y))));
-    });
+    // Each line of the sentence on its own: between two of them lies the paragraph.
+    const free = await line.evaluate((e) =>
+      [...e.getClientRects()].every((r) => [r.left + 1, r.left + r.width / 2, r.right - 1].every((x) => e.contains(document.elementFromPoint(x, r.top + r.height / 2)))),
+    );
     expect(free).toBe(true);
     mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: join(SHOTS, `scrolled-${size.width}.png`) });

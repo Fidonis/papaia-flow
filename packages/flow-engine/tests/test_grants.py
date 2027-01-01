@@ -9,6 +9,7 @@ from engine_support import dsn, engine, plan, run  # noqa: F401 - fixture
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_engine.grants import run_read_grants
 from papaia_flow_engine.pg import PgExecutionLayer
+from papaia_flow_engine.run_lines import lines
 
 ROLE = "flow_reader_t"
 
@@ -35,8 +36,15 @@ def test_reader_role_reads_runs_and_writes_nothing(dsn: str) -> None:  # noqa: F
                 assert await view.audit(run_id) == []
                 with pytest.raises(asyncpg.InsufficientPrivilegeError):
                     await view.cancel(run_id, actor="x", reason="y")
+                # The state towards debug (ADR 0246): read, and never written.
+                alone = await env.bare_run("w", None)
+                assert (await lines(reader, [alone]))[alone].told_at is None
                 async with reader.acquire() as con:
+                    assert await con.fetch("SELECT at FROM flow_exec.told_restores") == []
                     for forbidden in (
+                        "UPDATE flow_exec.runs SET told_at = NULL",
+                        "INSERT INTO flow_exec.told_restores (at) VALUES (now())",
+                        "DELETE FROM flow_exec.told_restores",
                         "UPDATE flow_exec.runs SET state = 'cancelled'",
                         "DELETE FROM flow_exec.queue",
                         "INSERT INTO flow_exec.audit (action) VALUES ('x')",

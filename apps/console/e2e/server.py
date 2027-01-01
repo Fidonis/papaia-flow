@@ -642,6 +642,19 @@ def refusal(request: Request, code: str) -> JSONResponse:
 Person = Callable[[Request], Awaitable[Principal | JSONResponse]]
 
 
+def notice_route(person: Person) -> Route:
+    """``GET /debug-notice`` of an installation without a collector of traces:
+    nothing is in debug."""
+
+    async def answer(request: Request) -> Response:
+        found = await person(request)
+        if isinstance(found, Response):
+            return found
+        return JSONResponse({"notice": None, "content": None, "again_s": None})
+
+    return Route("/api/v1/debug-notice", answer)
+
+
 def run_routes(
     person: Person, decided: list[dict[str, Any]], submissions: Submissions
 ) -> list[Route]:
@@ -777,6 +790,7 @@ def run_routes(
         Route("/api/v1/runs", run_list),
         Route("/api/v1/runs/{run_id}", one_run),
         Route("/api/v1/runs/{run_id}/details", run_details),
+        notice_route(person),
         Route("/api/v1/runs/{run_id}/continue", resume, methods=["POST"]),
         Route("/api/v1/test/archive", target),
         Route("/api/v1/library", library),

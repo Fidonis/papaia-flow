@@ -276,8 +276,16 @@ def test_events_of_a_signalling_trigger_wake_runs_instead_of_starting(dsn: str) 
                     return await c.env.layer.start(start)
 
                 async def deliver_signal(
-                    self, name: str, corr: str, payload: Any = None, workflow: str | None = None
+                    self,
+                    name: str,
+                    corr: str,
+                    payload: Any = None,
+                    workflow: str | None = None,
+                    *,
+                    told_at: Any = None,
                 ) -> list[int]:
+                    # Who is behind such an event is not told of debug (ADR 0246).
+                    assert told_at is None
                     sent.append((name, corr, payload["id"], workflow))
                     return [41] if corr == "k-1" else []
 

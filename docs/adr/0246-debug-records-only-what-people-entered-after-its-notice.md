@@ -77,8 +77,10 @@ A workflow can also run as a part of another one. Its users then never see its n
 9. **The person who releases is told.** A request goes to exactly those who can release it by the
    rules of ADR 0241, as far as the directory knows them: no deputies, never the person who
    asked, and neither the reason nor a name in the text. Who asks and can release it alone
-   causes no message. The message leads to `/workflows/<name>/debug`, which needs no role in
-   the folder, so a data protection officer gets there too.
+   causes no message. The message opens in Flow, and its button leads to
+   `/workflows/<name>/debug`, which needs no role in the folder, so a data protection officer
+   gets there too. Once the request is released, turned down or ended, the message goes, also
+   one that has not been sent yet.
 10. **The page of the workflow says on demand** which starts leave content and which do not. The
     page of a run says which of the two holds for it.
 

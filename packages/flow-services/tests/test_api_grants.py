@@ -252,9 +252,6 @@ def test_tel_16_the_api_role_reads_the_notice_of_debug_and_changes_nothing_of_it
                 assert answer.json()["content"] is (True if "run" in query else None)
             async with pool.acquire() as con:
                 for forbidden in (
-                    "UPDATE flow_exec.runs SET told_at = NULL",
-                    "INSERT INTO flow_exec.told_restores (at) VALUES (now())",
-                    "DELETE FROM flow_exec.told_restores",
                     "UPDATE flow_api.trace_debug SET ended_at = NULL",
                     "SELECT * FROM flow_api.run_ratings",
                 ):
