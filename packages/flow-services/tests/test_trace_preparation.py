@@ -19,6 +19,10 @@ from papaia_flow_services.trace_credentials import Search
 from papaia_flow_services.trace_preparation import Preparation
 
 
+async def nothing_named(_run: int) -> dict[str, Any]:
+    return {"known": []}
+
+
 def _span(run: int = 1) -> tracing.Span:
     return tracing.Span(tracing.TOOL, tracing.TraceContext.new(), "00f067aa0ba902b7", 3, 1, run=run)
 
@@ -40,7 +44,7 @@ def test_tel_20_what_was_found_first_is_known_afterwards() -> None:
 
     async def go() -> list[tracing.Span]:
         sent: list[tracing.Span] = []
-        work = Preparation(sent.append)
+        work = Preparation(sent.append, nothing_named)
         work.add(_span(), _call({"password": MARKER, "rows": RECORDS}))
         work.add(_span(), _call({"text": f"again {MARKER}"}))
         work.add(_span(2), _call({"text": f"another {MARKER}"}))
@@ -54,6 +58,47 @@ def test_tel_20_what_was_found_first_is_known_afterwards() -> None:
     assert MARKER in _result(other)
 
 
+def test_tel_20_connected_runs_share_what_was_found() -> None:
+    async def ask(run: int) -> dict[str, Any]:
+        return {"family": 1 if run < 3 else run, "known": []}  # noqa: PLR2004
+
+    async def go() -> list[tracing.Span]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append, ask)
+        work.add(_span(1), _call({"password": MARKER}))
+        work.add(_span(2), _call({"text": f"below {MARKER}"}))
+        work.add(_span(3), _call({"text": f"another {MARKER}"}))
+        await work.settle(30)
+        return sent
+
+    _, below, other = asyncio.run(go())
+    assert "below" in _result(below) and MARKER not in _result(below)
+    assert MARKER in _result(other)
+
+
+@pytest.mark.parametrize("how", ["error", "nothing", "late"])
+def test_tel_07_without_an_answer_nothing_shows(caplog: pytest.LogCaptureFixture, how: str) -> None:
+    async def ask(_run: int) -> dict[str, Any]:
+        if how == "error":
+            raise ValueError(MARKER)
+        if how == "late":
+            await asyncio.sleep(60)
+        return {}
+
+    async def go() -> tuple[list[tracing.Span], float]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append, ask)
+        work.add(_span(), _call({"a": "harvest"}))
+        started = time.monotonic()
+        await work.settle(0.05 if how == "late" else 30)
+        return sent, time.monotonic() - started
+
+    (span,), took = asyncio.run(go())
+    assert _result(span) == notice(None)
+    assert MARKER not in caplog.text
+    assert took < 1
+
+
 def test_tel_07_it_runs_in_a_thread_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
     threads = set()
     look = CallContent.look
@@ -65,7 +110,7 @@ def test_tel_07_it_runs_in_a_thread_of_its_own(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(CallContent, "look", noted)
 
     async def go() -> None:
-        work = Preparation(lambda _span: None)
+        work = Preparation(lambda _span: None, nothing_named)
         for run in range(5):
             work.add(_span(run), _call({"a": "b"}))
         await work.settle(30)
@@ -82,7 +127,7 @@ def test_without_room_the_content_goes_and_the_span_stays(
 
     async def go() -> list[tracing.Span]:
         sent: list[tracing.Span] = []
-        work = Preparation(sent.append)
+        work = Preparation(sent.append, nothing_named)
         for _ in range(3):
             work.add(_span(), _call({"a": "harvest"}))
         await work.settle(30)
@@ -110,7 +155,7 @@ def test_what_was_not_looked_through_is_replaced(
 
     async def go() -> tuple[list[tracing.Span], float]:
         sent: list[tracing.Span] = []
-        work = Preparation(sent.append)
+        work = Preparation(sent.append, nothing_named)
         for _ in range(3):
             work.add(_span(), _call({"a": MARKER}))
         started = time.monotonic()
@@ -127,7 +172,7 @@ def test_what_was_not_looked_through_is_replaced(
 async def _longest_gap(calls: list[CallContent]) -> tuple[float, list[tracing.Span]]:
     """Of the loop, while ``calls`` end at the same moment and are looked through."""
     sent: list[tracing.Span] = []
-    work = Preparation(sent.append)
+    work = Preparation(sent.append, nothing_named)
     longest, done = 0.0, asyncio.Event()
 
     async def beat() -> None:

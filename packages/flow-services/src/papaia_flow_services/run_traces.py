@@ -40,6 +40,7 @@ from papaia_flow_interpreter.planner import base_type
 from papaia_flow_interpreter.tool_rounds import calls_of
 from papaia_flow_services import trace_codes
 from papaia_flow_services.capability_approval import hashes
+from papaia_flow_services.trace_known import Known
 from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.trace_sources import Sources
 
@@ -123,6 +124,8 @@ class RunTraces:
     # The classes of what a step takes in and gives back (ADR 0242); None: no
     # content.
     sources: Sources | None = None
+    # The credentials that the data of a run names, for the worker that asks.
+    known: Known | None = None
     _queue: deque[Callable[[], Awaitable[None]]] = field(default_factory=deque)
 
     async def _own(self, folder: str) -> bool:
@@ -171,8 +174,10 @@ class RunTraces:
             log.warning("names of a trace not found: %s", type(exc).__name__)
             return {}
 
-    async def content(self, call: Call, plan: StepPlan, mode: tracing.Mode) -> dict[str, Any]:
-        """Where the content of a step comes from, for the worker; empty unless
+    async def content(
+        self, call: Call, plan: StepPlan, mode: tracing.Mode, worker: str = ""
+    ) -> dict[str, Any]:
+        """Where the content of a step comes from, for the ``worker``; empty unless
         content of the run may be recorded right now."""
         if self.sources is None or not mode.records:
             return {}
@@ -184,10 +189,24 @@ class RunTraces:
         if since is None:
             return {}
         found = await self.sources.of_step(call.run_id, plan, since, compensation=call.compensation)
+        if self.known is not None and worker:
+            model = base_type(plan.type or "") in MODEL_TYPES
+            self.known.handed(call.run_id, worker, call.config, model=model)
         return {"content": found}
+
+    async def credentials(self, run_id: int, worker: str) -> dict[str, Any] | None:
+        """What the data of a run names, while content of it may be recorded."""
+        if self.known is None:
+            return None
+        mode = (await self.modes.of([run_id])).get(run_id)
+        if mode is None or not mode.records:
+            return None
+        return await self.known.of(run_id, worker)
 
     def finished(self, run_id: int) -> None:
         """A run has ended: send its root span soon."""
+        if self.known is not None:
+            self.known.ended(run_id)
         self._add(functools.partial(self._run, run_id))
 
     def step(self, done: OwnStep) -> None:
@@ -257,3 +276,5 @@ class RunTraces:
         # Beside the tracer, within the same time: flow-control gives up the
         # leadership only after both.
         await tracing.until_ended(stop, work())
+        if self.known is not None:
+            self.known.close()

@@ -73,6 +73,8 @@ _ADDRESS = re.compile(
     r"(?:\s{0,8}<(?:svg|\?xml).*?(?:</svg>|\Z)|[^\s\"'<>)]*)",
     re.IGNORECASE | re.DOTALL,
 )
+_BLOB = 1000
+_ENCODED_START = re.compile(r"[A-Za-z0-9+/_\r\n-]{1000}")
 _ENCODED = re.compile(
     r"(?<![A-Za-z0-9+/_-])"
     r"(?:(?:[A-Za-z0-9+/_-]{60,}+\s{1,4}){2,}+[A-Za-z0-9+/_-]*+|[A-Za-z0-9+/_-]{200,}+)={0,2}"
@@ -106,6 +108,11 @@ class TooLongError(Exception):
     credential that part names may stand without its name before it."""
 
 
+def _is_blob(text: str) -> bool:
+    """The encoded bytes of a file: no text that could be looked through."""
+    return len(text) > _BLOB and _ENCODED_START.match(text) is not None and " " not in text
+
+
 def _is_file(value: Mapping[Any, Any]) -> bool:
     encodings = (value.get("encoding"), value.get("contentEncoding"))
     return bool(REF.match(str(value.get("ref", "")))) or any(
@@ -130,8 +137,10 @@ class _Trim(_Limit):
     """Copies a value for the thread, unless it is more than that will look at. It
     runs in the loop of the worker, so it does nothing but that."""
 
-    def value(self, value: Any, depth: int = 0) -> Any:
+    def value(self, value: Any, depth: int = 0, *, file: bool = False) -> Any:
         if isinstance(value, str):
+            if file and _is_blob(value):
+                return FILE
             self.took(len(value))
             return value
         self.took()
@@ -140,17 +149,15 @@ class _Trim(_Limit):
         if depth >= DEPTH:
             raise TooLongError
         if isinstance(value, Mapping):
-            if _is_file(value):
-                return {"encoding": "base64"}
+            file = file or _is_file(value)
             return {
-                # A file is left out anyway, however long it is.
-                self.value(str(key), depth + 1): FILE
-                if item and _FILE_KEY.search(str(key))
-                else self.value(item, depth + 1)
+                self.value(str(key), depth + 1): self.value(
+                    item, depth + 1, file=file or _FILE_KEY.search(str(key)) is not None
+                )
                 for key, item in value.items()
             }
         if isinstance(value, list | tuple):
-            return [self.value(item, depth + 1) for item in value]
+            return [self.value(item, depth + 1, file=file) for item in value]
         return self.value(str(value), depth)
 
 
@@ -251,7 +258,7 @@ class _Cleaner(_Limit):
 
     def _fields(self, value: Mapping[Any, Any], depth: int) -> Any:
         if _is_file(value):
-            return FILE
+            return self._file(value, depth)
         secret = trace_credentials.pair(value)
         pair = trace_credentials.is_pair(value)
         places = self._places
@@ -262,7 +269,7 @@ class _Cleaner(_Limit):
             if item in (None, "", [], {}) or isinstance(item, bool):
                 out[self.name(name)] = item
             elif _FILE_KEY.search(name):
-                out[self.name(name)] = FILE
+                out[self.name(name)] = self._file(item, depth + 1)
             elif name in secret or self._secret(name, item, pair=pair):
                 out[self.name(name)] = self.taken(item)
             elif places and name.lower() in _COLUMNS and isinstance(item, list):
@@ -271,6 +278,26 @@ class _Cleaner(_Limit):
             else:
                 out[self.name(name)] = self.value(item, depth + 1)
         return out
+
+    def _file(self, item: Any, depth: int) -> str:
+        """Nothing of a file is shown. What it holds of credentials is known from then
+        on, since a model may repeat it."""
+        if depth >= DEPTH:
+            raise TooLongError
+        if isinstance(item, Mapping):
+            secret, pair = trace_credentials.pair(item), trace_credentials.is_pair(item)
+            for key, part in item.items():
+                name = str(key)
+                if name in secret or self._secret(name, part, pair=pair):
+                    self.taken(part)
+                else:
+                    self._file(part, depth + 1)
+        elif isinstance(item, list | tuple):
+            for part in item:
+                self._file(part, depth + 1)
+        elif not (isinstance(item, str) and _is_blob(item)):
+            self.value(item, depth)
+        return FILE
 
     def taken(self, item: Any) -> str:
         self.search.learn(item)
@@ -425,6 +452,10 @@ class CallContent:
     # alone, such as the token of its step.
     settings: frozenset[str]
     alone: frozenset[str]
+    # What flow-control says of the run (``trace_known``): its family, and the credentials
+    # named in what that took in. None: not said.
+    family: int = 0
+    known: frozenset[str] | None = None
     # False: too long to be looked at as a whole, so nothing of it is kept.
     whole: bool = True
 
@@ -432,6 +463,12 @@ class CallContent:
     def fields(self) -> tuple[str, ...]:
         both = (INPUT, OUTPUT) if self.model else (ARGUMENTS, RESULT)
         return both if self.succeeded else both[:1]
+
+    def told(self, answer: Mapping[str, Any]) -> CallContent:
+        known = answer.get("known")
+        if not isinstance(known, list):
+            return self
+        return replace(self, family=int(answer.get("family") or 0), known=known_values(known))
 
     def trimmed(self) -> CallContent:
         """A copy for the thread, without its values if it is too long."""
@@ -446,8 +483,8 @@ class CallContent:
 
         Where a credential could not be taken out of a text, what came out of that
         call and everything after it has no known class: it may repeat it."""
-        search.learn(*self.settings)
-        in_doubt = search.doubt
+        search.learn(*self.settings, *(self.known or ()))
+        in_doubt = search.doubt or self.known is None
         search.limit = min(search.work + WORK_CALL, WORK_RUN)
         search.until = time.monotonic() + LOOK_S
         try:
@@ -498,6 +535,34 @@ def not_looked_through(call: CallContent) -> Content | None:
 _ASKED = ("system", "prompt", "input", "transcript")
 
 
+def _learning(teach: Callable[[], object], search: Search) -> None:
+    """One thread does this for all runs, so it may take less work than a look."""
+    search.limit = search.work + WORK_CALL // 4
+    search.until = time.monotonic() + LOOK_S / 4
+    try:
+        teach()
+    except (TooMuchWorkError, TooLongError, ValueError, RecursionError):
+        search.doubt = True
+
+
+def learn_texts(texts: Collection[str], search: Search) -> None:
+    """For flow-control: teaches ``search`` the credentials that values, as JSON, name.
+    Where that is not clear it is in doubt."""
+    _learning(lambda: [_Cleaner(search=search).value(json.loads(t)) for t in texts], search)
+
+
+def learn_call(config: Any, search: Search, *, model: bool) -> None:
+    """The same for what a call is given."""
+    given = _given(config if isinstance(config, Mapping) else {}, model=model)
+    _learning(lambda: _asked(given, search) if model else _plain(given, search), search)
+
+
+def _given(config: Mapping[str, Any], *, model: bool) -> Any:
+    if model:
+        return {key: config[key] for key in _ASKED if key in config}
+    return config.get("input", {})
+
+
 def of_call(  # noqa: PLR0913 - the facts of one call
     call: Mapping[str, Any],
     origins: object,
@@ -515,12 +580,10 @@ def of_call(  # noqa: PLR0913 - the facts of one call
         return None
     found = call.get("config")
     config: Mapping[str, Any] = found if isinstance(found, Mapping) else {}
+    given, gave = _given(config, model=model), output
     if model:
-        given: Any = {key: config[key] for key in _ASKED if key in config}
         gave = output if isinstance(output, Mapping) else {}
         gave = {key: gave[key] for key in ("text", "tool_calls") if key in gave}
-    else:
-        given, gave = config.get("input", {}), output
     return CallContent(
         model,
         _origin(origins.get("input")),

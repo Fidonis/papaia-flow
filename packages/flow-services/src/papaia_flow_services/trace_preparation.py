@@ -17,7 +17,7 @@ import asyncio
 import contextlib
 import logging
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
@@ -32,6 +32,8 @@ log = logging.getLogger("papaia.flow.worker")
 WAITING = 64
 # Runs whose credentials a worker remembers, the latest.
 RUNS = 500
+# How long flow-control may take to say what the data of a run names.
+ASK_S = 5.0
 # How long the stop of a worker waits for what is left, before its last spans go.
 STOP_S = 0.5
 
@@ -44,9 +46,11 @@ class _Job:
 
 @dataclass
 class Preparation:
-    """``send`` takes the finished spans."""
+    """``send`` takes the finished spans; ``ask`` says what flow-control knows of the
+    credentials of a run (:mod:`papaia_flow_services.trace_known`)."""
 
     send: Callable[[Span], None]
+    ask: Callable[[int], Awaitable[Mapping[str, Any]]]
     # Calls that ended just now, whole; and those cut to what will be looked at.
     _new: deque[_Job] = field(default_factory=deque)
     _jobs: deque[_Job] = field(default_factory=deque)
@@ -55,7 +59,9 @@ class Preparation:
     _task: asyncio.Task[None] | None = None
     _thread: ThreadPoolExecutor | None = None
 
-    def _search(self, run: int) -> Search:
+    def _search(self, job: _Job) -> Search:
+        # Connected runs hand values to each other.
+        run = job.call.family or job.span.run
         search = self._runs.pop(run, None) or Search()
         self._runs[run] = search
         while len(self._runs) > RUNS:
@@ -86,9 +92,17 @@ class Preparation:
                 self._task = asyncio.ensure_future(self._work())
 
     def _give_up(self, job: _Job) -> None:
-        self._search(job.span.run).doubt = True
+        self._search(job).doubt = True
         job.span.content = not_looked_through(job.call)
         self.send(job.span)
+
+    async def _told(self, job: _Job) -> CallContent:
+        """The call with what flow-control knows; without an answer nothing of it shows."""
+        try:
+            return job.call.told(await self.ask(job.span.run))
+        except Exception as exc:  # noqa: BLE001 - a trace never stops a worker
+            log.warning("credentials of a run not asked for: %s", type(exc).__name__)
+            return job.call
 
     async def _work(self) -> None:
         if self._thread is None:
@@ -96,7 +110,8 @@ class Preparation:
         loop = asyncio.get_running_loop()
         while self._jobs:
             job = self._jobs[0]
-            search = self._search(job.span.run)
+            job = _Job(job.span, await self._told(job))
+            search = self._search(job)
             try:
                 content: Any = await loop.run_in_executor(self._thread, job.call.look, search)
             except Exception as exc:  # noqa: BLE001 - a trace never stops a worker

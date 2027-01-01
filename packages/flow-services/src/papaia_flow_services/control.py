@@ -173,6 +173,7 @@ from papaia_flow_services.state_store import StateStore
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.tokens import LeaseProofs
 from papaia_flow_services.trace_debug import TraceDebug, second_person_needed
+from papaia_flow_services.trace_known import Known
 from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.trace_sources import LinkCeiling, Sources
 from papaia_flow_services.trial_reads import TrialReads, exchange_audit
@@ -691,7 +692,7 @@ def trace_runs(
     sources = Sources(
         access.pool, protocol.interpreter, protocol.registry, protocol.connections, link_ceiling
     )
-    traces = RunTraces(telemetry.tracer, layer, modes, private, routed, sources)
+    traces = RunTraces(telemetry.tracer, layer, modes, private, routed, sources, Known(access.pool))
     telemetry.tracer.exporter.modes = modes.of
     protocol.traces = traces
     layer.own_traces = modes

@@ -20,6 +20,8 @@ from papaia_flow_services.trace_credentials import Search
 
 MARKER = "ZEBRA-7731"
 ENCODED = "WkVCUkEtNzczMQ" * 20
+# What flow-control answers for a run whose data names nothing.
+NOTHING_NAMED: dict[str, Any] = {"known": []}
 OPEN = {"input": ["internal", False], "output": ["internal", False]}
 
 
@@ -160,6 +162,19 @@ def test_tel_20_the_list_as_values(case: dict[str, Any]) -> None:
         assert not (taken and case["expect"] == "readable")
 
 
+@pytest.mark.parametrize("name", ["auth", "schlüssel", "sid", "accessTokenValue"])
+def test_tel_20_a_field_of_json_within_a_text(name: str) -> None:
+    value = json.dumps({name: MARKER, "city": "Passau"}, ensure_ascii=False)
+    whole = answered({"text": f"found {value} there"})
+    assert MARKER not in whole and "Passau" in whole
+    for hard in (json.dumps(value, ensure_ascii=False)[1:-1], f'{{"{name}": ["{MARKER}"]}}'):
+        assert MARKER not in answered({"text": f"found {hard} there"})
+    if "Token" not in name:  # a number there counts tokens
+        assert "482915" not in answered({"text": f'found {{"{name}": 482915}} there'})
+    count = f'found {{"{name}": null, "tokensUsed": 4096}} there'
+    assert json.loads(answered({"text": count}))[0]["parts"][0]["content"] == count
+
+
 def test_a_word_said_with_lautet_is_taken_for_a_credential() -> None:
     assert "nordwind" not in answered({"text": "Der API-Key lautet nordwind, bitte ändern"})
 
@@ -174,7 +189,7 @@ def _look(
 ) -> Content:
     taken = of_call(call, OPEN, model=model, output=output, succeeded=True, **more)
     assert taken is not None
-    found = taken.trimmed().look(search)
+    found = taken.told(NOTHING_NAMED).trimmed().look(search)
     assert found is not None
     return found
 
@@ -271,9 +286,7 @@ def test_tel_20_what_is_too_long_to_be_looked_at_shows_nothing(place: int, faile
     first = (
         of_call({"config": {"input": value}}, OPEN, model=False, output=None, succeeded=False)
         if failed
-        else of_call(
-            {"config": {"input": given}}, OPEN, model=False, output=value, succeeded=True
-        )
+        else of_call({"config": {"input": given}}, OPEN, model=False, output=value, succeeded=True)
     )
     assert first is not None
     kept = first.trimmed()
@@ -285,6 +298,56 @@ def test_tel_20_what_is_too_long_to_be_looked_at_shows_nothing(place: int, faile
         assert (found.data_class, found.reason) == (None, "data_class")
     later = _model("harvest", f"so take {MARKER}", search)
     assert set(later.fields.values()) == {notice(None)}
+
+
+def test_tel_20_without_the_word_of_flow_control_nothing_shows() -> None:
+    """What the run took in before is not known then."""
+    call = {"config": {"input": {"q": "harvest"}}}
+    taken = of_call(call, OPEN, model=False, output="harvest", succeeded=True)
+    assert taken is not None
+    for one in (taken, *(taken.told(said) for said in ({}, {"known": None}, {"known": "x"}))):
+        found = one.look(Search())
+        assert found is not None
+        assert set(found.fields.values()) == {notice(None)}
+
+
+def test_tel_20_what_flow_control_names_is_looked_for() -> None:
+    call = {"config": {"input": {"q": "so take geheimhund"}}}
+    taken = of_call(call, OPEN, model=False, output="geheimhund", succeeded=True)
+    assert taken is not None
+    search = Search()
+    said = taken.told({"family": 1, "known": ["geheimhund"]})
+    for found in (said.look(search), _model("geheimhund", "geheimhund", search)):
+        assert found is not None
+        assert "geheimhund" not in str(found)
+
+
+def test_tel_20_a_token_that_came_back_stays_known() -> None:
+    search, call = Search(), {"config": {"input": {"q": "harvest"}}}
+    _look(call, {"note": "opaque-token-a"}, search, given_with=("opaque-token-a",))
+    _look(call, {"note": "harvest"}, search, given_with=("opaque-token-b",))
+    later = _model("opaque-token-a harvest opaque-token-b", "harvest", search)
+    assert "opaque-token-a" not in str(later)
+    # One that stayed away is not remembered: each call has its own.
+    assert "opaque-token-b" in later.fields[INPUT]
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        {"encoding": "base64", "content": ENCODED * 5, "password": "geheimhund"},
+        {"ref": "art_" + "0" * 32, "name": "a.pdf", "password": "geheimhund"},
+        {"ref": "art_" + "0" * 32, "note": "password: geheimhund"},
+        {"attachments": [{"name": "a.txt", "content": "password: geheimhund"}]},
+        {"attachments": [{"name": "password", "value": "geheimhund"}]},
+    ],
+)
+def test_tel_20_a_credential_beside_or_in_a_file_is_known_afterwards(file: Any) -> None:
+    search = Search()
+    found = _look({"config": {"input": {"q": "harvest"}}}, {"report": file}, search)
+    assert "file left out" in found.fields[RESULT]
+    assert "a.pdf" not in str(found) and "a.txt" not in str(found)
+    assert "geheimhund" not in str(_model("so take geheimhund", "geheimhund", search))
 
 
 def test_tel_20_a_long_file_does_not_hide_the_rest() -> None:
@@ -398,6 +461,8 @@ ENDLESS: list[Any] = [
     "%70" * 130_000,
     "&lt;" * 100_000,
     "pass;" * 80_000,
+    "pass;" * 26_000 + "\n",
+    "pass " * 26_000 + "\nx",
     "eyJ" * 130_000,
     "://a:" * 80_000,
     "[" * 400_000,
@@ -545,7 +610,7 @@ def _content(output: Any = None, *, origins: object = OPEN, **more: Any) -> Cont
     call = {"config": {"input": {"a": MARKER}, "connection": "c1", "server": "s"}}
     given: dict[str, Any] = {"model": False, "succeeded": True, **more}
     found = of_call(call, origins, output=output, **given)
-    return None if found is None else found.look(Search())
+    return None if found is None else found.told(NOTHING_NAMED).look(Search())
 
 
 def test_tel_20_an_error_of_a_target_is_no_content() -> None:

@@ -73,7 +73,7 @@ from papaia_flow_services.language_model import (
 )
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.trace_content import of_call
-from papaia_flow_services.trace_preparation import Preparation
+from papaia_flow_services.trace_preparation import ASK_S, Preparation
 from papaia_flow_services.trial_reads import KIND as TRIAL_KIND
 from papaia_flow_services.trial_reads import MODEL_TYPE as TRIAL_MODEL_TYPE
 from papaia_flow_services.trial_reads import VERSION as TRIAL_VERSION
@@ -453,7 +453,7 @@ class RemoteWorker:
 
     def __post_init__(self) -> None:
         # The contents of spans in debug, looked through beside the steps.
-        self._contents = Preparation(self._send_later)
+        self._contents = Preparation(self._send_later, self._known)
         if self.telemetry is None:
             self._tracer = tracing.Tracer("flow-worker")
             return
@@ -708,6 +708,11 @@ class RemoteWorker:
             "trace-modes", {"runs": sorted(runs)}, limit_s=tracing.SEND_S
         )
         return {int(run): tracing.Mode(**mode) for run, mode in answer["modes"].items()}
+
+    async def _known(self, run: int) -> dict[str, Any]:
+        """The credentials the data of a run names, from flow-control."""
+        answer = await self.control.post("trace-known", {"run": run}, limit_s=ASK_S)
+        return answer if isinstance(answer, dict) else {}
 
     def _end(self, span: tracing.Span, result: StepResult) -> None:
         output = result.output if isinstance(result.output, dict) else {}

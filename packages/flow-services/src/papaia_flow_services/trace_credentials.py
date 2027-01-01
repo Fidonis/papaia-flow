@@ -102,11 +102,15 @@ _QUOTED = re.compile(r"\"(?:[^\"\\]|\\.)*+\"|'(?:[^'\\]|\\.)*+'", re.DOTALL)
 _BRACED = re.compile(r"\{[^{}\n\"']*+\}")
 _LETTER = re.compile(r"[^\W\d_]")
 _NUMBER = re.compile(r"-?\d++(?:[.,]\d++)?(?=[\s,;&}\])\"'.]|$)")
+# A name in quotes before a colon: a field, also where the text around is no JSON.
+_KEY = re.compile(r"[\"']([\w.-]{1,64})(\\*)[\"']\s{0,8}:\s{0,8}")
+_NO_TEXT = re.compile(r"(?:(-?\d{1,40})(?:\.\d+)?|true|false|null|None|True|False)(?=[\s,}\]]|$)")
 _SPACE = re.compile(r"[^\S\n]*+")
 # The name stands where a value stands: {"name": "X-Api-Key", …
 _AS_VALUE = re.compile(r"[\w.-]{0,40}\\*+[\"']\s*+[,}\]]")
 # The name heads a column of a table whose rows follow.
-_COLUMN = re.compile(r"[\w .-]{0,40}[\"']?[^\S\n]*+(?:[,;\t|][^\n]*+)?\r?\n\s*+\S")
+_COLUMN = re.compile(r"[\w .-]{0,40}[\"']?[^\S\n]*+(?:[,;\t|]|\r?\n)")
+_ROW_BELOW = re.compile(r"\n\s*+\S")
 # ``- name: DB_PASSWORD`` and its value in the next line.
 _YAML_PAIR = re.compile(
     r"[\w.-]{0,40}[\"']?[^\S\n]*+\n[^\S\n]*+[\"']?(?:value|val|content|wert)[\"']?\s{0,8}(?P<sign>:)",
@@ -127,10 +131,12 @@ _PASSWORD = re.compile(
     re.IGNORECASE,
 )
 _BESIDE = re.compile(
-    r"(?P<quote>[\"'`*]{0,2})(?:[^\S\n]{1,8}|[^\S\n]{0,8}[|/–-][^\S\n]{0,8}|(?=[(\[]))"
+    r"(?P<quote>[\"'`*]{0,2})(?:[^\S\n]{1,8}|[^\S\n]{0,8}[|/\u2013-][^\S\n]{0,8}|(?=[(\[]))"
     r"(?P<open>[(\[\"'`*]{0,3})(?=[^\s:=：＝|,;.?)])"
 )
-_NEXT_LINE = re.compile(r"[\"'`*]{0,2}[^\S\n]{0,8}\r?\n\s{0,8}(?P<open>[\"'`*]{0,3})(?=[^\s:=：＝|,;.?)<])")
+_NEXT_LINE = re.compile(
+    r"[\"'`*]{0,2}[^\S\n]{0,8}\r?\n\s{0,8}(?P<open>[\"'`*]{0,3})(?=[^\s:=：＝|,;.?)<])"
+)
 _ONLY_NAME = re.compile(r"[\s#>*_\"'`-]{0,20}[\w.-]{0,40}")
 _CLOSED_BY = {"(": ")", "[": "]", '"': '"', "'": "'", "`": "`", "*": "*"}
 # Words that follow the word password in ordinary sentences, names of fields and links. The
@@ -223,7 +229,12 @@ class Search:
         for value in self.known:
             if value not in self._spelled:
                 self._spelled[value] = _spellings(value)
-        spelled = [*(self._spelled[v] for v in self.known), *(_spellings(v) for v in given)]
+        alone = {v: _spellings(v) for v in given}
+        for value, (plain, inside) in alone.items():
+            # What was given for this call stands in it: it may come again later.
+            if any(part in text for part in plain | inside):
+                self.known.add(value)
+        spelled = [*(self._spelled[v] for v in self.known - alone.keys()), *alone.values()]
         self.count(len(text) * (1 + len(spelled) // 32))
         found: list[str] = []
         for plain, inside in spelled:
@@ -347,7 +358,7 @@ def _without(text: str, search: Search) -> str | None:
 
 def _cleaned(text: str, search: Search) -> str | None:
     found: str | None = _without_tokens(text, search)
-    for step in (_without_elements, _without_named):
+    for step in (_without_elements, _without_fields, _without_named):
         found = step(found, search) if found is not None else None
     if found is None:
         return None
@@ -402,11 +413,58 @@ def _without_elements(text: str, search: Search) -> str | None:
     return "".join([*out, text[at:]])
 
 
+def _without_fields(text: str, search: Search) -> str | None:
+    """Fields of JSON within a text whose names say it only as the name of a field, such
+    as ``auth`` or ``accessTokenValue``; None where the value is no plain text."""
+    out, at = [], 0
+    seen: dict[str, bool] = {}
+    for found in _KEY.finditer(text):
+        name = found[1]
+        if name not in seen:
+            seen[name] = _NAMED.search(name) is None and named(name)
+        if not seen[name] or found.start() < at:
+            continue
+        value = _NO_TEXT.match(text, found.end())
+        if value is not None and (value[1] is None or counts(name, int(value[1]))):
+            continue
+        value = value or (None if found[2] else _QUOTED.match(text, found.end()))
+        if value is None:
+            return None
+        search.learn(value[0].strip("\"'"))
+        out += [text[at : found.end()], f'"{LEFT_OUT}"']
+        at = value.end()
+    return "".join([*out, text[at:]])
+
+
+@dataclass
+class _Line:
+    """The line of a name, found once for all names in it: a line can be very long."""
+
+    text: str
+    start: int = 0
+    end: int = -1
+    rows_below: bool = False
+
+    def reach(self, word: re.Match[str]) -> None:
+        if word.end() > self.end:
+            self.start = self.text.rfind("\n", 0, word.start()) + 1
+            self.end = _line_end(self.text, word.end())
+            self.rows_below = _ROW_BELOW.match(self.text, self.end) is not None
+
+    def heads_a_table(self, name_end: int) -> bool:
+        return (
+            self.rows_below
+            and _COLUMN.match(self.text, name_end) is not None
+            and _SEPARATED.search(self.text, self.start, self.end) is not None
+        )
+
+
 def _without_named(  # noqa: PLR0911, PLR0912 - one return per doubt
     text: str, search: Search
 ) -> str | None:
     """Values that follow a name; None where it is not clear where one ends."""
     out, at, look = [], 0, 0
+    line = _Line(text)
     while (word := _NAMED.search(text, look)) is not None:
         look = word.end()
         if text.startswith(LEFT_OUT, word.start() - 1):
@@ -414,8 +472,8 @@ def _without_named(  # noqa: PLR0911, PLR0912 - one return per doubt
             continue
         if _AS_VALUE.match(text, look):
             return None
-        line = text.rfind("\n", 0, word.start()) + 1
-        if _COLUMN.match(text, look) and _SEPARATED.search(text, line, _line_end(text, word.end())):
+        line.reach(word)
+        if line.heads_a_table(look):
             return None
         option = _option(text, word.start(), look)
         if option is not None:
@@ -424,7 +482,7 @@ def _without_named(  # noqa: PLR0911, PLR0912 - one return per doubt
             at = look = option[1]
             continue
         sign = _YAML_PAIR.match(text, look) or _SIGN.match(text, look)
-        beside = _password_beside(text, line, word) or _beside(text, look, word[0])
+        beside = _password_beside(text, line.start, word) or _beside(text, look, word[0])
         if beside is not None and (sign is None or beside[0] < _sign_at(sign)):
             # ``Passwort Hund12! Benutzer: erika``: what follows the sign goes as well.
             search.learn(text[beside[0] : beside[1]])

@@ -95,10 +95,20 @@ class of the workflow alone would show a confidential record of the ERP as `inte
    value ends, the whole text is replaced (`data_class`, level unknown), and what came out of that
    call and all that follows in the run has no known class. A value taken out and the settings of
    the connection are also looked for word by word, as Base64 and encoded for an address, in every
-   later call of the run; the token of a step only in its own call. A value taken out does not raise the
-   class of an answer. Values with fewer than 6 characters are not looked for. With more than 200 in
-   one run nothing that follows is known. They stand in the memory of the worker alone. The list
+   later call of the run; the token of a step in its own call, and later if a text of that call
+   held it. A value taken out does not raise the class of an answer. Values with fewer than 6 characters are not looked for. With more than 200 in
+   one run nothing that follows is known. The list
    of cases (`credential_cases.json`) is shared with the workplace of the platform.
+   A value can go on without its name: into a later step, a subflow, the run above or a run that
+   continues this one, and from the data of an event. So flow-control looks for named values in
+   all that these connected runs have taken in and in what their calls in debug are given
+   (`trace_known.py`). The worker asks for them when it looks through a call, after the step has
+   reported, so no claim and no step waits. flow-control looks in one thread beside its loop and
+   answers within 4 seconds; without an answer nothing of the call shows. It answers only a
+   worker it handed a step of that run to, and only while the run is in debug with content. The
+   values stand in the memory of both processes alone, in flow-control for at most 200 runs and
+   30 seconds after the end of a run. Without debug nothing is read, kept or asked.
+   What a file holds or what stands beside it is not shown, but learnt from in the same way.
 10. **Asked again right before each request.** The answer of ADR 0240 that lets spans leave also
    says whether their content may: the release stands by its real end, four eyes are not
    needed where one person released it alone (the platform catalog is read anew for
@@ -149,11 +159,14 @@ Debug stays locked by `trace_debug.NOTICE_SHOWN` until the change that brings th
 - A call with more than can be looked at shows nothing, and neither does what follows in the run:
   a credential named behind the limit may stand without its name before it. A table with more
   than about 1,800 rows of four columns is such a call.
-- Each worker knows the credentials it has seen itself. With several workers, or after a restart,
-  one that took none out looks for the settings and tokens of its own calls and for names.
-  The settings of a connection are known from its own step on, and to the worker that made that
-  step. Where an earlier result holds them, or a step of another worker, only names and forms
-  find them.
+- A value is known from the moment something named it. One that stood in an earlier call without
+  a name was sent by then, and is taken out from the next call on.
+- A credential named only in the arguments of a call of a run that was not in debug, or of one
+  before a restart of flow-control, is not known to another worker. The settings of a connection
+  are known only to the worker that used it. Debug with content is meant for one worker, as the
+  bundle has it.
+- Where the data that started a run, or a result, names something like a credential in a form
+  that is not clear, nothing of the run shows from there on, also where no step uses it.
 - An answer may take up text from before the release, as the contract allows.
 - The workflow above a subflow need not be in debug itself: what it hands over is the
   input of the subflow and shows in its debug, within the classes of both.

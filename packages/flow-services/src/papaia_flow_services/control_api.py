@@ -706,6 +706,7 @@ class WorkerProtocol:
         target: Target | None,
         kind: str,
         plan: StepPlan | None = None,
+        worker: str = "",
     ) -> dict[str, dict[str, Any]]:
         """What the spans of a step handed to a worker may say of the
         definition (ADR 0237). Its presence tells the worker that the trace of
@@ -715,7 +716,7 @@ class WorkerProtocol:
         if self.traces is None or mode is None:
             return {}
         named = await self.traces.handed(workflow.data, view, call, target=target, kind=kind)
-        content = {} if plan is None else await self.traces.content(call, plan, mode)
+        content = {} if plan is None else await self.traces.content(call, plan, mode, worker)
         return {"trace": {**named, **content}}
 
     @staticmethod
@@ -789,7 +790,13 @@ class WorkerProtocol:
                 continue
             trace = (
                 await self._trace(
-                    workflow, view, call, target=target, kind=step_type, plan=claim.plan
+                    workflow,
+                    view,
+                    call,
+                    target=target,
+                    kind=step_type,
+                    plan=claim.plan,
+                    worker=peer.identity,
                 )
                 if claim.own_trace
                 else {}
@@ -1271,6 +1278,16 @@ class WorkerProtocol:
         modes = {} if self.traces is None else await self.traces.modes.of(runs)
         return JSONResponse({"modes": {str(run): mode.wire() for run, mode in modes.items()}})
 
+    async def trace_known(self, request: Request) -> Response:
+        """The credentials the data of a run names, asked by the worker that looks
+        through a call of it in debug (ADR 0242). Without an answer it shows nothing."""
+        peer = self._peer(request)
+        run = (await self._body(request)).get("run")
+        if not isinstance(run, int):
+            raise ProtocolError(400, "invalid_runs")
+        found = None if self.traces is None else await self.traces.credentials(run, peer.identity)
+        return JSONResponse(found or {})
+
     async def _compensation_step(self, proof: str, claim: Any, outputs: list[Any]) -> Response:
         renderer = CompensationRenderer(self.layer, self.interpreter)
         nxt = await renderer.next(claim, outputs)
@@ -1468,6 +1485,7 @@ class WorkerProtocol:
             "notifications/claim": self.notification_claim,
             "notifications/report": self.notification_report,
             "trace-modes": self.trace_modes,
+            "trace-known": self.trace_known,
             "trials/claim": self.trial_claim,
             "trials/mark": self.trial_mark,
             "trials/heartbeat": self.trial_heartbeat,

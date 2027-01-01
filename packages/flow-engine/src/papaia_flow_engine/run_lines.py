@@ -186,3 +186,24 @@ async def used(con: asyncpg.Pool | asyncpg.Connection, run_id: int) -> RunUse | 
         return None
     steps = tuple(_step(s) for s in row["steps"])
     return RunUse(run_id, **{**dict(row), "steps": steps})
+
+
+async def brought(
+    con: asyncpg.Pool | asyncpg.Connection, run_id: int, known: Collection[int]
+) -> dict[int, str] | None:
+    """What run ``run_id`` has taken in, as JSON: what started it under -1, and under its
+    place the output of each step. Without those in ``known``; None if the run or its data
+    is gone."""
+    rows = await con.fetch(
+        "SELECT -1 AS idx, CASE WHEN -1 = ANY($2::int[]) THEN '' ELSE r.input::text END AS given"
+        " FROM flow_exec.runs r"
+        " WHERE r.run_id = $1 UNION ALL"
+        " SELECT s.idx, s.output::text FROM flow_exec.step_states s"
+        " WHERE s.run_id = $1 AND s.output IS NOT NULL AND s.idx <> ALL($2::int[])",
+        run_id,
+        list(known),
+    )
+    found = {row["idx"]: row["given"] for row in rows}
+    if found.get(-1) is None:
+        return None
+    return {idx: given for idx, given in found.items() if idx not in known}

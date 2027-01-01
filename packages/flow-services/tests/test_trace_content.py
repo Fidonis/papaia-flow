@@ -11,6 +11,7 @@ The tests need ``FLOW_TEST_DSN``.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import datetime as dt
 import functools
@@ -46,17 +47,20 @@ from papaia_flow_engine.interface import NOBODY_ENTERED
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_release.environment import ConnectionBinding
-from papaia_flow_services import trace_debug, trace_modes, trace_notice
+from papaia_flow_services import trace_debug, trace_known, trace_modes, trace_notice, trace_sources
 from papaia_flow_services.four_eyes import Setting
 from papaia_flow_services.language_model import Gateway
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.trace_debug import TraceDebug
+from papaia_flow_services.trace_known import Known
 from papaia_flow_services.trace_modes import TraceModes, scope_of, store
 from papaia_flow_services.trace_sources import Sources
 from papaia_flow_services.worker import RemoteWorker, StepResult, called, llm_executor
 
 API = "urn:papaia:flow:api"
 Answer = Callable[[str, Any], StepResult]
+# A credential without a sign of it in its looks, so that only its name gives it away.
+WORD = "zebrafink"
 TOLD = trace_notice.told
 
 
@@ -100,7 +104,7 @@ def logs(caplog: pytest.LogCaptureFixture) -> Iterator[pytest.LogCaptureFixture]
     written = "\n".join(
         f"{record.getMessage()} {record.args} {record.exc_text}" for record in caplog.records
     )
-    assert "ZEBRA" not in written
+    assert "ZEBRA" not in written and WORD not in written
 
 
 class Caller:
@@ -231,6 +235,7 @@ async def debugging(
             return out.links.get(provider)
 
         out.t.traces.sources = Sources(r.env.pool, r.interp, r.registry, connections, ceiling)
+        out.t.traces.known = Known(r.env.pool)
         yield out
 
 
@@ -1192,5 +1197,342 @@ def test_a_class_that_cannot_be_found_never_stops_a_step(
             (book,) = await d.calls()
             assert book[ARGUMENTS] == book[RESULT] == notice(None)
             assert "ZEBRA" not in d.text
+
+    run(body())
+
+
+# --- a credential named in one place and carried on without its name (TEL-20) -----------
+
+CARRIED = definition(
+    """
+- {id: book, type: erp/book@1, connection: c1, input: {text: "harvest"}}
+- {id: ask, type: llm@1, model: local-small, prompt: "harvest ${steps.book.output.password}"}
+- {id: ship, type: erp/ship@1, connection: c1, input: {text: "${steps.ask.output.text}"}}
+"""
+)
+
+
+def names_it(action: str, given: Any) -> StepResult:
+    if action in ("book", "cancel"):
+        return StepResult(Outcome.OK, {"password": WORD, "note": "harvest"})
+    return echo(action, given)
+
+
+def fails_at_ship(action: str, given: Any) -> StepResult:
+    if action == "ship":
+        return StepResult(Outcome.INVALID_INPUT, {"class": "invalid_input"})
+    return names_it(action, given)
+
+
+async def _carried(d: Debug, number: int) -> None:
+    """The content shows, without the word."""
+    calls = await d.calls()
+    assert len(calls) == number
+    assert WORD not in d.text
+    for call in calls:
+        shown = [call[key] for key in FIELDS & call.keys()]
+        assert any("harvest" in text for text in shown), shown
+
+
+def test_tel_20_another_worker_knows_what_was_named(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """Each step at a worker that has seen nothing of the run before."""
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            run_id = await d.r.start(CARRIED, event("x"))
+            for _ in range(20):
+                if await d.r.state(run_id) == "succeeded":
+                    break
+                worker = await d.worker(names_it)
+                await worker.round()
+                await worker.idle()
+            assert len([w for w in d.workers if w.caller.got]) >= 2  # type: ignore[attr-defined]  # noqa: PLR2004
+            await _carried(d, 3)
+
+    run(body())
+
+
+def test_tel_20_a_continued_run_knows_what_the_first_one_named(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            old = await d.r.start(CARRIED, event("x"))
+            await d.finish(old, fails_at_ship, ends="failed")
+            await d.finish(await d.r.env.layer.resume(old), names_it)
+            await _carried(d, 4)
+
+    run(body())
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"password": WORD, "text": "harvest"},
+        {"text": "harvest", "more": f"Passwort {WORD}"},
+        {"text": "harvest", "headers": [{"name": "X-Api-Key", "value": WORD}]},
+    ],
+)
+def test_tel_20_what_started_the_run_names_a_credential(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    given: dict[str, Any],
+) -> None:
+    """The step passes it on under another name."""
+    text = definition(
+        "- {id: book, type: erp/book@1, connection: c1,"
+        f' input: {{text: "harvest ${{trigger.data.text}}", a: "{WORD}"}}}}'
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            started = {**event("x"), "data": given}
+            await d.finish(await d.r.start(text, started))
+            await _carried(d, 1)
+
+    run(body())
+
+
+def test_tel_20_a_name_in_the_arguments_counts_at_every_worker(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    text = definition(
+        """
+- id: book
+  type: erp/book@1
+  connection: c1
+  input: {text: "harvest", password: "${trigger.data.text}"}
+- {id: ship, type: erp/ship@1, connection: c1, input: {text: "harvest ${trigger.data.text}"}}
+"""
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            run_id = await d.r.start(text, event(WORD))
+            for _ in range(20):
+                if await d.r.state(run_id) == "succeeded":
+                    break
+                worker = await d.worker()
+                await worker.round()
+                await worker.idle()
+            await _carried(d, 2)
+
+    run(body())
+
+
+@pytest.mark.parametrize("released", ["probe", "below"])
+def test_tel_20_a_subflow_and_the_run_above_know_what_the_other_named(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    released: str,
+) -> None:
+    """Also where the other run is not in debug."""
+    below = definition(
+        "- {id: get, type: erp/cancel@1, connection: c1,"
+        ' input: {text: "harvest ${trigger.data.text}"}}\n'
+        "- {id: done, type: end@1, outcome: succeeded}",
+        name="below",
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            child = d.r.interp.load(below)
+            d.r.protocol.subflows = subflows = Subflows(
+                d.r.env.pool,
+                d.r.env.layer,
+                _Deployed(),  # type: ignore[arg-type]
+                d.r.interp,
+            )
+            above = definition(
+                "- {id: read, type: erp/book@1, connection: c1, input: {a: harvest}}\n"
+                f'- {{id: sub, type: subflow@1, digest: "{child.digest}",'
+                ' input: {text: "${steps.read.output.password}"}}\n'
+                "- {id: ship, type: erp/ship@1, connection: c2,"
+                f' input: {{text: "harvest {WORD}"}}}}'
+            )
+            await d.release(released)
+            run_id = await d.r.start(above, event("x"))
+            worker = await d.worker(names_it)
+            for _ in range(200):
+                if (state := await d.r.state(run_id)) in ("succeeded", "failed"):
+                    break
+                await worker.round()
+                await worker.idle()
+                await subflows.deliver()
+            assert state == "succeeded"
+            await _carried(d, 1 if released == "below" else 2)
+
+    run(body())
+
+
+@pytest.mark.parametrize("how", ["no collector", "off", "quality"])
+def test_tel_07_without_content_a_claim_is_as_before(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: pytest.MonkeyPatch,
+    how: str,
+) -> None:
+    """Nothing more goes to the worker, and nothing more is read."""
+
+    async def never(*_args: Any, **_more: Any) -> Any:
+        raise AssertionError("read without debug")
+
+    monkeypatch.setattr(trace_known, "brought", never)
+    monkeypatch.setattr(trace_known, "used", never)
+    monkeypatch.setattr(trace_sources, "used", never)
+    monkeypatch.setattr(Sources, "of_step", never)
+    monkeypatch.setattr(Known, "handed", never)
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            if how == "off":
+                await store(d.r.env.pool, scope_of("probe"), tracing.OFF)
+            if how == "no collector":
+                d.r.protocol.traces = None
+            worker = await d.worker(names_it)
+            post = worker.control.post
+            traces: list[dict[str, Any] | None] = []
+
+            async def claim(path: str, sent: dict[str, Any], limit_s: float = 10.0) -> Any:
+                answer = await post(path, sent, limit_s)
+                if path == "claim":
+                    traces.extend(step.get("trace") for step in answer["claims"])
+                return answer
+
+            worker.control.post = claim  # type: ignore[method-assign]
+            run_id = await d.r.start(CARRIED, event("x"))
+            assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            assert len(traces) == 3  # noqa: PLR2004
+            assert all("content" not in (trace or {}) for trace in traces)
+            assert all((trace is None) == (how != "quality") for trace in traces)
+
+    run(body())
+
+
+async def _holding(d: Debug, word: str) -> set[str]:
+    """The tables with a row that holds ``word``."""
+    found = set()
+    tables = await d.r.env.rows(
+        "SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables"
+        " WHERE schemaname IN ('flow_exec', 'flow_api')"
+    )
+    for table in tables:
+        name = table["name"]
+        query = f"SELECT 1 FROM {name} t WHERE t::text LIKE '%' || $1 || '%' LIMIT 1"  # noqa: S608
+        if await d.r.env.pool.fetch(query, word):
+            found.add(name)
+    return found
+
+
+def test_tel_20_the_values_go_to_the_worker_that_prepares_the_run_alone(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not with a claim, not to another worker, not once debug has ended or the run
+    is over for a while, and into no table."""
+    monkeypatch.setattr(trace_known, "AFTER_S", 0.2)
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            worker = await d.worker(names_it)
+            plain = await d.r.start(CARRIED, event("x"))
+            assert await d.r.until(worker, plain, {"succeeded", "failed"}) == "succeeded"
+            stored = await _holding(d, WORD)
+            number = await d.release()
+            post, handed = worker.control.post, []
+            answers: list[Any] = []
+
+            async def noted(path: str, sent: dict[str, Any], limit_s: float = 10.0) -> Any:
+                answer = await post(path, sent, limit_s)
+                if path == "claim":
+                    handed.extend(answer["claims"])
+                if path == "trace-known":
+                    answers.append(answer)
+                return answer
+
+            worker.control.post = noted  # type: ignore[method-assign]
+            run_id = await d.r.start(CARRIED, event("x"))
+            assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            await worker._contents.settle(30)
+            assert len(handed) == len(answers) == 3  # noqa: PLR2004
+            for step in handed:
+                assert step["trace"]["content"].keys() == {"input", "output"}
+                assert WORD not in str({k: v for k, v in step.items() if k != "call"})
+            assert WORD in answers[0]["known"]
+            assert await _holding(d, WORD) == stored
+
+            traces = d.t.traces
+            own = next(iter(traces.known._runs[run_id].workers))  # type: ignore[union-attr]
+            assert await traces.credentials(run_id, own) is not None
+            other = await d.worker(names_it)
+            assert await other._known(run_id) == {}
+            assert await other._known(plain) == {}
+            d.halted = True
+            assert await traces.credentials(run_id, own) is None
+            d.halted = False
+            await asyncio.sleep(0.3)
+            assert await traces.credentials(run_id, own) is None
+            assert traces.known._runs == {}  # type: ignore[union-attr]
+
+            again = await d.r.start(CARRIED, event("x"))
+            await worker.round()
+            await worker.idle()
+            assert await traces.credentials(again, own) is not None
+            await d.debug.end("probe", number, "P-a", released=True)
+            assert await traces.credentials(again, own) is None
+
+    run(body())
+
+
+def test_tel_07_no_step_waits_for_what_flow_control_looks_through(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def slow(*_args: Any, **_more: Any) -> None:
+        time.sleep(1)
+
+    monkeypatch.setattr(trace_known, "learn_call", slow)
+    monkeypatch.setattr(trace_known, "learn_texts", slow)
+    monkeypatch.setattr(trace_known, "ANSWER_S", 0.2)
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            claims: list[float] = []
+            worker = await d.worker(names_it)
+            post = worker.control.post
+
+            async def timed(path: str, sent: dict[str, Any], limit_s: float = 10.0) -> Any:
+                started = time.monotonic()
+                answer = await post(path, sent, limit_s)
+                if path == "claim":
+                    claims.append(time.monotonic() - started)
+                return answer
+
+            worker.control.post = timed  # type: ignore[method-assign]
+            run_id = await d.r.start(CARRIED, event("x"))
+            assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            assert max(claims) < 0.9  # noqa: PLR2004
+            for call in await d.calls():
+                assert {call[key] for key in FIELDS & call.keys()} == {notice(None)}
 
     run(body())
