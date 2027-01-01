@@ -179,13 +179,17 @@ def test_tel_20_a_field_of_json_within_a_text(name: str) -> None:
 def test_tel_20_the_word_itself_is_known_later(case: dict[str, Any]) -> None:
     """The line goes on after the credential. ``again``: what is said without its name."""
     later = "".join(case["again"])
-    for where in ("text", "field"):
+    for where in ("text", "field", "value"):
         search = Search()
         text = "".join(case["text"])
         if where == "text":
             _model(text, "harvest", search)
-        else:
+        elif where == "field":
             _look({"config": {"input": {"q": text}}}, {"ok": True}, search)
+        elif text.startswith(("{", "[")):
+            _look({"config": {"input": {"q": 1}}}, json.loads(text), search)
+        else:
+            continue
         found = [_model("harvest", later, search), _look({}, {"text": later}, search)]
         for word in case["secret"]:
             assert word not in str(found), where

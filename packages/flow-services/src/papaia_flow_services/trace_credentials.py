@@ -235,7 +235,17 @@ class Search:
     def take(self, value: Any) -> None:
         """Learns what stood behind the name of a credential. The line may go on after
         it, so the first word that is none of an ordinary sentence counts alone too."""
-        text = value if isinstance(value, str) else ""
+        todo = [value]
+        while todo:
+            item = todo.pop()
+            if isinstance(item, Mapping):
+                todo += item.values()
+            elif isinstance(item, list | tuple):
+                todo += item
+            elif item is not None and not isinstance(item, bool):
+                self._take(str(item))  # a number can be a credential as well
+
+    def _take(self, text: str) -> None:
         said = [p.strip(_AROUND + "`*|") for p in _APART.split(text[:_LEARNT_MAX])[:_FIRST]]
         said = [word for word in said if any(c.isalnum() for c in word)]
         unusual = [word for word in said if word.lower() not in FOLLOWERS | _SCHEMES]
@@ -245,7 +255,7 @@ class Search:
             if found[1].lower() not in _ORDINARY:
                 words.append(found[2].rstrip("="))
         self.known |= {word for word in words if len(word) >= KNOWN_MIN}
-        self.learn(value)
+        self.learn(text)
 
     def join(self, other: Search) -> None:
         """Takes over what was found in a run that turned out to belong to this one."""
