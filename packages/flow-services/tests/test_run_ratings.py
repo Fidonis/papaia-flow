@@ -633,6 +633,7 @@ def test_tel_11_a_view_opened_for_help_is_not_enough_to_rate(
     async def body() -> None:
         async with rating_api(dsn) as (r, _, run_id):
             assert (await _rate(r, run_id, "up", "flow-user")).status_code == 200
+            who: dict[str, Any]
             if way == "support view":
                 role, who = "flow-user", SUE
                 await r.api.access.bind(
