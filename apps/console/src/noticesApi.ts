@@ -27,7 +27,7 @@ export type NoticeAnswer =
   | { readonly kind: "unreachable" };
 
 const PATH = "/api/v1/me/notifications";
-const TARGET = /^\/tasks\/[a-z]{1,20}\/[0-9]{1,18}$/;
+const TARGET = /^\/(?:tasks\/[a-z]{1,20}\/[0-9]{1,18}|workflows\/[a-z][a-z0-9-]{0,62}\/debug)$/;
 
 export function parseNotice(value: unknown): Notice | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

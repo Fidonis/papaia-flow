@@ -147,6 +147,7 @@ from papaia_flow_services import (
     console_tasks,
     names,
     platform_audit,
+    trace_notice,
     trial,
 )
 from papaia_flow_services.console_prefs import AuditSink, ConsolePrefs, PreferencesError
@@ -175,6 +176,8 @@ log = logging.getLogger("papaia.flow.console")
 SESSION_COOKIE = "__Host-flow_session"
 LOGIN_COOKIE = "__Host-flow_login"
 CSRF_HEADER = "x-flow-csrf"
+# Longest list of notices kept with a decision; a longer one is cut and so not valid.
+NOTICE_MAX = 2000
 # Default scopes (``openid papaia-person``) come from the realm; the audience
 # of the API is an optional scope and asked for here (RE-97).
 SCOPE = f"openid {names.API_SCOPE}"
@@ -625,6 +628,8 @@ class _Decision:
     correlation_id: str
     lang: str
     started: float
+    # The notices of debug that were visible when the person decided (ADR 0246).
+    notice: str = ""
 
 
 @dataclass(frozen=True)
@@ -1640,6 +1645,7 @@ class Console:
             correlation_id=platform_audit.correlation_of(request.headers),
             lang=lang,
             started=self.clock(),
+            notice=request.headers.get(trace_notice.HEADER, "")[:NOTICE_MAX],
         )
         # Sealed with the session's cookie: only the session that asked opens it.
         await self.state.put(
@@ -1760,6 +1766,7 @@ class Console:
             "accept-language": pending.lang,
             "idempotency-key": pending.key,
             CORRELATION_HEADER: pending.correlation_id,
+            **({trace_notice.HEADER: pending.notice} if pending.notice else {}),
         }
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=self._api), base_url=self.config.url

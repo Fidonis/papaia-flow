@@ -191,7 +191,6 @@ async def tell(debug: trace_debug.TraceDebug, notifications: Notifications, numb
         log.warning("request for debug %s: not told (%s)", number, type(exc).__name__)
 
 
-
 # -- the page -----------------------------------------------------------------------------
 
 # The console names here the notices that were visible when a person sent an

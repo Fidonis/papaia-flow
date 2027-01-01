@@ -2,6 +2,8 @@
 // stays HttpOnly; a writing call carries the synchronizer token of the
 // session and an idempotency key, so a double click starts nothing twice.
 
+import { noticeHeaders } from "./shownNotices";
+
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface Answer {
@@ -54,6 +56,7 @@ export function postJson(
         "Content-Type": "application/json",
         "X-Flow-CSRF": csrf,
         "Idempotency-Key": key,
+        ...noticeHeaders(),
       },
       body: JSON.stringify(body),
     }),

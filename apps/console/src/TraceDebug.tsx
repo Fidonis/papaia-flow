@@ -1,7 +1,7 @@
 // "Debug" on the page of a workflow (ADR 0241): ask for it with a reason,
 // release it, end it. flow-api decides who may do what; the card stays away for
 // everybody else and while the installation cannot have debug.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { classes, type Language } from "@papaia/kit";
 import type { Fetch } from "./api";
 import { text } from "./i18n";
@@ -15,6 +15,8 @@ export interface TraceDebugProps {
   readonly lang: Language;
   readonly csrf: string;
   readonly workflow: string;
+  /** In place of the card when there is none for this person. */
+  readonly missing?: ReactNode;
   readonly fetcher?: Fetch | undefined;
 }
 
@@ -43,8 +45,9 @@ function Latest({ lang, latest, version }: { readonly lang: Language; readonly l
   return <Dl items={rows} />;
 }
 
-export function TraceDebugCard({ lang, csrf, workflow, fetcher }: TraceDebugProps) {
-  const [debug, setDebug] = useState<TraceDebug | null>(null);
+export function TraceDebugCard({ lang, csrf, workflow, fetcher, missing = null }: TraceDebugProps) {
+  // undefined: not known yet.
+  const [debug, setDebug] = useState<TraceDebug | null | undefined>(undefined);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -62,8 +65,11 @@ export function TraceDebugCard({ lang, csrf, workflow, fetcher }: TraceDebugProp
       live = false;
     };
   }, [load]);
-  if (debug === null) {
+  if (debug === undefined) {
     return null;
+  }
+  if (debug === null) {
+    return missing;
   }
   const { latest } = debug;
   const pending = latest?.state === "open" || latest?.state === "active" ? latest : null;
@@ -95,6 +101,8 @@ export function TraceDebugCard({ lang, csrf, workflow, fetcher }: TraceDebugProp
         <Help lang={lang} id="workflow-debug-about" about={text(lang, "debug.title")}>
           <p>{text(lang, "debug.about")}</p>
           <p>{text(lang, debug.fourEyes ? "debug.about.two" : "debug.about.one")}</p>
+          <p>{text(lang, "debug.about.content")}</p>
+          <p>{text(lang, "debug.about.measurements")}</p>
         </Help>
       }
     >
