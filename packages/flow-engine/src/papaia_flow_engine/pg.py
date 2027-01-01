@@ -43,6 +43,7 @@ from papaia_flow_engine.interface import (
     FailedRun,
     FencedError,
     FinishedRun,
+    FoundRun,
     HeartbeatStatus,
     HeldRun,
     InvalidTransitionError,
@@ -151,6 +152,32 @@ RETRY_WAY = "retry"
 # What the run view says about a held run (modul-flow, error catalogue).
 TARGET_UNREACHABLE = "FLOW-TARGET-UNREACHABLE"
 MODEL_UNREACHABLE = "FLOW-MODEL-UNREACHABLE"
+
+
+# Whether an event or a schedule started the run ``r``. An input with
+# ``flowsubscription`` is the event of a subscription, also in a repetition by
+# hand: the answer is yes and no parent is looked up. The parent of a chunk or
+# subflow run is taken from the input Flow built, and is an older run. One gone,
+# or erased where a repetition by hand cannot be told from a start by hand,
+# leaves it open: then the answer is yes, and a person looks at the run. So
+# does the run of a failure workflow, which tells of another run.
+_BY_ITSELF = (
+    "(WITH RECURSIVE up AS ("
+    " SELECT r.run_id, r.input, r.trigger_kind, true AS there, false AS erased"
+    " UNION ALL"
+    " SELECT p.run_id, p.input, p.trigger_kind, p.run_id IS NOT NULL, p.erased_at IS NOT NULL"
+    " FROM (SELECT up.run_id, CASE WHEN up.input #>> '{parent,run_id}' ~ '^[1-9][0-9]{0,17}$'"
+    "   THEN (up.input #>> '{parent,run_id}')::bigint END AS parent FROM up"
+    "  WHERE up.there AND NOT up.input ? 'flowsubscription' AND up.input ->> 'source'"
+    "   IN ('urn:papaia:flow:batch', 'urn:papaia:flow:subflow')) AS c"
+    " LEFT JOIN flow_exec.runs p ON p.run_id = c.parent AND p.run_id < c.run_id)"
+    " SELECT bool_or(NOT up.there"
+    "  OR coalesce(up.trigger_kind IN ('event', 'schedule'), false)"
+    "  OR coalesce(up.input ? 'flowsubscription', false)"
+    "  OR coalesce(up.input ->> 'source' = 'urn:papaia:flow:failure', false)"
+    "  OR (up.erased AND coalesce(up.trigger_kind, 'manual') = 'manual'))"
+    " FROM up)"
+)
 
 
 async def restricted_runs(
@@ -2508,7 +2535,7 @@ class PgExecutionLayer:
         values: tuple[str, ...] = (),
         limit: int = 500,
         before: int | None = None,
-    ) -> list[RunSummary]:
+    ) -> list[FoundRun]:
         """Runs started by ``started_by`` or whose payload (input, output, step
         outputs and errors) holds one of ``values`` as a whole string at any
         depth, or whose notes (ADR 0187) contain one, since a note is text
@@ -2518,9 +2545,11 @@ class PgExecutionLayer:
         if not started_by and not wanted:
             return []
         rows = await self._pool.fetch(
-            "SELECT r.run_id, r.workflow, r.folder, r.deployment_digest, r.state,"
+            "SELECT r.run_id, r.workflow, r.folder, r.deployment_digest, r.state,"  # noqa: S608
             " r.wait_reason, r.created_at, r.finished_at, r.started_by, r.run_mode,"
-            " r.restricted FROM flow_exec.runs r"
+            " r.restricted,"
+            f" {_BY_ITSELF} AS by_itself"
+            " FROM flow_exec.runs r"
             " WHERE ($4::bigint IS NULL OR r.run_id < $4)"
             " AND (($1::text <> '' AND r.started_by = $1)"
             " OR (cardinality($2::text[]) > 0 AND r.erased_at IS NULL AND EXISTS ("
@@ -2539,7 +2568,7 @@ class PgExecutionLayer:
             max(1, min(limit, 500)),
             before,
         )
-        return [_summary(r) for r in rows]
+        return [FoundRun(**vars(_summary(r)), by_itself=r["by_itself"]) for r in rows]
 
     async def erase_run(self, run_id: int, *, actor: str, reason: str) -> bool:
         """Erase the payload of a finished run: input, output, step outputs,

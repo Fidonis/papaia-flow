@@ -47,6 +47,10 @@ say = speaker(
         ),
         "held": ("papaia Flow hat über diese Person:", "papaia Flow holds about this person:"),
         "held.runs": ("Läufe, die sie gestartet hat", "Runs they started"),
+        "held.events": (
+            "Läufe unter ihrem Konto, die ein Ereignis oder ein Zeitplan gestartet hat",
+            "Runs under their account that an event or a schedule started",
+        ),
         "held.others": (
             "Läufe anderer, in denen sie vorkommt",
             "Runs of others that name them",
@@ -66,6 +70,36 @@ say = speaker(
         "will.runs": (
             "Diese Läufe der Person: Nummer {runs}",
             "These runs of the person: number {runs}",
+        ),
+        "will.head": ("Das wird gelöscht:", "This is erased:"),
+        "will.events": (
+            "Diese Läufe unter ihrem Konto, die ein Ereignis oder ein Zeitplan gestartet hat"
+            " ({count}): Nummer {runs}\n"
+            "Achtung: Darin können Nachrichten und Daten anderer Menschen stehen.",
+            "These runs under their account that an event or a schedule started ({count}): number"
+            " {runs}\n"
+            "Warning: messages and data of other people can be in them.",
+        ),
+        "stay.events": (
+            "Nicht gelöscht werden die Läufe unter ihrem Konto, die ein Ereignis oder ein"
+            " Zeitplan gestartet hat ({count}): Nummer {runs}\n"
+            "Darin können Nachrichten und Daten anderer Menschen stehen. Sehen Sie sie an und"
+            " nennen Sie einzelne mit --run NUMMER oder alle mit --event-runs.",
+            "Not erased are the runs under their account that an event or a schedule started"
+            " ({count}): number {runs}\n"
+            "Messages and data of other people can be in them. Look at them and name single ones"
+            " with --run NUMBER or all of them with --event-runs.",
+        ),
+        "export.events": (
+            "Läufe unter ihrem Konto, die ein Ereignis oder ein Zeitplan gestartet hat"
+            " ({count}): Nummer {runs}\n"
+            "Sie stehen in der Datei für sich, unter „event_runs“. Darin können Nachrichten und"
+            " Daten anderer Menschen stehen. Prüfen Sie jeden, und nehmen Sie heraus, was nicht"
+            " zu dieser Person gehört.",
+            "Runs under their account that an event or a schedule started ({count}): number"
+            " {runs}\n"
+            'They are on their own in the file, under "event_runs". Messages and data of other'
+            " people can be in them. Check each one and take out what is not about this person.",
         ),
         "will.parts": (
             "Dazu gehören ihre Teil- und Unterläufe.",
@@ -192,6 +226,16 @@ say = speaker(
             "Noch da: {runs}. Rufen Sie den Befehl noch einmal auf.",
             "Still there: {runs}. Run the command again.",
         ),
+        "left.runs_by_event": (
+            "Läufe unter ihrem Konto, die ein Ereignis oder ein Zeitplan gestartet hat"
+            " ({count}): {runs}. Darin können Daten anderer Menschen stehen. Sehen Sie sie an und"
+            " löschen Sie einzelne mit --run NUMMER oder alle mit --event-runs. Sonst geht ihr"
+            " Inhalt spätestens {days} Tage nach dem Ende von selbst.",
+            "Runs under their account that an event or a schedule started ({count}): {runs}. Data"
+            " of other people can be in them. Look at them and erase single ones with --run"
+            " NUMBER or all of them with --event-runs. Otherwise their content goes by itself"
+            " {days} days after the end at the latest.",
+        ),
         "left.runs_of_others": (
             "Läufe anderer, in denen die Person vorkommt: {runs}. Prüfen Sie sie und "
             "löschen Sie einzelne mit --run NUMMER. Sonst geht ihr Inhalt spätestens "
@@ -304,6 +348,7 @@ _HELD = (
 TODO = (
     "runs_not_ended",
     "runs_still_there",
+    "runs_by_event",
     "runs_of_others",
     "state_of_others",
     "state_cut",
@@ -336,7 +381,15 @@ def _overview(client: cli.Client, request: int) -> dict[str, Any]:
 
 
 def _mine(found: dict[str, Any]) -> list[dict[str, Any]]:
-    return [r for r in found["runs"] if r["started"]]
+    """The runs the person started by hand."""
+    return [r for r in found["runs"] if r["started"] and not r["by_itself"]]
+
+
+def _by_event(found: dict[str, Any]) -> list[int]:
+    """Runs under the account of the person that an event or a schedule
+    started: a message to a shared mailbox, a time. They can hold the data
+    of other people, so they are never taken along without being named."""
+    return [r["run_id"] for r in found["runs"] if r["started"] and r["by_itself"]]
 
 
 def _others(found: dict[str, Any], named: list[int]) -> list[dict[str, Any]]:
@@ -358,6 +411,7 @@ def _nothing_held(found: dict[str, Any]) -> bool:
     return (
         found["person"]["account"] == "unknown"
         and not _mine(found)
+        and not _by_event(found)
         and not any(found["held"].values())
         and not any(e["key"] == found["person"]["id"] for e in found["state_entries"])
     )
@@ -385,7 +439,8 @@ def _chosen(args: argparse.Namespace, found: dict[str, Any]) -> tuple[list[int],
     lang = args.lang
     mine = {r["run_id"] for r in _mine(found)}
     known = {r["run_id"] for r in found["runs"]}
-    asked = list(dict.fromkeys(args.run or []))
+    asked = [*(args.run or []), *(_by_event(found) if args.event_runs else [])]
+    asked = list(dict.fromkeys(asked))
     wrong = [r for r in asked if r not in known]
     if wrong:
         numbers = ", ".join(map(str, wrong))
@@ -404,15 +459,26 @@ def _planned(
     found: dict[str, Any], lang: str, named: list[int], state: list[Entry], *, nobody: bool
 ) -> str:
     """Everything the erasure touches, in full: nothing behind dots here."""
+    events = _by_event(found)
     lines = []
-    for key, runs in (("will.runs", [r["run_id"] for r in _mine(found)]), ("will.named", named)):
+    for key, runs in (
+        ("will.runs", [r["run_id"] for r in _mine(found)]),
+        ("will.named", [r for r in named if r not in events]),
+        ("will.events", [r for r in named if r in events]),
+    ):
         if runs:
-            lines.append(say(lang, key, runs=", ".join(map(str, runs))))
+            lines.append(say(lang, key, runs=", ".join(map(str, runs)), count=len(runs)))
     if lines:
         lines.append(say(lang, "will.parts"))
     if state:
         lines.append(say(lang, "will.state", entries=_entries(state)))
-    return "\n".join([*lines, say(lang, "will.others" if nobody else "will")]) + "\n"
+    # What stays comes first, apart from the numbers that are erased.
+    before = []
+    if stay := [r for r in events if r not in named]:
+        before = [say(lang, "stay.events", runs=_numbers(stay), count=len(stay)), ""]
+    if lines:
+        before.append(say(lang, "will.head"))
+    return "\n".join([*before, *lines, say(lang, "will.others" if nobody else "will")]) + "\n"
 
 
 def shown(found: dict[str, Any], lang: str) -> str:
@@ -428,40 +494,18 @@ def shown(found: dict[str, Any], lang: str) -> str:
         say(lang, "held"),
     ]
     mine, others = _mine(found), _others(found, [])
-    counted = [("runs", len(mine)), ("others", len(others))]
+    counted = [("runs", len(mine)), ("events", len(_by_event(found))), ("others", len(others))]
     counted += [(key, int(found["held"][key])) for key in _HELD]
     counted.append(("state", sum(1 for e in found["state_entries"] if e["own"])))
     told = [f"  {say(lang, f'held.{key}')}: {n}" for key, n in counted if n]
     return "\n".join([*lines, *(told or [say(lang, "nothing")])]) + "\n"
 
 
-def left(found: dict[str, Any], waiting: list[int], *, held_before: bool) -> list[dict[str, Any]]:
-    """What is left, in the order of :data:`TODO`, then what stays by rule.
-    ``found``: the overview after the erasure; ``held_before``: something was
-    there under the id itself."""
-    held, periods = found["held"], found["periods"]
-    # What the search still finds was not erased, whoever named it.
-    others = [r["run_id"] for r in _others(found, waiting)]
-    mine = [r for r in _mine(found) if r["run_id"] not in waiting]
-    waiting = sorted([*waiting, *(r["run_id"] for r in mine if not r["finished"])])
-    again = sorted(r["run_id"] for r in mine if r["finished"])
-    longest = max(periods["run_days"], periods["failed_run_days"])
+def _stays(
+    held: dict[str, int], periods: dict[str, int], *, held_before: bool
+) -> list[dict[str, Any]]:
+    """What stays by rule, and for how long."""
     out: list[dict[str, Any]] = []
-    if waiting:
-        out.append({"id": "runs_not_ended", "runs": waiting, "days": longest})
-    if again:
-        out.append({"id": "runs_still_there", "runs": again})
-    if others:
-        out.append({"id": "runs_of_others", "runs": others, "days": longest})
-    if found["state_entries"]:
-        kept = [{"workflow": e["workflow"], "key": e["key"]} for e in found["state_entries"]]
-        out.append({"id": "state_of_others", "entries": kept})
-    if found["state_entries_cut"]:
-        out.append({"id": "state_cut"})
-    if found["person"]["account"] == "active":
-        out.append({"id": "account_active"})
-    if found["sole_owner_of"]:
-        out.append({"id": "sole_owner", "folders": found["sole_owner_of"]})
     if held["evidence"]:
         years = periods["evidence_years"]
         out.append({"id": "evidence", "count": held["evidence"], "years": years})
@@ -477,6 +521,40 @@ def left(found: dict[str, Any], waiting: list[int], *, held_before: bool) -> lis
         out.append({"id": "records"})
     out.append({"id": "request", "years": periods["request_years"]})
     out += [{"id": "files"}, {"id": "backups"}]
+    return out
+
+
+def left(found: dict[str, Any], waiting: list[int], *, held_before: bool) -> list[dict[str, Any]]:
+    """What is left, in the order of :data:`TODO`, then what stays by rule.
+    ``found``: the overview after the erasure; ``held_before``: something was
+    there under the id itself."""
+    held, periods = found["held"], found["periods"]
+    # What the search still finds was not erased, whoever named it.
+    others = [r["run_id"] for r in _others(found, waiting)]
+    mine = [r for r in _mine(found) if r["run_id"] not in waiting]
+    events = [r for r in _by_event(found) if r not in waiting]
+    waiting = sorted([*waiting, *(r["run_id"] for r in mine if not r["finished"])])
+    again = sorted(r["run_id"] for r in mine if r["finished"])
+    longest = max(periods["run_days"], periods["failed_run_days"])
+    out: list[dict[str, Any]] = []
+    if waiting:
+        out.append({"id": "runs_not_ended", "runs": waiting, "days": longest})
+    if again:
+        out.append({"id": "runs_still_there", "runs": again})
+    if events:
+        out.append({"id": "runs_by_event", "runs": events, "count": len(events), "days": longest})
+    if others:
+        out.append({"id": "runs_of_others", "runs": others, "days": longest})
+    if found["state_entries"]:
+        kept = [{"workflow": e["workflow"], "key": e["key"]} for e in found["state_entries"]]
+        out.append({"id": "state_of_others", "entries": kept})
+    if found["state_entries_cut"]:
+        out.append({"id": "state_cut"})
+    if found["person"]["account"] == "active":
+        out.append({"id": "account_active"})
+    if found["sole_owner_of"]:
+        out.append({"id": "sole_owner", "folders": found["sole_owner_of"]})
+    out += _stays(held, periods, held_before=held_before)
     return [{**item, "todo": item["id"] in TODO} for item in out]
 
 
@@ -644,23 +722,52 @@ def _open(path: str, lang: str) -> int:
         raise cli.CliError(cli.USAGE, say(lang, "file.failed", path=clean(path), why=why)) from exc
 
 
-def cmd_export(args: argparse.Namespace, ctx: cli.Context) -> int:
+def _exported(client: cli.Client, request: int) -> dict[str, Any]:
+    """The whole export, page by page. Runs an event or a schedule started are
+    on their own in it: they can hold the data of other people."""
+    path, paging = f"{PATH}/{request}/export", {"limit": EXPORT_AT_ONCE}
+    data: dict[str, Any] = client.call("GET", path, query=paging)
+    before = data.pop("next_before")
+    while before is not None:
+        page = client.call("GET", path, query={**paging, "before": before})
+        data["runs"] += page["runs"]
+        before = page["next_before"]
+    runs: list[dict[str, Any]] = data["runs"]
+    apart = {r["run_id"] for r in runs if r["by_itself"] and r["found_by"] == "started_by"}
+    data["runs"] = [r for r in runs if r["run_id"] not in apart]
+    data["event_runs"] = [r for r in runs if r["run_id"] in apart]
+    return data
+
+
+def _told_export(
+    args: argparse.Namespace, found: dict[str, Any], data: dict[str, Any], items: list[Any]
+) -> str:
     lang = args.lang
+    parts = [shown(found, lang)]
+    if _nothing_held(found):
+        parts.append(_hint(found, lang))
+    if args.out != "-":
+        count = len(data["runs"]) + len(data["event_runs"])
+        parts.append(say(lang, "export.done", path=clean(args.out), runs=count) + "\n")
+    if apart := [r["run_id"] for r in data["event_runs"]]:
+        said = say(lang, "export.events", count=len(apart), runs=_numbers(apart))
+        parts.append(said + "\n")
+    if items:
+        parts.append(told_left(items, lang))
+    parts.append(say(lang, "export.without") + "\n  - " + say(lang, "left.files") + "\n")
+    return "\n".join(parts)
+
+
+def cmd_export(args: argparse.Namespace, ctx: cli.Context) -> int:
     client = ctx.client()
     ctx.tell_person()
     # The file first: no content is fetched that could not be kept.
-    handle = None if args.out == "-" else _open(args.out, lang)
+    handle = None if args.out == "-" else _open(args.out, args.lang)
     complete = False
     try:
         request = _request(client, args)
         found = _overview(client, request)
-        path, paging = f"{PATH}/{request}/export", {"limit": EXPORT_AT_ONCE}
-        data: dict[str, Any] = client.call("GET", path, query=paging)
-        before = data.pop("next_before")
-        while before is not None:
-            page = client.call("GET", path, query={**paging, "before": before})
-            data["runs"] += page["runs"]
-            before = page["next_before"]
+        data = _exported(client, request)
         if handle is None:
             cli._dump(data, ctx.out)  # noqa: SLF001
         else:
@@ -676,29 +783,20 @@ def cmd_export(args: argparse.Namespace, ctx: cli.Context) -> int:
     parts = list(data["truncated"])
     nobody = _nothing_held(found)
     items = [{"id": "truncated", "parts": parts, "todo": True}] if parts else []
-    # With the data itself on stdout the words go to stderr.
-    words = ctx.err if handle is None else ctx.out
     if handle is None or cli.speaks(ctx):
-        words.write(shown(found, lang) + "\n")
-        if nobody:
-            words.write(_hint(found, lang) + "\n")
-        if handle is not None:
-            done = say(lang, "export.done", path=clean(args.out), runs=len(data["runs"]))
-            words.write(done + "\n\n")
-        if items:
-            words.write(told_left(items, lang) + "\n")
-        words.write(say(lang, "export.without") + "\n")
-        words.write("  - " + say(lang, "left.files") + "\n")
+        # With the data itself on stdout the words go to stderr.
+        (ctx.err if handle is None else ctx.out).write(_told_export(args, found, data, items))
     else:
         answer = {
             "file": args.out,
             "person": found["person"],
             "known": not nobody,
             "runs": len(data["runs"]),
+            "event_runs": [r["run_id"] for r in data["event_runs"]],
             "truncated": parts,
         }
         cli._dump(answer, ctx.out)  # noqa: SLF001
-    if nobody and not data["runs"] and not data["state_entries"]:
+    if nobody and not (data["runs"] or data["event_runs"] or data["state_entries"]):
         return cli.FINDINGS
     return _status(items)
 
@@ -731,7 +829,13 @@ def register(top: Any) -> None:
         "--run",
         type=int,
         action="append",
-        help="also erase this run of another that names the person",
+        help="also erase this run: of another that names the person, or started by an event",
+    )
+    gone.add_argument(
+        "--event-runs",
+        action="store_true",
+        help="also erase every run under the account that an event or a schedule started;"
+        " messages of other people can be in them",
     )
     gone.add_argument(
         "--state",

@@ -34,6 +34,15 @@ This command stands for itself, without the prepared `flow`, so that only the da
 The screen shows what was found. **The file holds every content in clear**, also that of runs. Other people
 can be named in it: read it before you give it out, and delete the file afterwards.
 
+**Runs nobody started by hand.** Some workflows run under the account of a person while an event or a schedule
+starts them, for example a message to a shared mailbox. What is in them can come from other people. In the file
+these runs are on their own, under `event_runs`, and the command names their numbers. Check each one and take out
+what is not about the person. Such runs the person repeated count as well, runs of a
+failure workflow, and runs of which nobody can tell any more how they began.
+
+If the person repeated a run that somebody else started by hand, it counts as the person's own. Data of others can be
+in it too.
+
 If the person also appears without an account, for example as a customer with a mail address, look for it
 with `--identifier anna@example.org`. You can name several values. Only the exact value of a whole field is
 found, not a name inside a sentence.
@@ -48,8 +57,8 @@ found, not a name inside a sentence.
    flow person erase ID --reference DSAR-2027-004
    ```
 
-3. The command shows the person, what papaia Flow holds, and every run and kept value it is going to erase. Nothing is
-   erased up to here. If it says "papaia Flow holds nothing under this id", you may have typed the user name instead of
+3. The command shows the person, what papaia Flow holds, every run and kept value it is going to erase, and which runs
+   under their account it leaves. Nothing is erased up to here. If it says "papaia Flow holds nothing under this id", you may have typed the user name instead of
    the id.
 4. If it is the right person, type the user name or the id. Anything else stops the command.
 5. Read at the end what is left to do and what stays.
@@ -57,6 +66,7 @@ found, not a name inside a sentence.
 | Under "This is left to do" | What you do |
 | --- | --- |
 | Runs have not ended | Have them cancelled (`flow run cancel NUMBER --reason "erasure"`, by somebody who may) or wait for their end, then run the command again |
+| Runs under their account that an event or a schedule started | Look at them and decide: messages and data of other people can be in them. Erase single ones with `--run NUMBER`, all of them with `--event-runs`. If you do nothing, the content goes by itself; the command names the time |
 | Runs of others that name the person | Look at them and decide. Erase single ones with `--run NUMBER`. This works only for runs the search found |
 | Values workflows keep that name the person | Look at them and decide. Erase single ones with `--state WORKFLOW KEY` |
 | The account is still active | Lock it at the identity provider |
@@ -66,7 +76,7 @@ You can repeat the command as often as you like. Once nothing is left to do, pap
 
 ## What is erased
 
-- the content of every ended run the person started, with its chunk and subflow runs and files of the runs
+- the content of every ended run the person started by hand, with its chunk and subflow runs and files of the runs
 - their notifications, settings and mail address
 - their unsaved drafts
 - what workflows keep between runs under their id or a value of `--identifier`

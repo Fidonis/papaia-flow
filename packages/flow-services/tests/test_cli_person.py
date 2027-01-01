@@ -5,6 +5,7 @@ The database tests need ``FLOW_TEST_DSN``."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import io
 import json
@@ -15,12 +16,20 @@ from typing import Any
 
 import pytest
 from api_support import ALL, HELLO, ApiRig, api_rig, auth
+from contract_support import KEY, ContractEnv, event
 from engine_support import dsn, run  # noqa: F401 - fixture
 from test_cli import bridge
 from test_notifications import person
 from test_subject_requests import ADA, DPO, MAIL, QUICK, _evidence, _finished, _start, configure
 
 from papaia_flow_access.model import FolderRole, SubjectKind
+from papaia_flow_contract.consumer import Consumer
+from papaia_flow_contract.ingress import PgIngress
+from papaia_flow_contract.registry import Binding
+from papaia_flow_contract.spec import manifest_digest
+from papaia_flow_engine.retry import Outcome
+from papaia_flow_engine.run_identity import RunIdentity, for_run
+from papaia_flow_interpreter.planner import BATCH_SOURCE
 from papaia_flow_services import cli, cli_person, subject_rights
 from papaia_flow_services.check_identity import CHECK_GROUP
 from papaia_flow_services.directory import (
@@ -30,6 +39,8 @@ from papaia_flow_services.directory import (
     Person,
     listing_failure,
 )
+from papaia_flow_services.failure_handler import FAILURE_SOURCE, SUBFLOW_SOURCE
+from papaia_flow_services.recovery import retry_start
 
 REF = ("--reference", "DSAR-7")
 
@@ -302,18 +313,197 @@ def test_what_is_found_again_is_left_and_never_called_not_ended() -> None:
         "state_entries": [],
         "state_entries_cut": False,
         "runs": [
-            {"run_id": 1, "started": True, "finished": True},
-            {"run_id": 2, "started": True, "finished": False},
-            {"run_id": 3, "started": False, "finished": True},
-            {"run_id": 4, "started": False, "finished": False},
+            {"run_id": 1, "started": True, "finished": True, "by_itself": False},
+            {"run_id": 2, "started": True, "finished": False, "by_itself": False},
+            {"run_id": 3, "started": False, "finished": True, "by_itself": False},
+            {"run_id": 4, "started": False, "finished": False, "by_itself": False},
+            {"run_id": 5, "started": True, "finished": True, "by_itself": True},
+            {"run_id": 6, "started": False, "finished": True, "by_itself": True},
         ],
     }
     items = cli_person.left(found, [4], held_before=True)
     assert {i["id"]: i["runs"] for i in items if "runs" in i} == {
         "runs_not_ended": [2, 4],
         "runs_still_there": [1],
-        "runs_of_others": [3],
+        "runs_by_event": [5],
+        "runs_of_others": [3, 6],
     }
+
+
+async def _by_event(
+    r: ApiRig, ident: str, owner: str = ADA, more: dict[str, Any] | None = None
+) -> int:
+    """A run the consumer starts for an event, as the owner of the workflow
+    (ADR 0214): the way of a shared mailbox. Without an owner
+    it runs as the service account."""
+    pool, sub = r.env.pool, f"quick.{ident}"
+    row = await pool.fetchrow(
+        "SELECT deployment_digest AS digest, folder FROM flow_api.deployments"
+        " WHERE workflow = 'quick' ORDER BY id DESC LIMIT 1"
+    )
+    await r.registry.bind(
+        Binding(
+            id=sub,
+            provider="demo",
+            trigger="tick",
+            workflow="quick",
+            folder=row["folder"],
+            deployment_digest=row["digest"],
+            config={},
+            source=f"urn:demo:{sub}",
+        )
+    )
+
+    async def identify(_sub: str, _digest: str) -> RunIdentity:
+        if owner:
+            return for_run("event", "owner", owner=owner)
+        return for_run("event", "service", service_account="svc-flow-events")
+
+    async def ready(_person: str, _workflow: str) -> bool:
+        return True
+
+    digest = manifest_digest((await r.registry.target("demo")).manifest)
+    contract = ContractEnv(r.env, PgIngress(pool, KEY), r.registry, digest)
+    inst = await contract.instance()
+    await contract.ingress.subscriptions(inst)
+    await r.registry.assign_leases()
+    subs = {s.id: s for s in (await contract.ingress.subscriptions(inst)).subscriptions}
+    sent = event(ident, source=f"urn:demo:{sub}", data={"text": "sent by somebody else"})
+    sent |= more or {}
+    await contract.ingress.deliver(inst, sub, subs[sub].epoch, [sent], None)
+    await Consumer(pool, r.env.layer, identify=identify, owner_ready=ready).run_once()
+    run_id = max(x.run_id for x in await r.env.layer.runs())
+    for _ in range(5):
+        for claim in await r.env.layer.claim("w1", 1):
+            await r.env.layer.mark(claim)
+            await r.env.layer.report(claim, Outcome.OK, {})
+    view = await r.env.layer.run(run_id)
+    assert (view.finished, view.started_by) == (True, owner)
+    return run_id
+
+
+def test_runs_an_event_started_are_apart_and_go_only_when_they_are_named(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            configure(r)
+            await r.apply(QUICK)
+            mine = await _finished(r, {"n": 1})
+            first, second, third = [await _by_event(r, f"m-{n}") for n in range(3)]
+            words = ("--output", "text", "--lang", "de")
+
+            async def kept() -> list[int]:
+                runs = (mine, first, second, third)
+                return [n for n in runs if (await r.env.layer.run(n)).input is not None]
+
+            # The export keeps them apart and says why.
+            target = tmp_path / "ada.json"
+            args = ("person", "export", ADA, *REF, "--out")
+            status, out, _ = await flow(r, *words, *args, str(target))
+            data = json.loads(target.read_text())
+            assert (status, [x["run_id"] for x in data["runs"]]) == (cli.OK, [mine])
+            assert [x["run_id"] for x in data["event_runs"]] == [third, second, first]
+            assert f"(3): Nummer {third}, {second}, {first}" in out
+            assert "Daten anderer Menschen" in out
+            _, out, _ = await flow(r, *args, str(tmp_path / "again.json"))
+            assert json.loads(out)["event_runs"] == [third, second, first]
+
+            # Not along with the person's own runs, and said before the question.
+            erase = ("person", "erase", ADA, *REF, "--confirm", ADA)
+            status, out, err = await flow(r, *words, *erase)
+            assert status == cli_person.LEFT, err
+            assert await kept() == [first, second, third]
+            stays, goes = out.index("Nicht gelöscht werden"), out.index("Das wird gelöscht:")
+            assert stays < goes < out.index(f"Nummer {mine}\n") < out.index("rückgängig")
+            assert f"(3): {third}, {second}, {first}." in out
+            assert "--event-runs" in out and "30 Tage" in out
+
+            # One by its number: an event started it, and the question says so.
+            status, out, _ = await flow(r, *words, *erase, "--run", str(second))
+            assert (status, await kept()) == (cli_person.LEFT, [first, third])
+            assert f"gestartet hat (1): Nummer {second}" in out
+
+            # All of them with the switch.
+            status, out, _ = await flow(r, *words, *erase, "--event-runs")
+            assert (status, await kept()) == (cli.OK, [])
+            assert f"gestartet hat (2): Nummer {third}, {first}" in out
+            assert "Achtung: Darin können Nachrichten und Daten anderer Menschen stehen." in out
+            assert "Nicht gelöscht werden" not in out
+
+    run(body())
+
+
+def test_a_repetition_and_the_runs_below_such_a_run_stay_with_it(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            configure(r)
+            await r.apply(QUICK)
+            # Nobody's run, and Ada repeats it: it is still somebody else's message.
+            parent = await _by_event(r, "m-1", owner="")
+            start = retry_start(await r.env.layer.run(parent), ADA)
+            again = await r.env.layer.start(start)
+            assert start.identity is not None and start.identity.trigger == "manual"
+
+            async def below(source: str, run_id: Any) -> int:
+                """A run Flow built the input of, repeated by Ada's hand."""
+                made = {"source": source, "data": {}, "parent": {"run_id": run_id}}
+                return await r.env.layer.start(dataclasses.replace(start, input=made))
+
+            part = await below(BATCH_SOURCE, again)
+            nested = await below(SUBFLOW_SOURCE, part)
+            direct = await below(SUBFLOW_SOURCE, parent)
+            failure = await r.env.layer.start(
+                dataclasses.replace(start, input={"source": FAILURE_SOURCE, "data": {}})
+            )
+            # What a person sends lies in ``data`` and decides nothing.
+            sent = {"source": BATCH_SOURCE, "parent": {"run_id": parent}}
+            mine = await _finished(r, sent)
+            hers = await below(BATCH_SOURCE, mine)
+            gone = await below(BATCH_SOURCE, 1_000_000)
+            odd = [await below(BATCH_SOURCE, n) for n in (1e30, -1, "x", None)]
+
+            async def found() -> dict[int, bool]:
+                runs = await r.env.layer.find_runs(started_by=ADA)
+                return {x.run_id: x.by_itself for x in runs}
+
+            yes = (again, part, nested, direct, failure, gone, *odd)
+            assert await found() == {**dict.fromkeys(yes, True), mine: False, hers: False}
+            # A parent without its input: started or repeated by hand, nobody knows.
+            for n in (mine, again):
+                await r.env.layer.erase_run(n, actor="t", reason="t")
+            assert await found() == dict.fromkeys((*yes[1:], hers), True)
+
+    run(body())
+
+
+def test_fields_an_event_brings_along_are_not_followed(dsn: str) -> None:  # noqa: F811
+    """Only an input Flow built names a parent; an event is found as an event."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            configure(r)
+            await r.apply(QUICK)
+            first = await _by_event(r, "m-0")
+            runs = [first]
+            for n, parent in enumerate((first + 1, first + 3, first + 2, 1e30, "1e30"), start=1):
+                more = {"type": "batch", "parent": {"run_id": parent}}
+                runs.append(await _by_event(r, f"m-{n}", more=more))
+            assert runs == list(range(first, first + 6))
+            inputs = [(await r.env.layer.run(n)).input for n in runs[1:]]
+            assert inputs[0]["type"] == "batch"
+            assert inputs[0]["parent"] == {"run_id": runs[1]}
+
+            async with asyncio.timeout(10):
+                found = await r.env.layer.find_runs(started_by=ADA)
+            assert {x.run_id: x.by_itself for x in found} == dict.fromkeys(runs, True)
+            erase = ("person", "erase", ADA, *REF, "--confirm", ADA)
+            status, out, err = await flow(r, *erase, "--event-runs")
+            assert status in {cli.OK, cli_person.LEFT}, err
+            assert sorted(json.loads(out)["erased_runs"]) == runs
+
+    run(body())
 
 
 def test_values_kept_between_runs_go_by_key_and_others_are_named(dsn: str) -> None:  # noqa: F811

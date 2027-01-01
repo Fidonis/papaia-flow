@@ -36,6 +36,15 @@ Auf dem Bildschirm steht, was gefunden wurde. **Die Datei enthält alle Inhalte 
 Läufe. Darin können andere Menschen vorkommen: Sehen Sie sie durch, bevor Sie sie herausgeben. Löschen Sie die
 Datei danach.
 
+**Läufe, die nicht von Hand gestartet wurden.** Manche Abläufe laufen unter dem Konto einer Person, aber ein Ereignis oder
+ein Zeitplan startet sie, zum Beispiel eine Nachricht an ein gemeinsames Postfach. Was darin steht, kann von anderen
+Menschen kommen. In der Datei stehen diese Läufe für sich, unter `event_runs`, und der Befehl nennt ihre Nummern. Prüfen Sie
+jeden und nehmen Sie heraus, was nicht zu der Person gehört. Dazu zählen auch solche Läufe, die die Person wiederholt hat,
+Läufe eines Fehler-Workflows und Läufe, bei denen sich nicht mehr sagen lässt, wie sie begonnen haben.
+
+Hat die Person einen Lauf wiederholt, den jemand anderes von Hand gestartet hat, zählt er als ihr eigener. Auch darin können
+Daten anderer stehen.
+
 Kommt die Person auch ohne Konto vor, zum Beispiel als Kundin mit ihrer Mailadresse, suchen Sie danach mit:
 `--identifier anna@example.org`. Sie können mehrere Werte angeben. Gefunden wird nur der genaue Wert als ganzes
 Feld, nicht ein Name mitten in einem Satz.
@@ -52,7 +61,7 @@ Feld, nicht ein Name mitten in einem Satz.
    ```
 
 3. Der Befehl zeigt die Person, was papaia Flow über sie hat und jeden Lauf und jeden gemerkten Wert, den er löschen
-   wird. Bis hier ist nichts gelöscht. Steht dort „Unter dieser Kennung hat papaia Flow nichts“, haben Sie vielleicht den
+   wird, und welche Läufe unter ihrem Konto er nicht mitnimmt. Bis hier ist nichts gelöscht. Steht dort „Unter dieser Kennung hat papaia Flow nichts“, haben Sie vielleicht den
    Benutzernamen statt der Kennung eingegeben.
 4. Stimmt die Person, geben Sie ihren Benutzernamen oder ihre Kennung ein. Jede andere Eingabe bricht ab.
 5. Lesen Sie am Ende, was noch zu tun ist und was bleibt.
@@ -60,6 +69,7 @@ Feld, nicht ein Name mitten in einem Satz.
 | Steht unter „Das ist noch zu tun“ | Was Sie tun |
 | --- | --- |
 | Läufe sind nicht beendet | Lassen Sie sie abbrechen (`flow run cancel NUMMER --reason "Löschung"`, mit dem Recht dazu) oder warten Sie ihr Ende ab. Dann den Befehl noch einmal aufrufen |
+| Läufe unter ihrem Konto, die ein Ereignis oder ein Zeitplan gestartet hat | Ansehen und entscheiden: Darin können Nachrichten und Daten anderer Menschen stehen. Einzelne löschen Sie mit `--run NUMMER`, alle mit `--event-runs`. Tun Sie nichts, geht der Inhalt von selbst; der Befehl nennt die Frist |
 | Läufe anderer, in denen die Person vorkommt | Ansehen und entscheiden. Einzelne löschen Sie mit `--run NUMMER`. Das geht nur für Läufe, die die Suche gefunden hat |
 | Gemerkte Werte von Abläufen, in denen die Person vorkommt | Ansehen und entscheiden. Einzelne löschen Sie mit `--state ABLAUF SCHLÜSSEL` |
 | Das Konto ist noch aktiv | Im Anmeldedienst sperren |
@@ -69,7 +79,7 @@ Sie können den Befehl beliebig oft wiederholen. Steht nichts mehr unter „Das 
 
 ## Was gelöscht wird
 
-- der Inhalt aller beendeten Läufe, die die Person gestartet hat, mit ihren Teil- und Unterläufen und Dateien der Läufe
+- der Inhalt aller beendeten Läufe, die die Person von Hand gestartet hat, mit ihren Teil- und Unterläufen und Dateien der Läufe
 - ihre Benachrichtigungen, Einstellungen und die Mailadresse
 - ihre ungespeicherten Entwürfe
 - was Abläufe sich unter ihrer Kennung oder einem Wert aus `--identifier` von Lauf zu Lauf merken
