@@ -500,6 +500,22 @@ def test_tel_20_an_answer_with_a_part_replaced_says_why() -> None:
     assert "what now" in found.fields[INPUT]
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"headers": ["X-Api-Key", "sonnenblume"]},
+        {"header": ["Host", "example.org", "Authorization", "Bearer sonnenblume"]},
+        {"headers": ["Authorization", "Hausmarke sonnenblume"], "rows": [["a", "b"]]},
+        {"fields": ["--password", "sonnenblume"]},
+        {"keys": ["password", "sonnenblume7"]},
+        {"headers": ["user", "password"], "data": {"rows": [["erika", "sonnenblume"]]}},
+        {"headers": [["Cookie", "sid=sonnenblume"], ["Host", "example.org"]]},
+    ],
+)
+def test_tel_20_a_value_among_names_is_found(value: Any) -> None:
+    assert "sonnenblume" not in plain(value)
+
+
 def test_tel_20_the_names_of_columns_stay() -> None:
     value = {"columns": ["password", "user"], "rows": [[MARKER, "erika"]]}
     content = plain(value)

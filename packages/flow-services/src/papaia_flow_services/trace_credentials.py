@@ -63,7 +63,7 @@ _ORDINARY = frozenset(_ORDINARY_WORDS.split())
 # What names the token that follows.
 _HEADER = re.compile(r"auth(?:ori[sz]ation)?[\"']?\s{0,8}[:=]\s{0,8}[\"']?\Z", re.IGNORECASE)
 _PAIR_NAMES = frozenset({"name", "key", "field", "header", "id", "parameter", "feld"})
-_PAIR_VALUES = frozenset({"value", "val", "content", "data", "text", "wert", "inhalt"})
+_PAIR_VALUES = frozenset({"value", "val", "content", "data", "text", "wert", "inhalt", "default"})
 
 _COUNTED = r"tokens?(?![a-z])"
 _WORD = (
@@ -357,6 +357,21 @@ def _a_name(text: str) -> bool:
 def names_the_next(item: Any) -> bool:
     """An item of a flat list of names and values."""
     return isinstance(item, str) and _a_name(item)
+
+
+def is_clearly_a_value(item: Any, name: str) -> bool:
+    """Whether ``item`` is the value of the ``name`` before it, in a list that should
+    hold names alone."""
+    if not isinstance(item, str):
+        return False
+    words = item.split()
+    header = re.search(r"cookie|authori[sz]ation", name, re.IGNORECASE) is not None
+    return (
+        name.startswith("-")
+        or "=" in item
+        or any(_ODD.fullmatch(word) or _DIGITS.fullmatch(word) for word in words)
+        or (header and len(words) > 1)
+    )
 
 
 def _spellings(value: str) -> tuple[set[str], set[str]]:
