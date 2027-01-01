@@ -17,9 +17,11 @@ export interface TraceModeProps {
   readonly fetcher?: Fetch | undefined;
   readonly read?: typeof traceMode;
   readonly save?: typeof saveTraceMode;
+  /** The mode was changed: it ends debug and decides whether there can be one. */
+  readonly changed?: () => void;
 }
 
-export function TraceModeCard({ lang, csrf = "", workflow, fetcher, read = traceMode, save = saveTraceMode }: TraceModeProps) {
+export function TraceModeCard({ lang, csrf = "", workflow, fetcher, read = traceMode, save = saveTraceMode, changed }: TraceModeProps) {
   const [stored, setStored] = useState<TraceMode | null>(null);
   const [chosen, setChosen] = useState<Mode>("quality");
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,7 @@ export function TraceModeCard({ lang, csrf = "", workflow, fetcher, read = trace
       setStored(answer.value);
       setChosen(answer.value.mode);
       setDone("saved");
+      changed?.();
     } else {
       setDone({ failed: answer.text || text(lang, "traces.failed") });
     }

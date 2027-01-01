@@ -59,9 +59,20 @@ class Setting:
     # The release at install ("Freigabe bei Installation", FL-20) of this
     # installation; recorded beside the setting for the settings page only.
     release_at_install: bool = False
+    # Whether the platform catalog can be read right now. ``catalog`` goes on
+    # with the last valid state when it cannot; None: nothing to read.
+    readable: Callable[[], bool] | None = None
 
     def on(self) -> bool:
         return self.kritis or (self.catalog is not None and bool(self.catalog()))
+
+    def against_one(self) -> str:
+        """Why one person is not enough for a decision that lasts, such as a
+        release of debug (ADR 0241): ``four_eyes``, or ``unreadable`` while nobody
+        can say; empty when one person is."""
+        if self.on():
+            return "four_eyes"
+        return "unreadable" if self.readable is not None and not self.readable() else ""
 
 
 @dataclass(frozen=True)

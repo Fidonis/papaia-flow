@@ -21,6 +21,8 @@ from typing import Any
 import httpx
 from jsonschema import Draft202012Validator
 
+from papaia_flow_contract_core import tracing
+
 CONTRACT = Path(__file__).resolve().parent / "trace_contract"
 
 
@@ -329,9 +331,9 @@ class Collector:
         return json.dumps(self.bodies, ensure_ascii=False)
 
 
-async def quality(runs: Collection[int]) -> dict[int, str]:
+async def quality(runs: Collection[int]) -> dict[int, tracing.Mode]:
     """Every run may leave its measurements (ADR 0240)."""
-    return dict.fromkeys(runs, "quality")
+    return dict.fromkeys(runs, tracing.Mode())
 
 
 def conforming(bodies: list[dict[str, Any]]) -> list[dict[str, Any]]:

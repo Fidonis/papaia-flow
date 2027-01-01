@@ -78,6 +78,9 @@ SCOPE = "papaia-flow"
 # without content.
 OFF, QUALITY = "off", "quality"
 MODES = frozenset({OFF, QUALITY})
+# A release for a limited time on top of ``quality`` (ADR 0241). Flow knows only
+# the one for everybody, up to the class ``internal``.
+DEBUG, DEBUG_SCOPE, DEBUG_MAX_CLASS = "debug", "central", "internal"
 
 # Attributes that carry a code, with their longest length.
 CODES: Mapping[str, int] = {
@@ -235,6 +238,25 @@ def usable_endpoint(env: Mapping[str, str]) -> bool:
         return False
 
 
+@dataclass(frozen=True)
+class Mode:
+    """What a run may leave now: ``quality``, and with ``debug_until`` (Unix
+    seconds) the release of debug it belongs to."""
+
+    debug_until: int | None = None
+
+    @property
+    def fields(self) -> dict[str, str | int]:
+        if self.debug_until is None:
+            return {"papaia.mode": QUALITY}
+        return {
+            "papaia.mode": DEBUG,
+            "papaia.debug.scope": DEBUG_SCOPE,
+            "papaia.debug.expires_at": self.debug_until,
+            "papaia.debug.max_class": DEBUG_MAX_CLASS,
+        }
+
+
 @dataclass
 class Span:
     name: str
@@ -269,9 +291,9 @@ class Span:
         self.outcome = outcome
         self.error_type = "" if outcome == OK else code(error_type, CODES["error.type"])
 
-    def otlp(self, mode: str = QUALITY) -> dict[str, Any]:
+    def otlp(self, mode: Mode) -> dict[str, Any]:
         """As it is sent. ``mode`` is that of its run at this moment."""
-        values = {**self.attributes, "papaia.mode": mode, "papaia.outcome": self.outcome}
+        values = {**self.attributes, **mode.fields, "papaia.outcome": self.outcome}
         if self.error_type:
             values["error.type"] = self.error_type
         out: dict[str, Any] = {
@@ -317,7 +339,7 @@ def _check_endpoint(endpoint: str) -> str:
 
 # The mode of each run that may leave something now; a run that is missing
 # leaves nothing.
-Modes = Callable[[Collection[int]], Awaitable[Mapping[int, str]]]
+Modes = Callable[[Collection[int]], Awaitable[Mapping[int, Mode]]]
 
 
 @dataclass
@@ -371,8 +393,8 @@ class OtlpExporter:
             return f"failed: modes of the runs not known ({type(exc).__name__})", 0
         by_service: dict[str, list[dict[str, Any]]] = {}
         for service, span in batch:
-            mode = modes.get(span.run, OFF)
-            if mode != OFF:
+            mode = modes.get(span.run)
+            if mode is not None:
                 by_service.setdefault(service, []).append(span.otlp(mode))
         if not by_service:
             return "", 0

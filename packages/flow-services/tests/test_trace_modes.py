@@ -34,6 +34,7 @@ from test_run_traces import (
     _step,
     _worker,
     models,
+    no_debug,
     traced,
 )
 from trace_contract_support import Collector, conforming, quality
@@ -77,7 +78,7 @@ def evaluator() -> Iterator[Evaluator]:
 
 
 def _modes(r: Rig) -> TraceModes:
-    return TraceModes(r.env.pool)
+    return TraceModes(r.env.pool, no_debug(r.env.pool))
 
 
 async def _notify(_call: dict[str, Any]) -> StepResult:
@@ -265,7 +266,7 @@ def test_tel_10_saving_the_same_mode_ends_no_trace(
             text = definition("- {id: pause, type: wait@1, duration: 1h}")
             run_id = await r.start(text)
             assert await store(r.env.pool, PROBE, tracing.QUALITY) is False
-            assert await modes.of([run_id]) == {run_id: "quality"}
+            assert await modes.of([run_id]) == {run_id: tracing.Mode()}
             assert await store(r.env.pool, PROBE, tracing.OFF) is True
             assert await store(r.env.pool, PROBE, tracing.OFF) is False
             assert await modes.of([run_id]) == {}
@@ -376,7 +377,7 @@ def test_tel_10_the_switch_waits_until_no_answer_can_be_used(
 
     async def go() -> None:
         nonlocal now
-        modes = TraceModes(None, clock=lambda: now)  # type: ignore[arg-type]
+        modes = TraceModes(None, no_debug(None), clock=lambda: now)  # type: ignore[arg-type]
         monkeypatch.setattr(trace_modes.asyncio, "sleep", sleep)
         now += tracing.SEND_S + 1
         await modes.settled()
@@ -393,19 +394,19 @@ def test_tel_10_an_exporter_sends_only_what_it_is_told() -> None:
     too late nothing is sent."""
     parent = tracing.TraceContext.new()
 
-    async def broken(_runs: Any) -> dict[int, str]:
+    async def broken(_runs: Any) -> dict[int, tracing.Mode]:
         raise RuntimeError(MARKER)
 
-    async def one(runs: Any) -> dict[int, str]:
+    async def one(runs: Any) -> dict[int, tracing.Mode]:
         assert set(runs) == {1, 2}
-        return {1: "quality"}
+        return {1: tracing.Mode()}
 
-    async def never(_runs: Any) -> dict[int, str]:
+    async def never(_runs: Any) -> dict[int, tracing.Mode]:
         await asyncio.sleep(3600)
         return {}
 
-    async def off(runs: Any) -> dict[int, str]:
-        return dict.fromkeys(runs, tracing.OFF)
+    async def off(_runs: Any) -> dict[int, tracing.Mode]:
+        return {}
 
     async def go(modes: Any) -> tuple[int, Collector]:
         collector = Collector()

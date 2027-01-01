@@ -169,6 +169,7 @@ from papaia_flow_services.siem import SiemExporter, sinks_from_env
 from papaia_flow_services.state_store import StateStore
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.tokens import LeaseProofs
+from papaia_flow_services.trace_debug import TraceDebug
 from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.trial_reads import TrialReads, exchange_audit
 from papaia_flow_services.watchdog import Watchdog, WatchdogMetrics
@@ -237,6 +238,9 @@ class ControlLoops:
     # The four-eyes setting flow-control follows, recorded for flow-api when
     # it changes (E-18, ADR 0151); None: nothing is recorded.
     four_eyes: four_eyes_setting.Setting | None = None
+    # Debug of the traces of workflows: what ended by itself is written down
+    # every round, old reasons are forgotten hourly (ADR 0241).
+    trace_debug: TraceDebug | None = None
     # Runs a restore halted whose person granted again (Ä-22, ADR 0160): the
     # grant releases them; this round catches a release that failed there.
     restore_release: Callable[[], Awaitable[int]] | None = None
@@ -329,6 +333,8 @@ class ControlLoops:
             )
             # Buckets of the rate limit nobody charged for a day (ADR 0117).
             moved["purged"] += await part("rate buckets", purge_buckets(self.actions.pool), 0)
+        if self.trace_debug is not None:
+            moved["purged"] += await part("trace debug", self.trace_debug.forget(), 0)
         # Scratch copies of drafts left for 30 days or of inactive persons (ADR 0215).
         moved["purged"] += await part("draft scratch", purge_draft_scratch(self.actions.pool), 0)
         return moved
@@ -380,6 +386,8 @@ class ControlLoops:
             self._last_files = now
             moved["files"] = sum((await part("files", self.files.scan(), {})).values())
         moved["four_eyes"] = await part("four eyes", self._four_eyes(), 0)
+        if self.trace_debug is not None:
+            moved["trace_debug"] = await part("trace debug", self.trace_debug.settle(), 0)
         if self.erasure_parked is not None:
             moved["erasure_parked"] = await part("erasure journal", self.erasure_parked(), 0)
         if self.restore_release is not None and not on_hold:
@@ -657,6 +665,8 @@ def trace_runs(
     environment: str,
     layer: PgExecutionLayer,
     protocol: WorkerProtocol,
+    *,
+    debug: TraceDebug,
 ) -> RunTraces | None:
     """The traces of the runs (ADR 0237), only with an OTLP endpoint: without
     one no run gets a trace of its own and everything is as before."""
@@ -669,7 +679,7 @@ def trace_runs(
     def routed(model: str) -> bool:
         return protocol.llm is not None and protocol.llm.routes.route(model) is not None
 
-    modes = TraceModes(access.pool)
+    modes = TraceModes(access.pool, debug)
     traces = RunTraces(telemetry.tracer, layer, modes, private, routed)
     telemetry.tracer.exporter.modes = modes.now
     protocol.traces = traces
@@ -1132,12 +1142,16 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         kritis=security_profile.profile_of(env) == security_profile.KRITIS,
         catalog=catalog.four_eyes if catalog is not None else None,
         release_at_install=link_registry.install.enabled,
+        readable=(lambda: catalog.status.ok) if catalog is not None else None,
     )
+    # A release of debug by one person follows it at every moment (ADR 0241).
+    debug = loops.trace_debug = TraceDebug(pool, loops.four_eyes.against_one)
     # Run approvals follow it too (ADR 0205): who is asked, who counts.
     if loops.approvals is not None:
         loops.approvals.four_eyes = loops.four_eyes.on
     if "FLOW_COMMAND_PORT" in env:
         commands.releases.four_eyes = loops.four_eyes
+        commands.trace_debug = debug
     if loops.directory is not None and loops.directory.source == "scim":
         # Internal SCIM endpoint (SE-26, T-63): TLS, bearer keys from a file.
         servers.append(
@@ -1168,7 +1182,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     if loops.watchdog is not None:
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
-    traces = trace_runs(telemetry, AccessStore(pool), environment.name, layer, protocol)
+    traces = trace_runs(
+        telemetry, AccessStore(pool), environment.name, layer, protocol, debug=debug
+    )
     if traces is not None:
         serving.append(asyncio.create_task(traces.run(stop)))
         if "FLOW_COMMAND_PORT" in env:

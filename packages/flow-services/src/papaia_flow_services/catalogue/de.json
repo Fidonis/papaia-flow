@@ -1833,5 +1833,25 @@
   "text": "Über diese Anfrage ist bereits entschieden.",
   "cause": "Die Anfrage ist abgelehnt oder mit einem Ablauf verknüpft, oder sie wurde schon angenommen.",
   "next": "Die Liste der Anfragen neu laden und den aktuellen Stand prüfen."
+ },
+ "FLOW-TRACE-DEBUG-CLOSED": {
+  "text": "Über dieses Debug ist bereits entschieden.",
+  "cause": "Die Anfrage wurde schon freigegeben, abgelehnt oder ist verfallen, oder das Debug ist beendet.",
+  "next": "Die Seite des Ablaufs neu laden und den aktuellen Stand prüfen."
+ },
+ "FLOW-TRACE-DEBUG-OFF": {
+  "text": "Im Modus „Aus“ gibt es kein Debug.",
+  "cause": "Die Telemetrie dieses Ablaufs oder der ganzen Installation ist ausgeschaltet.",
+  "next": "Zuerst die Telemetrie auf „Qualität“ stellen lassen."
+ },
+ "FLOW-TRACE-DEBUG-PENDING": {
+  "text": "Für diesen Ablauf gibt es schon ein Debug oder eine Anfrage dafür.",
+  "cause": "Je Ablauf gibt es höchstens eine offene Anfrage oder ein laufendes Debug.",
+  "next": "Die Seite des Ablaufs neu laden. Das Vorhandene zuerst beenden oder zurückziehen."
+ },
+ "FLOW-TRACE-DEBUG-SAME-PERSON": {
+  "text": "Wer Debug beantragt, kann es bei eingeschaltetem Vier-Augen-Prinzip nicht selbst freigeben.",
+  "cause": "Das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation), oder die Einstellung ist gerade nicht lesbar.",
+  "next": "Eine andere Person aus der Verwaltung oder dem Datenschutz um die Freigabe bitten."
  }
 }

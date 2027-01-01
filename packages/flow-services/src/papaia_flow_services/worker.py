@@ -631,12 +631,12 @@ class RemoteWorker:
         span.end(ran.outcome, ran.error_type)
         self._tracer.add(span, PROVIDERS)
 
-    async def _modes(self, runs: Collection[int]) -> dict[int, str]:
+    async def _modes(self, runs: Collection[int]) -> dict[int, tracing.Mode]:
         """What the runs may leave at the collector now, from flow-control."""
         answer = await self.control.post(
             "trace-modes", {"runs": sorted(runs)}, limit_s=tracing.SEND_S
         )
-        return {int(run): str(mode) for run, mode in answer["modes"].items()}
+        return {int(run): tracing.Mode(**mode) for run, mode in answer["modes"].items()}
 
     def _end(self, span: tracing.Span, result: StepResult) -> None:
         output = result.output if isinstance(result.output, dict) else {}

@@ -55,6 +55,7 @@ from papaia_flow_services import (
     person_data,
     person_settings,
     retention,
+    trace_debug,
     workflow_requests,
 )
 from papaia_flow_services import evidence as evidence_lifecycle
@@ -416,6 +417,8 @@ class SubjectRights:
             await person_settings.erase_person(self.pool, req.person_id)
             # Her requests for workflows with their texts (ADR 0235).
             await workflow_requests.erase_person(self.pool, req.person_id)
+            # Debug of traces she asked for, released or ended (ADR 0241).
+            await trace_debug.erase_person(self.pool, req.person_id)
         return {
             "erased_runs": erased,
             "erased_before": before,
@@ -562,6 +565,10 @@ class SubjectRights:
             out["workflow_requests"] = await workflow_requests.of_person(
                 self.pool, person, EXPORT_MAX + 1
             )
+            # Debug of traces she asked for, released or ended (ADR 0241).
+            debug = await trace_debug.of_person(self.pool, person, EXPORT_MAX + 1)
+            if debug:
+                out["trace_debug"] = debug
         # Every list was asked for one row more than it may show.
         long = sorted(k for k, v in out.items() if isinstance(v, list) and len(v) > EXPORT_MAX)
         out |= {k: out[k][:EXPORT_MAX] for k in long if k != "runs"}

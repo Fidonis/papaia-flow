@@ -60,6 +60,8 @@ def api_grants(role: str) -> list[str]:
         # What runs may leave at the collector of traces is written by
         # flow-control (ADR 0240).
         f"GRANT SELECT ON flow_api.trace_modes TO {role}",
+        # So are requests and releases of debug (ADR 0241).
+        f"GRANT SELECT ON flow_api.trace_debug TO {role}",
         # Versions, publisher keys and the installation's own public keys are
         # written by flow-control; imports and the origin of a draft are
         # written with the draft and never changed (ADR 0114).

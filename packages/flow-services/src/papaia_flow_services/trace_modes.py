@@ -16,7 +16,8 @@ by a worker that asks. Spans that wait anywhere are dropped then. The answer
 to a worker is good for ``tracing.SEND_S``; :meth:`TraceModes.settled` waits
 that long, so once ``off`` is answered nothing leaves any more.
 
-Any doubt means that nothing is sent.
+Any doubt means that nothing is sent. What may be sent can belong to a release of
+debug (:mod:`papaia_flow_services.trace_debug`), which the same answer names.
 """
 
 from __future__ import annotations
@@ -31,8 +32,9 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 
 from papaia_flow_access.matrix import Action
-from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S
+from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S, Mode
 from papaia_flow_engine.interface import RunStart
+from papaia_flow_services import trace_debug
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -88,7 +90,7 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
     """Put ``mode`` in force; False when it is in force already, so that
     saving once more ends no trace."""
     async with pool.acquire() as con, con.transaction():
-        await con.execute("SELECT pg_advisory_xact_lock(hashtext('flow-trace-modes'))")
+        await con.execute(trace_debug.LOCK)
         before = await con.fetchval("SELECT mode FROM flow_api.trace_modes WHERE scope = $1", scope)
         if (before or QUALITY) == mode:
             return False
@@ -99,6 +101,9 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
             scope,
             mode,
         )
+        if mode == OFF:
+            workflow = None if scope == INSTALLATION else scope.partition(":")[2]
+            await trace_debug.end_for_off(con, workflow)
     return True
 
 
@@ -107,6 +112,8 @@ class TraceModes:
     """The modes as flow-control follows them; only with an OTLP endpoint."""
 
     pool: asyncpg.Pool
+    # Releases on top of ``quality`` (ADR 0241).
+    debug: trace_debug.TraceDebug
     clock: Callable[[], float] = time.monotonic
     # When a sender last asked. A process before this one may have answered.
     _asked: float = field(init=False)
@@ -114,16 +121,17 @@ class TraceModes:
     def __post_init__(self) -> None:
         self._asked = self.clock()
 
-    async def of(self, runs: Collection[int]) -> dict[int, str]:
+    async def of(self, runs: Collection[int]) -> dict[int, Mode]:
         """The mode of each run that may leave something; the others are missing."""
         try:
             rows = await self.pool.fetch(_TRACED, list(runs))
+            until = await self.debug.standing([r["asked"] for r in rows])
         except Exception as exc:  # noqa: BLE001 - unknown means nothing is sent
             log.warning("trace modes not read: %s", type(exc).__name__)
             return {}
-        return {int(r["asked"]): QUALITY for r in rows}
+        return {int(r["asked"]): Mode(until.get(r["asked"])) for r in rows}
 
-    async def now(self, runs: Collection[int]) -> dict[int, str]:
+    async def now(self, runs: Collection[int]) -> dict[int, Mode]:
         """:meth:`of` for somebody who sends right after."""
         # Before reading: a change that commits meanwhile sees the question.
         self._asked = self.clock()

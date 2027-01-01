@@ -1833,5 +1833,25 @@
   "text": "This request has been decided already.",
   "cause": "The request was declined or linked to a workflow, or it was accepted already.",
   "next": "Reload the list of requests and check its current state."
+ },
+ "FLOW-TRACE-DEBUG-CLOSED": {
+  "text": "This debug has been decided already.",
+  "cause": "The request was released or turned down or has lapsed, or the debug has ended.",
+  "next": "Reload the page of the workflow and check its current state."
+ },
+ "FLOW-TRACE-DEBUG-OFF": {
+  "text": "There is no debug in the mode “Off”.",
+  "cause": "The telemetry of this workflow or of the whole installation is switched off.",
+  "next": "Have the telemetry set to “Quality” first."
+ },
+ "FLOW-TRACE-DEBUG-PENDING": {
+  "text": "This workflow already has a debug or a request for one.",
+  "cause": "A workflow has at most one open request or one debug that is on.",
+  "next": "Reload the page of the workflow. End or withdraw the existing one first."
+ },
+ "FLOW-TRACE-DEBUG-SAME-PERSON": {
+  "text": "With the four-eyes principle on, the person who asked for debug cannot release it.",
+  "cause": "The four-eyes principle is on (profile kritis or setting of the installation), or the setting cannot be read right now.",
+  "next": "Ask another person from administration or data protection to release it."
  }
 }

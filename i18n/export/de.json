@@ -9675,6 +9675,141 @@
     "kind": "text"
   },
   {
+    "key": "console.debug.title",
+    "text": "Debug",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about",
+    "text": "Die Telemetrie neuer Läufe dieses Ablaufs wird als Debug gekennzeichnet. Inhalte werden noch nicht aufgezeichnet. Es endet nach 7 Tagen oder vorher von Hand und lässt sich nicht verlängern.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about.one",
+    "text": "Eine Person aus der Verwaltung genügt für die Freigabe. Das steht so im Audit-Log.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about.two",
+    "text": "Eine zweite Person aus der Verwaltung oder dem Datenschutz muss es freigeben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state",
+    "text": "Stand",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.until",
+    "text": "Läuft bis {when}",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.open",
+    "text": "Wartet auf die Freigabe",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.declined",
+    "text": "Abgelehnt oder zurückgezogen",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.lapsed",
+    "text": "Verfallen: 7 Tage lang hat niemand entschieden",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.hand",
+    "text": "Von Hand beendet",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.expired",
+    "text": "Nach Ablauf der Frist beendet",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.four_eyes",
+    "text": "Beendet: Seit dem Einschalten des Vier-Augen-Prinzips ist eine zweite Person nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.unreadable",
+    "text": "Beendet: Die Vier-Augen-Einstellung war nicht lesbar. Deshalb ist eine zweite Person nötig",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.off",
+    "text": "Beendet: Die Telemetrie wurde ausgeschaltet",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.off",
+    "text": "Im Modus „Aus“ gibt es kein Debug.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.reason",
+    "text": "Begründung",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.reasonHint",
+    "text": "Bitte keine Namen nennen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.requestedBy",
+    "text": "Beantragt",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.approvedBy",
+    "text": "Freigegeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.selfApproved",
+    "text": "{who}, selbst freigegeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.erased",
+    "text": "gelöschte Person",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.ask",
+    "text": "Freigabe beantragen",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.approve",
+    "text": "Freigeben",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.decline",
+    "text": "Ablehnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.withdraw",
+    "text": "Zurückziehen",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.end",
+    "text": "Beenden",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.failed",
+    "text": "Das hat nicht geklappt. Versuchen Sie es erneut.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Übersicht",
     "kind": "title"

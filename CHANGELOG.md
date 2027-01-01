@@ -32,6 +32,10 @@ file mirrors the published releases.
   runs that are going on or wait and for spans that wait to be sent; switching
   back counts for new runs only. Runs of a subflow and of a batch follow the
   workflow that started them. Each change is audited.
+- Debug of the traces of one workflow can be asked for with a reason, released by
+  the four-eyes setting and ended; it ends by itself after 7 days (ADR 0241). **It
+  is locked in this version:** Flow does not yet tell the people who use a
+  workflow that debug is on. Until then nothing of it is visible or has an effect.
 - Providers no longer send traces. The worker sends the span of an action, also
   of a provider on the back channel, as the service `flow-provider` (ADR 0240).
   Providers get neither the endpoint nor the CA or the secret of a collector, and

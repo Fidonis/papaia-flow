@@ -1,0 +1,27 @@
+-- Debug of the traces of one workflow (ADR 0241), written by flow-control: a
+-- person asks with a reason, somebody releases it, it ends. At most one per
+-- workflow has not ended. The persons are kept to tell a self-approval and to
+-- show who decided; erasing one empties the column.
+CREATE TABLE flow_api.trace_debug (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    workflow text NOT NULL CHECK (workflow ~ '^[a-z][a-z0-9-]{0,62}$'),
+    -- NULL: forgotten, 90 days after the end or with the person.
+    reason text CHECK (char_length(reason) BETWEEN 1 AND 500),
+    requested_by text,
+    requested_at timestamptz NOT NULL,
+    approved_by text,
+    -- The clock of the database, as runs have it: only runs created after it count.
+    approved_at timestamptz,
+    self_approved boolean NOT NULL DEFAULT false,
+    -- Set once with the release and never moved.
+    expires_at timestamptz,
+    ended_at timestamptz,
+    ended text CHECK (ended IN
+        ('declined', 'lapsed', 'hand', 'expired', 'four_eyes', 'unreadable', 'off')),
+    ended_by text,
+    CHECK ((approved_at IS NULL) = (expires_at IS NULL)),
+    CHECK ((ended_at IS NULL) = (ended IS NULL))
+);
+
+CREATE UNIQUE INDEX trace_debug_one_open ON flow_api.trace_debug (workflow) WHERE ended_at IS NULL;
+CREATE INDEX trace_debug_workflow ON flow_api.trace_debug (workflow, id);

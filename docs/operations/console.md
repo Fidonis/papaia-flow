@@ -352,6 +352,8 @@ it show "–".
   traces: "Qualität" or "Aus" (ADR 0240). Without an OTLP endpoint the card is not
   there. The installation is for `flow-admin`, a workflow for `flow-admin` as
   owner of its folder; others who see the workflow read its mode.
+- "Debug" on the page of a workflow asks for, releases and ends debug of its
+  traces (ADR 0241). It is locked in this version and not shown.
 
 ## Deliveries
 
