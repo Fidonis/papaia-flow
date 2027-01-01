@@ -41,7 +41,7 @@ MODEL_RUN = definition(
 )
 PLAIN_RUN = definition(
     """
-- {id: keep, type: state.set@1, key: a, value: "${trigger.data.text}"}
+- {id: keep, type: state.set@1, scope: workflow, key: last, value: "${trigger.data.text}"}
 """
 )
 
@@ -523,7 +523,10 @@ def test_tel_11_without_the_add_on_there_is_nothing_to_rate(dsn: str) -> None:  
                 assert (await _rate(r, run_id, "up", "flow-user")).status_code == 404
                 shown = await r.http.get(url + "/rating", headers=auth("flow-user"))
                 # No error for the page, only nothing to show.
-                assert (shown.status_code, shown.json()) == (200, _shown(run_id, None, rateable=False))
+                assert (shown.status_code, shown.json()) == (
+                    200,
+                    _shown(run_id, None, rateable=False),
+                )
             assert await r.env.rows("SELECT * FROM flow_api.run_ratings") == []
 
     run(body())

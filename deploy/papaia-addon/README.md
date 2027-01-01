@@ -289,6 +289,11 @@ Administrators switch the traces off in the console, for the installation
 also for runs that are going on or wait. What was sent before stays at the
 collector.
 
+With `PAPAIA_FLOW_RATINGS_SECRET`, which the telemetry add-on issues, people who see
+a run that used a model rate its result with a thumb (ADR 0245). Only flow-control
+holds this secret. What leaves is the trace id and the thumb, never a person.
+Without it there are no thumbs.
+
 The bundle brings no collector: the processes live on internal networks, and a
 collector has to join the metrics networks of the two (`flow-m-control`,
 `flow-m-worker`) as flow-prometheus does. The core is asked to provide it (CORE-P02, ADR 0098).

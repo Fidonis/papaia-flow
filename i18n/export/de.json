@@ -1320,6 +1320,41 @@
     "kind": "text"
   },
   {
+    "key": "console.run.rate",
+    "text": "War das Ergebnis hilfreich?",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.rate.up",
+    "text": "Hilfreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.rate.down",
+    "text": "Nicht hilfreich",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.rate.thanks",
+    "text": "Danke für Ihre Rückmeldung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.rate.failed",
+    "text": "Die Bewertung wurde nicht angenommen. Versuchen Sie es erneut.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.rate.about",
+    "text": "Je Lauf gibt es eine Bewertung. Alle, die den Lauf sehen, sehen sie und können sie ändern; die letzte zählt. Noch einmal drücken nimmt sie zurück.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.rate.person",
+    "text": "Die Bewertung geht an die Telemetrie, ohne Ihren Namen und ohne Inhalte. Flow merkt sich nicht, wer bewertet hat.",
+    "kind": "text"
+  },
+  {
     "key": "console.action.resumeTitle",
     "text": "Lauf fortsetzen?",
     "kind": "text"

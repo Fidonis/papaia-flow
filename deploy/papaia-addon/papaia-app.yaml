@@ -365,6 +365,13 @@ env_prompts:
     optional: true
     pattern: "^([A-Za-z0-9_-]{32,128})?$"
 
+  PAPAIA_FLOW_RATINGS_SECRET:
+    label: "Secret of Flow for ratings (optional)"
+    hint: "The telemetry add-on issues it for ratings of results; another one than the secret of the collector; empty for no ratings (ADR 0245)"
+    secret: true
+    optional: true
+    pattern: "^([A-Za-z0-9_-]{32,128})?$"
+
   # The check accounts of the smoke test (FLO-20, FLO-44-A1): three persons
   # of the platform realm with a password only, A submits, B reviews, C is
   # the data owner of the check folder. The directory reconciliation gives

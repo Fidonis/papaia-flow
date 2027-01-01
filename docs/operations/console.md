@@ -352,6 +352,10 @@ it show "–".
   traces: "Qualität" or "Aus" (ADR 0240). Without an OTLP endpoint the card is not
   there. The installation is for `flow-admin`, a workflow for `flow-admin` as
   owner of its folder; others who see the workflow read its mode.
+- "War das Ergebnis hilfreich?" on `/runs/<id>` takes a thumb up or down for a run
+  that succeeded with a model (ADR 0245). Whoever sees the run sees the one rating
+  and can change it or take it back. It is there only with a receiver of ratings
+  and while the traces of the workflow are on.
 - "Debug" on the page of a workflow asks for, releases and ends debug of its
   traces (ADR 0241). It is locked in this version and not shown.
 

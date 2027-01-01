@@ -293,6 +293,9 @@ services:
         condition: service_healthy
     environment:
       <<: [*otlp, *otlp-sender, *db-limits, *mode]
+      # Ratings of results go to the collector with a secret of their own; no
+      # worker and no provider has it (ADR 0245). An empty file: no ratings.
+      FLOW_TRACE_RATINGS_SECRET_FILE: /run/flow/ratings.secret
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus only (OP-27, ADR 0081).
