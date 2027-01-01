@@ -1237,8 +1237,6 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
             await loops.siem.close()
         if outbox.prefs is not None:
             await outbox.prefs.aclose()
-        if rated is not None:
-            await rated.last_ask()
         await pool.close()
         await leader.release()
         evaluator.close()

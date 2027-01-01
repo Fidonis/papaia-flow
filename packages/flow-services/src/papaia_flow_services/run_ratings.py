@@ -58,9 +58,10 @@ FIRST_PAUSE_S, LONGEST_PAUSE_S = 1.0, 300.0
 # Answers that stay the same however often the rating is sent.
 _REFUSED = frozenset({400, 404, 405, 413, 415, 422})
 
-# After the stop: how long asking what may still leave takes at most, and how
-# long the last try. Together they stay below ``SEND_S``, for which an answer holds.
-LAST_ASK_S, LAST_TRY_S = 1.0, 2.5
+# After the stop, counted from it: asking what may still leave runs beside the last
+# work for the traces (``tracing.END_S``) and ends before it. The last try ends
+# within ``SEND_S``, for which an answer holds, whatever the traces took.
+LAST_ASK_S, LAST_TRY_UNTIL_S, CLOSE_S = 1.0, 4.5, 0.4
 
 # Whether this rating of a run may leave now; an error: not known, ask later.
 May = Callable[[int, str], Awaitable[bool]]
@@ -84,6 +85,8 @@ class Sender:
     _queue: dict[str, _Waiting] = field(default_factory=dict)
     _added: asyncio.Event = field(default_factory=asyncio.Event)
     _away: bool = False
+    # When the process was told to stop (the clock of the event loop).
+    _stopped: float = 0.0
 
     @property
     def waiting(self) -> int:
@@ -153,13 +156,16 @@ class Sender:
 
     async def run(self, stop: asyncio.Event) -> None:
         """Send in the background until ``stop``, which also cuts off a request
-        under way: the process gives up the lead only after this returns."""
+        under way: the process gives up the lead only after this returns. Then
+        :meth:`close` may try once more."""
         sending = asyncio.create_task(self._loop())
         try:
             await stop.wait()
         finally:
             sending.cancel()
             await asyncio.gather(sending, return_exceptions=True)
+        self._stopped = asyncio.get_running_loop().time()
+        await self._last_ask()
 
     async def _loop(self) -> None:
         pause = FIRST_PAUSE_S
@@ -172,9 +178,9 @@ class Sender:
                     await self._added.wait()
             pause = FIRST_PAUSE_S if done else min(pause * 2, LONGEST_PAUSE_S)
 
-    async def last_ask(self) -> None:
-        """After :meth:`run` and while the database is still open: what may leave
-        with the last try. What is not known by then stays."""
+    async def _last_ask(self) -> None:
+        """While the database is still open: what may leave with the last try.
+        What is not known by then stays."""
         known: set[tuple[int, str]] = set()
         with contextlib.suppress(Exception):
             async with asyncio.timeout(LAST_ASK_S):
@@ -190,12 +196,12 @@ class Sender:
     async def close(self) -> None:
         """One last try for what waits, once the process no longer leads."""
         with contextlib.suppress(TimeoutError):
-            async with asyncio.timeout(LAST_TRY_S):
+            async with asyncio.timeout_at(self._stopped + LAST_TRY_UNTIL_S):
                 await self.flush()
         if self._queue:
             log.warning("%d ratings of runs lost at the stop", len(self._queue))
         with contextlib.suppress(TimeoutError):
-            async with asyncio.timeout(1):
+            async with asyncio.timeout(CLOSE_S):
                 await self.http.aclose()
 
 

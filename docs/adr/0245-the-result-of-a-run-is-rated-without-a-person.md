@@ -50,8 +50,9 @@ before the rating is stored for good.
    before each request. Asking and sending end together after 5 seconds, as for spans.
    So a rating that waits is dropped when the run was erased or the traces were
    switched off. The same holds for one another rating has replaced.
-   At the stop of flow-control a request under way is cut off, the lead is given up, and
-   only then there is one last try of at most 2.5 seconds.
+   At the stop of flow-control a request under way is cut off. Asking what may still leave
+   runs beside the last work for the traces. The lead is given up, and only then there is
+   one last try. All of it, the traces included, ends within 5 seconds of the stop.
 9. **The console thanks** and never says that the rating was stored.
 10. **The platform halt does not stop it.** A rating starts nothing and holds no content.
 
