@@ -44,7 +44,7 @@ from papaia_flow_engine.interface import StepPlan
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_release.environment import ConnectionBinding
 from papaia_flow_release.routes import policy_from
-from papaia_flow_services import link_install, me_settings, state_store
+from papaia_flow_services import link_install, me_settings, state_store, trace_debug
 from papaia_flow_services.api import OPERATIONS, PREFIX, RESOURCES, openapi
 from papaia_flow_services.bundles import Publishers
 from papaia_flow_services.commands import LocalControl
@@ -479,7 +479,7 @@ async def _set_workflow_trace_mode(r: ApiRig) -> Any:
 
 
 async def _trace_debug(r: ApiRig, asked: bool) -> tuple[str, Callable[[], Awaitable[Any]]]:
-    """Debug as if the notice to the users existed; the test puts it back."""
+    """Debug, asked for by somebody else or not at all."""
     await r.apply(HELLO, state="draft")
     await follow_four_eyes(r, "off")
     r.api.collector = True
@@ -1636,7 +1636,14 @@ SETUPS: dict[str, Setup] = {
 
 
 @pytest.mark.parametrize("name", WRITES)
-def test_repeated_idempotency_key_has_no_second_effect(dsn: str, name: str) -> None:  # noqa: F811
+def test_repeated_idempotency_key_has_no_second_effect(
+    dsn: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    # As if Flow told the people who use a workflow about debug (ADR 0241).
+    monkeypatch.setattr(trace_debug, "NOTICE_SHOWN", True)
+
     # Retry and replay are operator duties; the administrator has no retry (3.3).
     roles = (
         ("flow-operator",)
