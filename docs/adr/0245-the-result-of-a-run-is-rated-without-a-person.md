@@ -30,11 +30,13 @@ before the rating is stored for good.
    run of the subflow, which has a trace and a page of its own.
 2. **Where.** On the page of the run. A task or a form comes before the end of the
    run, so there is no result to rate yet; the form links to the run.
-3. **Who.** Every person who sees the run. flow-api checks it, as for the page.
-   Service accounts do not rate.
-4. **One rating per run.** Everybody who sees the run sees the same one and can change
-   it or take it back. The help of the console says so.
-5. **No person anywhere.** `flow_api.run_ratings` holds the run and the thumb, not who
+3. **Who.** Every person who sees the result of the run by a right of their own. Who sees
+   only when it ran, such as an auditor, gets a 404 and can neither read nor change the
+   rating. Service accounts do not rate.
+4. **One rating per run.** Everybody who sees the result sees the same one and can change
+   it. The same thumb pressed by a second person stays; taking it back is a button of
+   its own. The help of the console says so.
+5. **Flow does not keep who rated.** `flow_api.run_ratings` holds the run and the thumb, not who
    or when. `PUT /runs/{run_id}/rating` needs no idempotency key: the stored request
    would tie the caller to the run, and sending it twice says the same. For the same
    reason the command is not stored and is no entry of the audit.
@@ -47,18 +49,26 @@ before the rating is stored for good.
 8. **Asked right before sending.** Whether the run can still be rated is asked again
    before each request. Asking and sending end together after 5 seconds, as for spans.
    So a rating that waits is dropped when the run was erased or the traces were
-   switched off.
+   switched off. The same holds for one another rating has replaced.
+   At the stop of flow-control a request under way is cut off, the lead is given up, and
+   only then there is one last try of at most 2.5 seconds.
 9. **The console thanks** and never says that the rating was stored.
 10. **The platform halt does not stop it.** A rating starts nothing and holds no content.
 
 ## Consequences
 
+- **A rating can still hint at a person.** The row names the run, and the run who started
+  it. If hardly anybody else sees that run, it is clear whose thumb it is. The receiver
+  gets the trace id only and cannot tell.
+- **Times.** The receiver stores when a rating came. Together with the access log of a
+  proxy, which names who called the address, somebody who reads both can tell who rated.
+  Flow itself writes no such log.
 - A rating that waits is lost with a restart of flow-control. The page of the run then
-  still shows it. Pressing twice sends it again.
-- Somebody with access to the access log of a proxy can see who called the address of a
-  rating. Flow itself writes no such log.
+  still shows it. Pressing the same thumb sends it again.
+- The hour counts from the first rating that waits. A change of one that has waited for
+  almost an hour is dropped with it a little later.
 - After the traces were switched off, a rating can be neither changed nor taken back,
-  also once they are on again.
+  also once they are on again. One that was sent before stays at the receiver.
 - Erasing a run removes its rating in Flow. Removing it at the receiver comes with the
   deletion of the trace.
 - Migration `0062` of flow-api adds one empty table. A backup taken after it goes back

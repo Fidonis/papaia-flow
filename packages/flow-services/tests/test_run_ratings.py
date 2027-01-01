@@ -81,7 +81,7 @@ class Receiver:
 
 
 def sender(receiver: Receiver, may: run_ratings.May | None = None) -> Sender:
-    async def always(_run: int) -> bool:
+    async def always(_run: int, _rating: str) -> bool:
         return True
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(receiver))
@@ -171,6 +171,8 @@ def test_tel_11_the_last_rating_counts_and_can_be_taken_back(
             await x.ratings.rate(run_id, "down")
             await x.ratings.sender.flush()
             assert x.receiver.taken == [(trace, "down")]
+            # A rating that another one replaced does not leave any more.
+            assert not await x.ratings.may_leave(run_id, "up")
             await x.ratings.rate(run_id, "withdrawn")
             assert await x.ratings.of(run_id) == _shown(run_id, None)
             await x.ratings.sender.flush()
@@ -365,7 +367,7 @@ def test_tel_11_nothing_leaves_when_it_is_not_known_whether_it_may() -> None:
     async def body() -> None:
         receiver = Receiver()
 
-        async def broken(_run: int) -> bool:
+        async def broken(_run: int, _rating: str) -> bool:
             raise OSError
 
         s = sender(receiver, broken)
@@ -386,9 +388,61 @@ def test_tel_11_it_is_sent_in_the_background_and_once_more_at_the_stop() -> None
             while not receiver.taken:  # noqa: ASYNC110 - a stand-in, no event
                 await asyncio.sleep(0.01)
         stop.set()
+        await asyncio.wait_for(task, 1)
         s.add(2, trace_id(2), "down")
-        await asyncio.wait_for(task, 5)
+        await s.last_ask()
+        await s.close()
         assert [t for t, _ in receiver.taken] == [trace_id(1), trace_id(2)]
+
+    run(body())
+
+
+@pytest.mark.parametrize("takes_s", [3600.0, 2.0])
+def test_tel_11_a_silent_or_slow_receiver_does_not_hold_up_the_stop(takes_s: float) -> None:
+    async def body() -> None:
+        receiver, stop = Receiver(), asyncio.Event()
+
+        async def answer(_trace: str) -> int:
+            await asyncio.sleep(takes_s)
+            return 202
+
+        receiver.answer = answer
+        s = sender(receiver)
+        for n in range(1, 101):
+            s.add(n, trace_id(n), "up")
+        task = asyncio.create_task(s.run(stop))
+        async with asyncio.timeout(5):
+            while not receiver.asked:  # noqa: ASYNC110 - a stand-in, no event
+                await asyncio.sleep(0.01)
+        # In the middle of a request: the lead is given up right after this.
+        loop = asyncio.get_running_loop()
+        began = loop.time()
+        stop.set()
+        await task
+        assert loop.time() - began < 0.5  # noqa: PLR2004
+        assert s.waiting == 100  # noqa: PLR2004
+        await s.last_ask()
+        await s.close()
+        assert loop.time() - began < 5  # noqa: PLR2004
+
+    run(body())
+
+
+def test_tel_11_the_last_try_sends_only_what_was_known_to_be_allowed() -> None:
+    async def body() -> None:
+        receiver = Receiver()
+
+        async def one(run: int, _rating: str) -> bool:
+            if run == 3:  # noqa: PLR2004
+                raise OSError
+            return run == 1
+
+        s = sender(receiver, one)
+        for n in (1, 2, 3):
+            s.add(n, trace_id(n), "up")
+        await s.last_ask()
+        await s.close()
+        assert [t for t, _ in receiver.taken] == [trace_id(1)]
 
     run(body())
 
@@ -468,9 +522,9 @@ def test_tel_11_who_sees_the_run_rates_it_and_nothing_names_the_person(
             before = [(await r.env.rows(f"SELECT count(*) AS n FROM {t}"))[0]["n"] for t in tables]  # noqa: S608 - fixed names
             answer = await _rate(r, run_id, "down", "flow-user")
             assert (answer.status_code, answer.json()["rating"]) == (200, "down")
-            # Everybody who sees the run sees the one rating.
-            admin = auth("flow-admin", sub="adm")
-            assert (await r.http.get(url, headers=admin)).json()["rating"] == "down"
+            # Everybody who sees the result sees the one rating.
+            again = (await r.http.get(url, headers=starter)).json()
+            assert again == _shown(run_id, "down")
             # Neither a stored request nor an entry ties the person to it.
             after = [(await r.env.rows(f"SELECT count(*) AS n FROM {t}"))[0]["n"] for t in tables]  # noqa: S608 - fixed names
             assert after == before
@@ -493,6 +547,28 @@ def test_tel_11_who_does_not_see_the_run_cannot_rate_it(dsn: str) -> None:  # no
             assert stranger.status_code == 404
             assert (await _rate(r, 4711, "up", "flow-admin", sub="adm")).status_code == 404
             assert await r.env.rows("SELECT * FROM flow_api.run_ratings") == []
+
+    run(body())
+
+
+def test_tel_11_who_sees_only_the_times_of_a_run_neither_reads_nor_changes_its_rating(
+    dsn: str,  # noqa: F811
+) -> None:
+    async def body() -> None:
+        async with rating_api(dsn) as (r, _, run_id):
+            assert (await _rate(r, run_id, "up", "flow-user")).status_code == 200
+            url = f"{PREFIX}/runs/{run_id}"
+            for role, sub in (("flow-auditor", "P-audit"), ("flow-operator", "P-op")):
+                who = auth(role, sub=sub)
+                shown = await r.http.get(url, headers=who)
+                assert (shown.status_code, shown.json().get("payload_view") == "full") == (
+                    200,
+                    False,
+                )
+                assert (await r.http.get(url + "/rating", headers=who)).status_code == 404
+                assert (await _rate(r, run_id, "down", role, sub=sub)).status_code == 404
+            kept = await r.env.rows("SELECT rating FROM flow_api.run_ratings")
+            assert [x["rating"] for x in kept] == ["up"]
 
     run(body())
 

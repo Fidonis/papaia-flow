@@ -1335,6 +1335,11 @@
     "kind": "text"
   },
   {
+    "key": "console.run.rate.withdraw",
+    "text": "Zurücknehmen",
+    "kind": "text"
+  },
+  {
     "key": "console.run.rate.thanks",
     "text": "Danke für Ihre Rückmeldung.",
     "kind": "text"
@@ -1346,12 +1351,12 @@
   },
   {
     "key": "console.run.rate.about",
-    "text": "Je Lauf gibt es eine Bewertung. Alle, die den Lauf sehen, sehen sie und können sie ändern; die letzte zählt. Noch einmal drücken nimmt sie zurück.",
+    "text": "Je Lauf gibt es eine Bewertung. Alle, die das Ergebnis sehen, sehen sie und können sie ändern oder zurücknehmen; die letzte zählt. Wird die Telemetrie ausgeschaltet, geht beides nicht mehr.",
     "kind": "text"
   },
   {
     "key": "console.run.rate.person",
-    "text": "Die Bewertung geht an die Telemetrie, ohne Ihren Namen und ohne Inhalte. Flow merkt sich nicht, wer bewertet hat.",
+    "text": "Die Bewertung geht an die Telemetrie, ohne Ihren Namen und ohne Inhalte. Flow merkt sich nicht, wer bewertet hat. Sehen nur wenige diesen Lauf, können sie es vermuten.",
     "kind": "text"
   },
   {

@@ -447,10 +447,13 @@ def test_tel_10_a_restore_changes_nothing_where_traces_were_never_used(
                 return
             assert (sent or {})["papaia.mode"] == "quality"
             assert await d.r.env.rows("SELECT * FROM flow_api.trace_modes") == []
-            assert await d.r.env.val(
-                "SELECT count(*) FROM flow_gov.chain"
-                " WHERE body::jsonb ->> 'action' LIKE 'trace%'"
-            ) == 0
+            assert (
+                await d.r.env.val(
+                    "SELECT count(*) FROM flow_gov.chain"
+                    " WHERE body::jsonb ->> 'action' LIKE 'trace%'"
+                )
+                == 0
+            )
 
     run(body())
 

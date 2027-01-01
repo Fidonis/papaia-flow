@@ -1048,7 +1048,7 @@ export function RunPage({ lang, runId, csrf, read = readRun, act = actRun, detai
       ) : (
         <Actions lang={lang} run={run} named={named} busy={busy} onAct={onAct} />
       )}
-      {run.state === "succeeded" && <RunRating lang={lang} runId={run.runId} csrf={csrf} fetcher={fetcher} />}
+      {run.state === "succeeded" && run.payloadView === "full" && <RunRating lang={lang} runId={run.runId} csrf={csrf} fetcher={fetcher} />}
       {run.tree !== null && <RunTree lang={lang} tree={run.tree} badge={badge} names={titles ?? undefined} />}
       <UnreachableApprovals lang={lang} items={run.unreachable ?? []} named={named} />
       <UnreachedNotices lang={lang} items={run.unreached ?? []} named={named} />

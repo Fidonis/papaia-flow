@@ -39,7 +39,7 @@ file mirrors the published releases.
 - After a restore the traces are off until an administrator switches them on again
   (ADR 0241): the database does not know what was switched off since the backup.
   An installation that never used them does not change.
-- People who see a run that succeeded with a model rate its result with a thumb on
+- People who see the result of a run that succeeded with a model rate it with a thumb on
   the page of the run, change it and take it back (ADR 0245;
   `/runs/{run_id}/rating`). There is one rating per run, and Flow does not keep
   who gave it. flow-control passes it on to the telemetry add-on with the trace id
