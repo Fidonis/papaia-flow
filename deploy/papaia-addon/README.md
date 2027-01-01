@@ -277,7 +277,7 @@ readable by uid 10001. Whoever mounts that directory can read it. An address
 with a user or a secret is refused, because addresses are logged. The
 processes read the file when they start.
 
-A run is one trace (ADR 0239): `flow.run`, its steps, the calls of models and
+A run is one trace (ADR 0237): `flow.run`, its steps, the calls of models and
 tools and the actions of providers, with durations, tokens, outcomes and
 codes. No content, no person and no run number is sent. Workflow, steps and tools
 in a folder only one person reaches are sent as `other`. A collector that is

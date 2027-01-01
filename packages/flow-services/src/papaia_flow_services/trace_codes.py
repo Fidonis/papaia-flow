@@ -1,5 +1,5 @@
 """What Flow says in a trace about a result: ``papaia.outcome`` and
-``error.type`` (ADR 0239).
+``error.type`` (ADR 0237).
 
 ``error.type`` comes from a list: a code of the error catalogue, else a class
 Flow or the provider contract names, else ``other``. A provider can put any

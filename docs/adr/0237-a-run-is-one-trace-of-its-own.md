@@ -1,5 +1,5 @@
 ---
-adr: 0239
+adr: 0237
 title: A run is one trace of its own, after the trace contract
 status: Proposed
 date: 2027-01-01
@@ -13,7 +13,7 @@ supersedes: null
 superseded_by: null
 ---
 
-# ADR 0239: A run is one trace of its own, after the trace contract
+# ADR 0237: A run is one trace of its own, after the trace contract
 
 > Amends ADR 0081, decisions 1 and 5, and ADR 0098, decision 2.
 

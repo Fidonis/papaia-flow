@@ -487,7 +487,7 @@ def test_unreferenced_uploads_expire_after_24_hours() -> None:
 
 
 def test_a_trigger_run_has_a_trace_of_its_own(dsn: str) -> None:  # noqa: F811
-    # OP-29 (ADR 0239): also for an event with the CloudEvents attribute
+    # OP-29 (ADR 0237): also for an event with the CloudEvents attribute
     # `traceparent`; two runs it starts would share its trace.
     trace = "4bf92f3577b34da6a3ce929d0e0e4736"
     given = f"00-{trace}-00f067aa0ba902b7-01"

@@ -156,6 +156,6 @@ network.
 
 ## Addendum 1 (2027-01-01): a run has a trace of its own
 
-ADR 0239 replaces the tracing part of decision 1 and decision 5: a run does not
+ADR 0237 replaces the tracing part of decision 1 and decision 5: a run does not
 continue the trace of its caller or event, HTTP requests are no spans, and the
 spans and their fields follow the trace contract. The metrics stay as they are.

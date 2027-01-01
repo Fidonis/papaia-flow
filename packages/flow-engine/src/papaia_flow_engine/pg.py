@@ -186,7 +186,7 @@ _BY_ITSELF = (
 
 
 def new_trace() -> str:
-    """The trace of a new run (ADR 0239): a random trace id and the id of its
+    """The trace of a new run (ADR 0237): a random trace id and the id of its
     root span, never those of a caller or an event. Two runs one event starts
     have two traces."""
     return f"00-{secrets.token_hex(16)}-{secrets.token_hex(8)}-01"
@@ -234,7 +234,7 @@ class PgExecutionLayer:
         self.new_correlation: Callable[[], str] | None = None
         # Called inside the transaction of every hold (FL-41, ADR 0157).
         self.on_hold: HoldForward | None = None
-        # Called after the commit that ends a run (ADR 0239). The runs ended
+        # Called after the commit that ends a run (ADR 0237). The runs ended
         # by a transaction are kept under its connection until then.
         self.on_finished: FinishedForward | None = None
         self._ended: dict[int, list[int]] = {}

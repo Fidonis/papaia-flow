@@ -658,7 +658,7 @@ class LocalControl:
     async def start(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
             # A flow-api of an earlier version still names a trace; a run
-            # has its own (ADR 0239).
+            # has its own (ADR 0237).
             given = {k: v for k, v in args["start"].items() if k != "traceparent"}
             start = RunStart(**given)
         except RunIdentityError as exc:

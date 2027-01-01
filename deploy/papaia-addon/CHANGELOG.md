@@ -19,7 +19,7 @@ All notable changes to the papaia Flow add-on bundle.
 ### Changed
 
 - The traces Flow sends to `PAPAIA_FLOW_OTLP_ENDPOINT` are other ones (ADR
-  0239): one trace per run with its steps, model and tool calls; every provider
+  0237): one trace per run with its steps, model and tool calls; every provider
   is the service `flow-provider`; HTTP requests, run numbers and folders are no
   longer sent. New: `PAPAIA_FLOW_OTLP_SECRET_FILE` for a collector that asks for
   a sign-in. An endpoint with a user or a secret in the address is refused.

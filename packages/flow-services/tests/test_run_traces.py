@@ -1,4 +1,4 @@
-"""A run is one trace after the trace contract (TEL-02, TEL-03, TEL-06; ADR 0239).
+"""A run is one trace after the trace contract (TEL-02, TEL-03, TEL-06; ADR 0237).
 
 Everything the processes send goes to one collector and is checked against
 the schema and the reference rule of the contract (``trace_contract_support``).

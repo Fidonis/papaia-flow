@@ -381,7 +381,7 @@ def test_start_with_a_start_key_is_idempotent(dsn: str) -> None:  # noqa: F811
 
 
 def test_every_run_has_a_trace_of_its_own(dsn: str) -> None:  # noqa: F811
-    # OP-29, ADR 0239: the run keeps the trace drawn when it was created, so
+    # OP-29, ADR 0237: the run keeps the trace drawn when it was created, so
     # that every step is in it whoever claims it.
     async def body() -> None:
         async with engine(dsn, planner=Scripted(linear("a"))) as env:
@@ -418,7 +418,7 @@ def test_a_run_that_has_not_ended_gets_its_trace_with_the_upgrade(dsn: str) -> N
 
 
 def test_the_end_of_a_run_is_told_after_its_commit(dsn: str) -> None:  # noqa: F811
-    # ADR 0239: once per run, and never for a transaction that was rolled back.
+    # ADR 0237: once per run, and never for a transaction that was rolled back.
     async def body() -> None:
         async with engine(dsn, planner=Scripted(linear("a"))) as env:
             told: list[int] = []

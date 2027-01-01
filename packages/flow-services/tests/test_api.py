@@ -1745,7 +1745,7 @@ def test_authentication_roles_and_languages(dsn: str) -> None:  # noqa: F811
 def test_a_run_started_over_the_api_has_a_trace_of_its_own(
     dsn: str,  # noqa: F811
 ) -> None:
-    """OP-29 (ADR 0239): the caller's traceparent is not taken over."""
+    """OP-29 (ADR 0237): the caller's traceparent is not taken over."""
     trace = "4bf92f3577b34da6a3ce929d0e0e4736"
 
     async def body() -> None:

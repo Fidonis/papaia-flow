@@ -1,4 +1,4 @@
--- Every run has a trace of its own (OP-29, ADR 0239).
+-- Every run has a trace of its own (OP-29, ADR 0237).
 --
 -- runs.traceparent held the span that started the run, so two runs started
 -- by one event shared a trace. It now holds a random trace id and the id of

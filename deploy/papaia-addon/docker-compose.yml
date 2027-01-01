@@ -33,7 +33,7 @@ x-hardened: &hardened
 
 # Span export of a process (OP-29, ADR 0081): off until the operator names an
 # https collector; the CA file and the file with the secret of Flow at the
-# collector (ADR 0239) lie under $PAPAIA_CONFIG_DIR/certs (/certs).
+# collector (ADR 0237) lie under $PAPAIA_CONFIG_DIR/certs (/certs).
 # The bundle brings no collector of its own (ADR 0098, CORE-P02).
 #
 # Suite PKI (ADR 0128, contract papaia.platform-pki/1): with PAPAIA_PKI_DIR set,

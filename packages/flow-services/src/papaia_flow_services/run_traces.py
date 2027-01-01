@@ -1,4 +1,4 @@
-"""The trace of a run as flow-control sees it (ADR 0239).
+"""The trace of a run as flow-control sees it (ADR 0237).
 
 flow-control knows the definition of a run, so it names what a span may say:
 the workflow, the declared step and the tool a model asked for. It hands the
