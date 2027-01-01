@@ -267,6 +267,7 @@ to the hosts of the approved connections of that add-on.
 | `FLOW_EGRESS_LINK_PROVIDER` | `PAPAIA_FLOW_LINK_PROVIDER` | name of the add-on as a provider (`flow link list`); flow-egress opens the way out under it |
 | `FLOW_LINK_DECLARATION` | `PAPAIA_FLOW_LINK_DIR` | `declaration.json` in that directory, written by `flow link show <add-on> --declaration` |
 | `FLOW_LINK_SERVERS` | `PAPAIA_FLOW_LINK_SERVERS` | `name=https://...,...` for the tool servers the declaration names; for a REST operation of the catalog it overrides the address of the catalog (ADR 0227) |
+| `FLOW_LINK_DIRECT_PEER` | `PAPAIA_FLOW_LINK_DIRECT_PEER` | the one service name of the add-on when the core reaches it over a network of its own (below); only a catalog address with exactly this host is called direct, without the proxy. Empty: none is |
 | `FLOW_LINK_PLATFORM_CA` | fixed (`$PAPAIA_PKI_DIR/ca-bundle.crt`, empty without `PAPAIA_PKI_DIR`) | the only trust anchor of `https` addresses inside the installation (a single service name, ADR 0198) |
 | `FLOW_LINK_BRIDGES` | `PAPAIA_FLOW_LINK_BRIDGES` | read by flow-control: `<provider>=https://provider-link:8443` |
 | `FLOW_PLATFORM_CATALOG` | fixed (`$PAPAIA_CONFIG_DIR/platform/services.json`) | read by flow-control: the platform catalog, the source of links in the stack; unset stand-alone |
@@ -308,6 +309,46 @@ the old range follows the move.
 The compose file holds one bridge; a
 second add-on with actions needs a copy of the service with its own
 network (open point of ADR 0118).
+
+### The service of an installed add-on
+
+An add-on installed next to Flow that offers service-only actions to Flow's
+service accounts (ADR 0239) is reached over a network of its own, not through
+flow-egress (ADR 0198, addendum of 2027-01-01). What the core does: it
+creates the network for the pair of Flow and the add-on, labels it
+`de.fidonis.papaia.link` (`<module>:<add-on>`), makes it `internal` with the
+driver option `com.docker.network.bridge.gateway_mode_ipv4=isolated` (and
+`..._ipv6` when IPv6 is on) and gives it two members, `provider-link` and the
+service of the add-on, which serves `https` with a certificate of the suite
+PKI for its service name. It attaches the bridge to that network and puts
+`https://<service>:<port>/` into the catalog. The bridge calls that address
+directly with `ca-bundle.crt` and writes one line per call
+(`"event":"link_direct"`, target, correlation id, outcome, status, bytes; no
+token, no body). Only the service named in `PAPAIA_FLOW_LINK_DIRECT_PEER` is
+called this way: an address you name in `PAPAIA_FLOW_LINK_SERVERS`, a catalog
+address with another host and every address while the setting is empty keep the
+proxy of the environment, which has no route to the service, so the step fails
+as not connected and nothing reaches it.
+
+What stays manual for each such add-on, as for every link:
+
+1. Approve the link (`flow link approve <add-on> --digest ... --reason ...`, a
+   second person while four eyes are on).
+2. Set `PAPAIA_FLOW_LINK_ADDON`, `PAPAIA_FLOW_LINK_PROVIDER`,
+   `PAPAIA_FLOW_LINK_BRIDGES` and `PAPAIA_FLOW_LINK_DIRECT_PEER` (the service
+   name of that add-on as the catalog gives it) for the bridge of that add-on;
+   one bridge serves one add-on.
+3. Write the declaration: `flow link show <add-on> --declaration >
+   integration/papaia-flow/link/declaration.json`.
+4. Start `provider-link` and restart it after every changed declaration.
+5. Give the service account `use` and `assign` (ADR 0152) and keep
+   `approvals.four_eyes` on where an author must not assign it.
+
+`flow-doctor` accepts the network when it carries the label, is internal and
+isolated and has exactly two members, one of them the bridge and the other a
+container of another compose project that names the add-on of the label (by
+project, service or container name); a network made
+with a plain `internal: true` is refused with the option named.
 
 ### Files in an action
 
