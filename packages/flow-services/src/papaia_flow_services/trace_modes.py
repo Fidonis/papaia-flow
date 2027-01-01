@@ -258,9 +258,9 @@ def _with_collector(api: FlowApi) -> None:
 
 def _mode(call: Call) -> str:
     mode = call.body.get("mode")
-    if mode not in MODES or set(call.body) != {"mode"}:
+    if not isinstance(mode, str) or mode not in MODES or set(call.body) != {"mode"}:
         raise ApiError("FLOW-API-INVALID-REQUEST", "mode is off or quality")
-    return str(mode)
+    return mode
 
 
 async def _shown(api: FlowApi) -> dict[str, Any]:
