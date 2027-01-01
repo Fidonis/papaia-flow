@@ -153,6 +153,18 @@ TARGET_UNREACHABLE = "FLOW-TARGET-UNREACHABLE"
 MODEL_UNREACHABLE = "FLOW-MODEL-UNREACHABLE"
 
 
+async def restricted_runs(
+    con: asyncpg.Connection | asyncpg.Pool, run_ids: Iterable[int]
+) -> frozenset[int]:
+    """The runs of ``run_ids`` whose processing is restricted (Art. 18), read
+    on ``con``: a caller in a transaction needs no second connection."""
+    rows = await con.fetch(
+        "SELECT run_id FROM flow_exec.runs WHERE run_id = ANY($1::bigint[]) AND restricted",
+        list(run_ids),
+    )
+    return frozenset(r["run_id"] for r in rows)
+
+
 class PgExecutionLayer:
     def __init__(
         self,
@@ -2566,11 +2578,7 @@ class PgExecutionLayer:
 
     async def restricted_among(self, run_ids: Iterable[int]) -> frozenset[int]:
         """The runs of ``run_ids`` whose processing is restricted (Art. 18)."""
-        rows = await self._pool.fetch(
-            "SELECT run_id FROM flow_exec.runs WHERE run_id = ANY($1::bigint[]) AND restricted",
-            list(run_ids),
-        )
-        return frozenset(r["run_id"] for r in rows)
+        return await restricted_runs(self._pool, run_ids)
 
     async def restrict_run(self, run_id: int, on: bool, *, actor: str, reason: str) -> None:
         """Restrict processing (Art. 18) or lift the restriction. A running or

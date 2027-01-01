@@ -57,6 +57,7 @@ from papaia_kit.ui import mail as kit_mail
 from papaia_flow_definition import conversation
 from papaia_flow_definition.schema import DATA_CLASSES
 from papaia_flow_engine.interface import HeldRun
+from papaia_flow_engine.pg import restricted_runs
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.calendar import Calendar
 from papaia_flow_interpreter.executors import Call, Result
@@ -1429,6 +1430,9 @@ class Notifications:
                 now,
                 max(1, min(limit, CLAIM_MAX)),
             )
+            # A run restricted since (Art. 18): what still waits leaves as a
+            # pointer, without the title and the text of the step.
+            held = await restricted_runs(con, {r["run_id"] for r in rows})
             joined: set[int] = set()
             for row in rows:
                 if row["delivery"] in joined:
@@ -1436,7 +1440,8 @@ class Notifications:
                 if await self._ended(con, row, now):
                     continue
                 locale = row["locale"] or self.locale
-                subject, text, href = render(row, row["mode"], locale, self.base_url, self.own_urls)
+                mode = "pointer" if row["run_id"] in held else row["mode"]
+                subject, text, href = render(row, mode, locale, self.base_url, self.own_urls)
                 kit_mail_input: dict[str, str] | None = None
                 if row["channel_kind"] == "mail" and self.installation and not row["digest"]:
                     kit_mail_input = await self._kit_mail(con, row, locale, href, now)
@@ -1471,10 +1476,10 @@ class Notifications:
                     # One message for all of them: titles and links (ADR 0119).
                     joined.update(o["delivery"] for o in others)
                     items = [(subject, href)]
+                    held_too = await restricted_runs(con, {o["run_id"] for o in others})
                     for other in others:
-                        title, _, link = render(
-                            other, other["mode"], locale, self.base_url, self.own_urls
-                        )
+                        mode = "pointer" if other["run_id"] in held_too else other["mode"]
+                        title, _, link = render(other, mode, locale, self.base_url, self.own_urls)
                         items.append((title, link))
                     subject, text = notify_schedule.digest_message(items, locale)
                 job = {

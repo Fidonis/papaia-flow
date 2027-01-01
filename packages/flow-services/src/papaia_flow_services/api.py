@@ -349,6 +349,7 @@ OPERATIONS: tuple[Op, ...] = (
         "my_notifications_summary",
         "tasks",
         "How many own notifications are unread, without those of tasks",
+        no_store=True,
     ),
     Op(
         "GET",

@@ -1189,7 +1189,9 @@ class Console:
             "x-request-id": platform_audit.correlation_of(request.headers),
         }
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=self._api), base_url=self.config.url
+            # An error in flow-api is an answer 500 here and no error of the page.
+            transport=httpx.ASGITransport(app=self._api, raise_app_exceptions=False),
+            base_url=self.config.url,
         ) as inner:
             try:
                 async with asyncio.timeout(UNREAD_S):

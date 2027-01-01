@@ -13,7 +13,8 @@ file mirrors the published releases.
 ### Added
 
 - The text of a message follows a restriction of its run: while that is in
-  force, its recipients see that there is a message and not what it says.
+  force, its recipients see that there is a message and not what it says, on
+  the page and in mails, digests and events that had not left yet.
 - "Meine Benachrichtigungen" in the console: what workflows told the person,
   with a mark for unread messages and their number in the navigation. What
   waits for a decision stays on "Meine Aufgaben"

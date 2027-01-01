@@ -92,7 +92,7 @@ async def join(  # noqa: PLR0913 - the lease of the lead, handed on
     """The other due digest deliveries of the lead's person and channel,
     leased with the lead: one report settles all of them."""
     rows: list[asyncpg.Record] = await con.fetch(
-        "SELECT d.id AS delivery, d.mode, n.id, n.kind, n.workflow, n.subject, n.body,"
+        "SELECT d.id AS delivery, d.mode, n.id, n.kind, n.run_id, n.workflow, n.subject, n.body,"
         " n.approval_task FROM flow_api.notification_deliveries d"
         " JOIN flow_api.notifications n ON n.id = d.notification_id"
         " WHERE d.state = 'pending' AND d.digest AND d.person_id = $1 AND d.channel = $2"

@@ -334,10 +334,14 @@ the address attributes of a live identity provider or SCIM client.
    which also knows when it is done (`tasks=false`; without the parameter
    `GET /me/notifications` answers as before). The navigation shows the number
    of unread messages behind the label, from
-   `GET /me/notifications/summary`, at most `99+`. A page waits for the count
+   `GET /me/notifications/summary`, at most `99+`. The number is as of the
+   load of the page. A page waits for the count
    for one second at most and is shown without it otherwise. The page changes
    nothing about amendment 2: a message that is only there does not count as
    delivered.
    A message of a run whose processing is restricted is shown without its
    title and text, as the page of the run withholds them, until the
-   restriction ends (`withheld`).
+   restriction ends (`withheld`). What still waits for a channel when the
+   restriction begins (a mail, a digest, an event) leaves as a pointer: the
+   delivery looks at the run again when it is handed out. What has left
+   before stays where it is.

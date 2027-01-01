@@ -66,9 +66,17 @@ class NotificationApi:
 
     def _sees_run(self, call: Call) -> Callable[[int], Awaitable[bool]]:
         """Whether the caller sees the data of a run, as the page of the run
-        decides it; a run that is gone or restricted shows nothing."""
+        decides it without break-glass: that opens a run, not the
+        messages. A run that is gone or restricted shows nothing. Each run is
+        asked once per request."""
+        known: dict[int, bool] = {}
 
         async def sees(run_id: int) -> bool:
+            if run_id not in known:
+                known[run_id] = await ask(run_id)
+            return known[run_id]
+
+        async def ask(run_id: int) -> bool:
             try:
                 view = await self.layer.run(run_id)
             except RunNotFoundError:
@@ -76,7 +84,9 @@ class NotificationApi:
             target = run_target(
                 view.folder, view.started_by, view.run_mode, self.environment.name, view.workflow
             )
-            return not view.restricted and payload_view(call.guard, target) == "full"
+            return (
+                not view.restricted and payload_view(call.guard, target, breakglass=False) == "full"
+            )
 
         return sees
 

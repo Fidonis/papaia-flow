@@ -63,7 +63,11 @@ def test_the_list_holds_the_own_messages_and_leaves_tasks_out(dsn: str) -> None:
             assert await ids(f"tasks=false&before={second}") == [first]
             assert len(await ids("")) == 3  # noqa: PLR2004 - as before, with the task
             assert (await get("/me/notifications?before=x")).status_code == 400  # noqa: PLR2004
-            assert (await get("/me/notifications/summary")).json() == {"unread": 2}
+            counted = await get("/me/notifications/summary")
+            assert (counted.json(), counted.headers["cache-control"]) == (
+                {"unread": 2},
+                "no-store",
+            )
             read = await r.http.post(
                 f"{PREFIX}/me/notifications/{first}/read",
                 json={},
@@ -114,6 +118,7 @@ def test_a_message_of_a_restricted_run_is_shown_without_its_text(dsn: str) -> No
         ({"unread": "3"}, "Meine Benachrichtigungen<"),
         ([], "Meine Benachrichtigungen<"),
         (None, "Meine Benachrichtigungen<"),
+        (RuntimeError("down"), "Meine Benachrichtigungen<"),
     ],
 )
 def test_the_navigation_counts_what_is_unread_and_waits_for_nothing(
@@ -123,6 +128,8 @@ def test_the_navigation_counts_what_is_unread_and_waits_for_nothing(
 
     async def summary(request: Request) -> Response:
         assert request.headers["authorization"].startswith("Bearer ")
+        if isinstance(answer, Exception):
+            raise answer
         if answer is None:
             await asyncio.sleep(5)
         return JSONResponse(answer)
