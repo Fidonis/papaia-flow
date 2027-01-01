@@ -9651,7 +9651,7 @@
   },
   {
     "key": "console.traces.about.off",
-    "text": "Off: nothing is sent, not even of runs that are going on or waiting. What was already sent stays there. Switching it on again counts for new runs only.",
+    "text": "Off: nothing is sent, not even of runs that are going on or waiting. What was already sent stays there. Switching it on again counts for new runs only. Workflows that start because of a fault or an event of this one have a mode of their own; they can show that it ran.",
     "kind": "text"
   },
   {

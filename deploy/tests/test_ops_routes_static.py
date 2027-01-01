@@ -157,6 +157,11 @@ def test_every_process_can_export_spans_but_is_off_by_default() -> None:
         if "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE" in (svc.get("environment") or {})
     }
     assert named == dict.fromkeys(SENDERS, "/run/flow/otlp.secret")
+    # An earlier build wrote it for seven providers too: those files go.
+    given = ("files", "http", "mail", "docs", "soap", "sql", "link")
+    gone = f"for dir in {' '.join(f'provider-{name}' for name in given)}; do"
+    removal = f'{gone}\n    rm -f "$PKI/$dir/otlp.secret"\ndone\n'
+    assert removal in STACKS["addon"]["pki"]
     for name in SENDERS:
         mounts = [v for v in services[name]["volumes"] if isinstance(v, dict)]
         (own,) = [v for v in mounts if v.get("target") == "/run/flow"]

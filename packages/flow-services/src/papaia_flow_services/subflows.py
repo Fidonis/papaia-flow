@@ -26,6 +26,7 @@ Rules of M2:
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import logging
 from dataclasses import dataclass
@@ -106,7 +107,9 @@ class Subflows:
         try:
             # A run of Flow starts the child: it acts as the child's declared
             # account (FL-14, D-06).
-            start = self.interpreter.run_start(child, event, trigger="event")
+            start = dataclasses.replace(
+                self.interpreter.run_start(child, event, trigger="event"), above_run=call.run_id
+            )
         except RunIdentityError as exc:
             return _refuse("subflow_identity", exc.text_en)
         run_id = await self.layer.start(start)

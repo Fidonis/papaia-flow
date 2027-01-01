@@ -681,7 +681,7 @@ def trace_runs(
 
     modes = TraceModes(access.pool, debug)
     traces = RunTraces(telemetry.tracer, layer, modes, private, routed)
-    telemetry.tracer.exporter.modes = modes.now
+    telemetry.tracer.exporter.modes = modes.of
     protocol.traces = traces
     layer.own_traces = modes
     layer.on_finished = traces.finished

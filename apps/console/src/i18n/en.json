@@ -1929,7 +1929,7 @@
   "traces.mode.quality": "Quality",
   "traces.mode.off": "Off",
   "traces.about.quality": "Quality: of every run, the steps, models, functions, durations, amount of text and result codes are sent to the telemetry. No content and no persons.",
-  "traces.about.off": "Off: nothing is sent, not even of runs that are going on or waiting. What was already sent stays there. Switching it on again counts for new runs only.",
+  "traces.about.off": "Off: nothing is sent, not even of runs that are going on or waiting. What was already sent stays there. Switching it on again counts for new runs only. Workflows that start because of a fault or an event of this one have a mode of their own; they can show that it ran.",
   "traces.installationOff": "Switched off for the whole installation.",
   "traces.save": "Save",
   "traces.saved": "Saved.",

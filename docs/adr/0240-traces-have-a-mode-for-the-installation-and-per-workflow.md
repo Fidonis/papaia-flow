@@ -50,27 +50,37 @@ off while its action ran.
    off if its own workflow or that of any run above it is off. Otherwise a
    workflow that is off would show in the times of the workflows it starts. The
    run above does not follow the one below: it shows its own step that
-   started it, under the name from its own definition.
-6. **Asked right before sending.** An exporter asks for the modes of the runs in a
+   started it, under the name from its own definition. flow-control keeps the
+   run above with each run it starts that way (`runs.above_run`, migration `0027`
+   of the engine), and a run continued at its failed step takes it over. If it is
+   not known, as for runs from before the migration, nothing is sent.
+6. **What only follows a run has a mode of its own.** The workflow of an error path
+   (`on_failure`) and one started by an event of a run (`emit`) are runs of their
+   own workflow. If that one is traced, its trace can tell that the workflow that is
+   off has run or failed. This is decided and stands in the help of the
+   console. Whoever does not want it switches that workflow off too.
+7. **Asked right before sending.** An exporter asks for the modes of the runs in a
    batch before each request and sends the spans of the runs it gets an answer
    for. flow-control reads the database, a worker asks flow-control
    (`/worker/v1/trace-modes`). No answer, an error or an unknown run means that
    nothing is sent. The modes are also asked when a run is created and when a
    step is handed out, so a run that is off has no trace id and a
    provider gets none.
-7. **The switch waits for answers in use.** Asking and sending end together
-   after 5 seconds. Switching off is answered once no earlier answer can be in
-   use any more, at most 5 seconds later. From then on nothing leaves.
-8. **The worker sends the span of a provider's action.** A provider no longer
+8. **The switch waits for answers in use.** Asking and sending end together
+   after 5 seconds. Switching off is always answered 5 seconds after it took
+   effect, also because another flow-control may have led and answered until just
+   before. From then on nothing leaves.
+9. **The worker sends the span of a provider's action.** A provider no longer
    sends and gets no setting of the collector: no endpoint, no CA, no secret. The
    worker sends `flow.provider.action`, still as the service `flow-provider`, for
    every action a provider was called for, also over the back channel.
-9. **Nothing in that span is a word of the provider.** Workflow, provider and action
+10. **Nothing in that span is a word of the provider.** Workflow, provider and action
    come from flow-control. The outcome comes from the answer, and its error class
    only if the contract names it, else `other`. The SDK answers a call that carries
    a `traceparent` with `flow-action-time`, the start and the end of the action in
    Unix nanoseconds. The worker keeps them within the time it had the call open. If
-   they are missing or make no sense, that time itself counts.
+   they are missing or make no sense, that time itself counts. They are
+   rounded to milliseconds, because the digits below could carry anything.
 
 ## Consequences
 
@@ -80,7 +90,8 @@ off while its action ran.
 - A provider on the back channel has a span too, with the times of the worker.
 - While flow-control does not answer, workers drop their spans.
 - Migration `0060` of flow-api adds one empty table. A backup taken after it goes
-  back into this release or a later one.
+  back into this release or a later one. So does migration `0027` of the engine,
+  which adds a column.
 - The answer names a mode per run, so a temporary release can add its fields at
   the same place, checked right before sending.
 
@@ -94,6 +105,8 @@ off while its action ran.
 - **The workers hand all spans to flow-control.** One sender, but every span
   would take another way through the process that decides about the runs.
 - **A subflow with a mode of its own only.** See decision 5.
+- **Finding the run above in the tables of subflows and batches.** They do not know
+  a continued run, nor one whose start was not noted before a crash.
 
 ## References
 

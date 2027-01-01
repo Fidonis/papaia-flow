@@ -9651,7 +9651,7 @@
   },
   {
     "key": "console.traces.about.off",
-    "text": "Aus: Es wird nichts gesendet, auch nicht von Läufen, die schon laufen oder warten. Was schon gesendet wurde, bleibt dort. Wird wieder eingeschaltet, gilt das nur für neue Läufe.",
+    "text": "Aus: Es wird nichts gesendet, auch nicht von Läufen, die schon laufen oder warten. Was schon gesendet wurde, bleibt dort. Wird wieder eingeschaltet, gilt das nur für neue Läufe. Abläufe, die auf einen Fehler oder ein Ereignis dieses Ablaufs hin starten, haben ihren eigenen Modus; an ihnen ist erkennbar, dass er lief.",
     "kind": "text"
   },
   {

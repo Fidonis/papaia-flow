@@ -1262,7 +1262,7 @@ class WorkerProtocol:
         runs = (await self._body(request)).get("runs")
         if not isinstance(runs, list) or not all(isinstance(r, int) for r in runs):
             raise ProtocolError(400, "invalid_runs")
-        modes = {} if self.traces is None else await self.traces.modes.now(runs)
+        modes = {} if self.traces is None else await self.traces.modes.of(runs)
         return JSONResponse(
             {"modes": {str(run): dataclasses.asdict(mode) for run, mode in modes.items()}}
         )

@@ -878,11 +878,11 @@ class PgExecutionLayer:
             " planned, input, concurrency_key, concurrency_max, admitted, trigger_event,"
             " started_by, run_mode, start_key, traceparent, live_key, retry_of, origin_run,"
             " plan_time, position, trigger_kind, identity_kind, subject, initiator_azp,"
-            " initiator_sub, correlation_id, own_trace)"
+            " initiator_sub, correlation_id, own_trace, above_run)"
             " VALUES ($1, $2, $3, $14::jsonb, CASE WHEN $4::float8 IS NULL THEN NULL"
             "  ELSE clock_timestamp() + make_interval(secs => $4::float8) END,"
             " true, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $18, $19,"
-            " $20, $21, $22, $23, $24, $25, $26)"
+            " $20, $21, $22, $23, $24, $25, $26, $27)"
             " RETURNING run_id",
             start.workflow,
             start.folder,
@@ -910,6 +910,7 @@ class PgExecutionLayer:
             identity.initiator_sub,
             start.correlation_id,
             _new_trace() if traced else None,
+            start.above_run,
         )
         if seed is not None:
             # The records of the earlier attempt: succeeded, with the
@@ -1014,6 +1015,7 @@ class PgExecutionLayer:
                 traceparent=traceparent,
                 live_key=live_key,
                 identity=_continued_identity(row, started_by),
+                above_run=row["above_run"],
             )
             new_id, admitted = await self._create(con, continued, seed)
             await self._start_row(con, new_id, continued, RETRY_WAY)

@@ -77,7 +77,7 @@ class Debug:
     async def sent(self, run_id: int) -> dict[str, Any] | None:
         """What a span of the run carries when it is sent now."""
         collector = Collector()
-        exporter = tracing.OtlpExporter(collector.http, "https://otel:4318", modes=self.modes.now)
+        exporter = tracing.OtlpExporter(collector.http, "https://otel:4318", modes=self.modes.of)
         tracer = tracing.Tracer("flow-worker", exporter)
         with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=run_id):
             pass

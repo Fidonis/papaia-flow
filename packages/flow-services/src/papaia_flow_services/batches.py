@@ -388,6 +388,7 @@ class Batches:
             started_by=batch["started_by"],
             run_mode=batch["run_mode"],
             start_key=f"batch:{batch['id']}:{chunk['n']}",
+            above_run=batch["run_id"],
             identity=identity,
         )
 
