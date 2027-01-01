@@ -9731,7 +9731,7 @@
   },
   {
     "key": "console.debug.about.content",
-    "text": "With content: runs somebody starts here in Flow, and runs of a schedule. Who enters something must have seen the notice before.",
+    "text": "With content: runs somebody starts here in Flow, and runs of a schedule. Who enters something must have seen the notice before. What the workflow reads by itself, such as mails, files and results, can hold credentials too; only recognised ones are removed.",
     "kind": "text"
   },
   {
@@ -9757,6 +9757,11 @@
   {
     "key": "console.debugNotice.what",
     "text": "Inputs, results, instructions to the model and results of functions, to find a fault. Depending on their confidentiality, texts are redacted before.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.credentials",
+    "text": "Passwords and keys are removed where they can be recognised. In an ordinary sentence that does not always work, so please do not enter any credentials.",
     "kind": "text"
   },
   {

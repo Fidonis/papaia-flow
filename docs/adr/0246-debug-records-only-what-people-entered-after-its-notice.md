@@ -73,7 +73,8 @@ A workflow can also run as a part of another one. Its users then never see its n
    the clock of the browser says; an end by hand within 30 seconds. Until then it is there
    although nothing is recorded any more, never the other way round.
 8. **It promises no level.** Which texts are redacted depends on their class and the limit of the
-   release. The notice says "depending on their confidentiality" and no more.
+   release. The notice says "depending on their confidentiality" and no more. It asks not to
+   enter credentials, because only recognised ones are removed.
 9. **The person who releases is told.** A request goes to exactly those who can release it by the
    rules of ADR 0241, as far as the directory knows them: no deputies, never the person who
    asked, and neither the reason nor a name in the text. Who asks and can release it alone

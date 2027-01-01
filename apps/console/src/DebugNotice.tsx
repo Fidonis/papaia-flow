@@ -99,7 +99,7 @@ function useNotice(target: NoticeTarget, fetcher: Fetch | undefined): NoticeAnsw
 }
 
 // Everything the notice says about what can be read.
-const WORDS = ["debugNotice.line", "debugNotice.what", "debugNotice.who", "debugNotice.names", "debugNotice.from"] as const;
+const WORDS = ["debugNotice.line", "debugNotice.what", "debugNotice.credentials", "debugNotice.who", "debugNotice.names", "debugNotice.from"] as const;
 
 export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
   const answer = useNotice(target, fetcher);
@@ -169,6 +169,7 @@ export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
               <summary>{text(lang, "debugNotice.about")}</summary>
               <div style={DETAILS} tabIndex={0} role="group" aria-label={text(lang, "debugNotice.about")}>
                 <p>{text(lang, "debugNotice.what")}</p>
+                <p>{text(lang, "debugNotice.credentials")}</p>
                 <p>{text(lang, "debugNotice.who")}</p>
                 <p>{text(lang, "debugNotice.names")}</p>
                 <p>{text(lang, "debugNotice.until", { when: formatWhen(lang, notice.until) })}</p>

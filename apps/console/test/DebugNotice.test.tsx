@@ -250,7 +250,7 @@ describe("the notice of debug", () => {
     expect(details.open).toBe(false);
     await userEvent.click(screen.getByText("Was wird aufgezeichnet?"));
     expect(details.open).toBe(true);
-    for (const part of ["Anweisungen an das Modell", "Ergebnisse von Funktionen", "Zugang zur Telemetrie", "können aber Namen stehen", "08.01.2027", "nach 14 Tagen gelöscht, in Sicherungen erst mit deren Ablauf."]) {
+    for (const part of ["Anweisungen an das Modell", "Ergebnisse von Funktionen", "keine Zugangsdaten ein", "Zugang zur Telemetrie", "können aber Namen stehen", "08.01.2027", "nach 14 Tagen gelöscht, in Sicherungen erst mit deren Ablauf."]) {
       expect(details.textContent).toContain(part);
     }
   });
