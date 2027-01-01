@@ -164,16 +164,21 @@ Debug stays locked by `trace_debug.NOTICE_SHOWN` until the change that brings th
   not found. Other ways to say a password in a sentence may exist. In a list of names, such as
   `fields` or `required`, a word after the name of a password counts as the next name. A field
   with a clear name does not depend on any of this.
+- More than 64 large calls at once do not find room. Then no content shows of the runs they
+  belong to, nor of the runs connected with these; other runs of the worker are not concerned.
 - A call with more than can be looked at shows nothing, and neither does what follows in the run:
   a credential named behind the limit may stand without its name before it. A table with more
   than about 13,000 rows of four columns is such a call, and so is a long text with the name of
   a credential everywhere.
 - A value is known from the moment something named it. One that stood in an earlier call without
   a name was sent by then, and is taken out from the next call on.
-- A credential named only in the arguments of a call of a run that was not in debug, or of one
-  before a restart of flow-control, is not known to another worker. The settings of a connection
-  are known only to the worker that used it. Debug with content is meant for one worker, as the
-  bundle has it.
+- A credential named only in the arguments of a call is known to another worker as long as
+  flow-control remembers it: until flow-control restarts, or until 30 seconds after the end of
+  the run. If another worker continues the run after that, the value can be readable. The settings
+  of a connection are known only to the worker that used it. Neither happens with one worker, as
+  the bundle has it, as long as that worker runs; debug with content is meant for that.
+- What only the arguments of a run that was not in debug named is not known to a connected run
+  that is.
 - Where the data that started a run, or a result, names something like a credential in a form
   that is not clear, nothing of the run shows from there on, also where no step uses it.
 - An answer may take up text from before the release, as the contract allows.

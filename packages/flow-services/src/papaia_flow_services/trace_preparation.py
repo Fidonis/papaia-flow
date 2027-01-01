@@ -158,6 +158,12 @@ class Preparation:
                     await self._trimming
                 if self._task is not None:
                     await self._task
+        # The limit can end the wait for the one while the other still runs; neither may
+        # touch what is given up below.
+        left = [task for task in (self._trimming, self._task) if task is not None]
+        for task in left:
+            task.cancel()
+        await asyncio.gather(*left, return_exceptions=True)
         for waiting in (self._jobs, self._new):
             while waiting:
                 self._give_up(waiting.popleft())
