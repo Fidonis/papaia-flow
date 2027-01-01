@@ -22,6 +22,7 @@ from test_subject_requests import ADA, DPO, MAIL, QUICK, _evidence, _finished, _
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_services import cli, cli_person, subject_rights
+from papaia_flow_services.check_identity import CHECK_GROUP
 from papaia_flow_services.directory import (
     FORGET_HOLD,
     Directory,
@@ -85,6 +86,16 @@ async def _everything(r: ApiRig) -> dict[str, int]:
         )
     await _evidence(r, ADA)
     return {"mine": mine, "about": about, "waiting": waiting}
+
+
+async def _subflow(r: ApiRig, parent: int, child: int) -> None:
+    await r.env.pool.execute(
+        "INSERT INTO flow_api.subflows (parent_run, step, child_run, deployment_digest)"
+        " VALUES ($1, 'sub', $2, $3)",
+        parent,
+        child,
+        "sha256:" + "a" * 64,
+    )
 
 
 def test_the_export_is_complete_and_in_a_file_of_its_owner(
@@ -216,6 +227,7 @@ def test_erase_asks_for_the_person_erases_and_says_what_is_left(
             assert "Inhalt von Läufen: 2" in out
             # The question came after everything it is about.
             assert f"Nummer {about}, {runs['waiting']}" in out
+            assert "Dazu gehören ihre Teil- und Unterläufe." in out
             assert "Das ist noch zu tun" not in out
             assert "Das bleibt und warum" in out and "Sicherungen" in out
             members = "SELECT count(*) FROM flow_directory.memberships WHERE person_id = $1"
@@ -251,8 +263,57 @@ def test_a_run_of_another_is_erased_only_when_it_is_named(dsn: str) -> None:  # 
                 assert (await r.env.layer.run(run_id)).input is not None
             status, out, _ = await flow(r, *erase, "--run", str(other), "--confirm", "P-ben")
             assert (status, json.loads(out)["erased_runs"]) == (cli.OK, [other])
+            assert json.loads(out)["erased_state_entries"] == []
 
     run(body())
+
+
+def test_a_run_whose_subflow_run_is_gone_is_erased_all_the_same(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            configure(r)
+            await r.apply(QUICK)
+            mine = await _finished(r, {"n": 1})
+            named = await _finished(r, {"to": "ben@example.org"})
+            await person(r.env.pool, "P-ben", groups=(ALL,))
+            await r.env.pool.execute(
+                "UPDATE flow_directory.persons SET active = false WHERE person_id = 'P-ben'"
+            )
+            for parent in (mine, named):
+                await _subflow(r, parent, 10_000 + parent)  # its retention came first
+            args = ("--identifier", "ben@example.org", "--run", str(named), "--confirm", "P-ben")
+            status, out, err = await flow(r, "person", "erase", "P-ben", *REF, *args)
+            assert (status, json.loads(out)["erased_runs"]) == (cli.OK, [named]), err
+            assert (await r.env.layer.run(named)).input is None
+            _, out, err = await flow(r, "person", "erase", ADA, *REF, "--confirm", ADA)
+            assert json.loads(out)["erased_runs"] == [mine], err
+            assert (await r.env.layer.run(mine)).input is None
+            assert not [i for i in json.loads(out)["left"] if "runs" in i]
+
+    run(body())
+
+
+def test_what_is_found_again_is_left_and_never_called_not_ended() -> None:
+    found: dict[str, Any] = {
+        "person": {"id": "P-1", "account": "locked"},
+        "held": dict.fromkeys(cli_person._HELD, 0),
+        "periods": {"run_days": 7, "failed_run_days": 30, "request_years": 3},
+        "sole_owner_of": [],
+        "state_entries": [],
+        "state_entries_cut": False,
+        "runs": [
+            {"run_id": 1, "started": True, "finished": True},
+            {"run_id": 2, "started": True, "finished": False},
+            {"run_id": 3, "started": False, "finished": True},
+            {"run_id": 4, "started": False, "finished": False},
+        ],
+    }
+    items = cli_person.left(found, [4], held_before=True)
+    assert {i["id"]: i["runs"] for i in items if "runs" in i} == {
+        "runs_not_ended": [2, 4],
+        "runs_still_there": [1],
+        "runs_of_others": [3],
+    }
 
 
 def test_values_kept_between_runs_go_by_key_and_others_are_named(dsn: str) -> None:  # noqa: F811
@@ -280,8 +341,10 @@ def test_values_kept_between_runs_go_by_key_and_others_are_named(dsn: str) -> No
             # One that does not name the person: nothing at all is erased.
             status, _, err = await flow(r, *erase, "--state", "meter", "z")
             assert (status, "meter/z" in err, await keys()) == (cli.USAGE, True, ["list", "z"])
-            status, _, err = await flow(r, *erase, "--state", "meter", "list")
+            status, out, err = await flow(r, *erase, "--state", "meter", "list")
             assert status == cli.OK, err
+            gone = json.loads(out)["erased_state_entries"]
+            assert gone == [{"workflow": "meter", "key": "list"}]
             assert await keys() == ["z"]
 
     run(body())
@@ -490,6 +553,16 @@ def test_an_answer_without_persons_or_with_few_takes_no_name(
                 await directory.reconcile([])
             assert listing_failure(NobodyListedError(), None) == "no person listed"
             active = "SELECT count(*) FROM flow_directory.persons WHERE active"
+            assert await pool.fetchval(active) == 5  # noqa: PLR2004
+
+            # Only the check persons of the smoke test listed: no better.
+            checks = [
+                Person("P-c", "P-c", "check", True, (CHECK_GROUP,)),
+                Person("P-a", "P-a", "check-account", True),
+            ]
+            directory.check_accounts = frozenset({"check-account"})
+            with pytest.raises(NobodyListedError):
+                await directory.reconcile(checks)
             assert await pool.fetchval(active) == 5  # noqa: PLR2004
 
             # Three of five gone at once: locked as before, the names stay.

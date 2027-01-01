@@ -304,12 +304,21 @@ class SubjectRights:
         return list(dict.fromkeys(ids)), waiting
 
     async def _finished_with_descendants(self, run_ids: tuple[int, ...]) -> list[int]:
-        """The named runs and their chunk and subflow runs; all must have ended."""
+        """The named runs and their chunk and subflow runs; all must have
+        ended. A chunk or subflow run that is gone with its own retention is
+        passed over; a named run that is gone is not found."""
         seen: list[int] = []
+        ended: dict[int, bool] = {}
         todo = list(run_ids)
         while todo:
             run_id = todo.pop(0)
             if run_id in seen:
+                continue
+            try:
+                ended[run_id] = (await self._view(run_id)).finished
+            except SubjectRequestError:
+                if run_id in run_ids:
+                    raise
                 continue
             seen.append(run_id)
             rows = await self.pool.fetch(
@@ -320,7 +329,7 @@ class SubjectRights:
                 run_id,
             )
             todo.extend(int(r["child_run"]) for r in rows)
-        active = [r for r in seen if not (await self._view(r)).finished]
+        active = [r for r in seen if not ended[r]]
         if active:
             raise SubjectRequestError(
                 "FLOW-SUBJECT-RUN-ACTIVE", f"runs {active} have not ended", runs=active

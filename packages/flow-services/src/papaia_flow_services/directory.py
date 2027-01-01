@@ -571,8 +571,15 @@ class Directory:
     # -- reconciliation with the IdP ------------------------------------------------------
 
     async def _refuse_nobody(self, listed: Sequence[Person]) -> None:
-        if not listed and await self.pool.fetchval(
-            "SELECT EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)"
+        """Check persons of the smoke test are no sign that the answer holds
+        the persons of the installation, and need no protection themselves."""
+        people = any(
+            p.user_name not in self.check_accounts and CHECK_GROUP not in p.groups for p in listed
+        )
+        if not people and await self.pool.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM flow_directory.persons"
+            " WHERE active AND NOT (user_name = ANY($1::text[])))",
+            sorted(self.check_accounts),
         ):
             raise NobodyListedError("the identity provider lists no person")
 

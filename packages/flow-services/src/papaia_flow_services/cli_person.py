@@ -67,6 +67,10 @@ say = speaker(
             "Diese Läufe der Person: Nummer {runs}",
             "These runs of the person: number {runs}",
         ),
+        "will.parts": (
+            "Dazu gehören ihre Teil- und Unterläufe.",
+            "Their chunk and subflow runs go with them.",
+        ),
         "will.named": (
             "Diese Läufe anderer, weil Sie sie genannt haben: Nummer {runs}",
             "These runs of others, because you named them: number {runs}",
@@ -184,6 +188,10 @@ say = speaker(
             "wait for the end, and run the command again. Otherwise the content goes by "
             "itself {days} days after the end.",
         ),
+        "left.runs_still_there": (
+            "Noch da: {runs}. Rufen Sie den Befehl noch einmal auf.",
+            "Still there: {runs}. Run the command again.",
+        ),
         "left.runs_of_others": (
             "Läufe anderer, in denen die Person vorkommt: {runs}. Prüfen Sie sie und "
             "löschen Sie einzelne mit --run NUMMER. Sonst geht ihr Inhalt spätestens "
@@ -295,6 +303,7 @@ _HELD = (
 # What is left and needs a person; everything else stays by rule.
 TODO = (
     "runs_not_ended",
+    "runs_still_there",
     "runs_of_others",
     "state_of_others",
     "state_cut",
@@ -399,6 +408,8 @@ def _planned(
     for key, runs in (("will.runs", [r["run_id"] for r in _mine(found)]), ("will.named", named)):
         if runs:
             lines.append(say(lang, key, runs=", ".join(map(str, runs))))
+    if lines:
+        lines.append(say(lang, "will.parts"))
     if state:
         lines.append(say(lang, "will.state", entries=_entries(state)))
     return "\n".join([*lines, say(lang, "will.others" if nobody else "will")]) + "\n"
@@ -424,18 +435,22 @@ def shown(found: dict[str, Any], lang: str) -> str:
     return "\n".join([*lines, *(told or [say(lang, "nothing")])]) + "\n"
 
 
-def left(
-    found: dict[str, Any], named: list[int], waiting: list[int], *, held_before: bool
-) -> list[dict[str, Any]]:
+def left(found: dict[str, Any], waiting: list[int], *, held_before: bool) -> list[dict[str, Any]]:
     """What is left, in the order of :data:`TODO`, then what stays by rule.
     ``found``: the overview after the erasure; ``held_before``: something was
     there under the id itself."""
     held, periods = found["held"], found["periods"]
-    others = [r["run_id"] for r in _others(found, named)]
+    # What the search still finds was not erased, whoever named it.
+    others = [r["run_id"] for r in _others(found, waiting)]
+    mine = [r for r in _mine(found) if r["run_id"] not in waiting]
+    waiting = sorted([*waiting, *(r["run_id"] for r in mine if not r["finished"])])
+    again = sorted(r["run_id"] for r in mine if r["finished"])
     longest = max(periods["run_days"], periods["failed_run_days"])
     out: list[dict[str, Any]] = []
     if waiting:
         out.append({"id": "runs_not_ended", "runs": waiting, "days": longest})
+    if again:
+        out.append({"id": "runs_still_there", "runs": again})
     if others:
         out.append({"id": "runs_of_others", "runs": others, "days": longest})
     if found["state_entries"]:
@@ -467,7 +482,7 @@ def left(
 
 def _left_line(item: dict[str, Any], lang: str) -> str:
     values = dict(item)
-    if item["id"] == "runs_not_ended":
+    if item["id"] in {"runs_not_ended", "runs_still_there"}:
         which = "number" if len(item["runs"]) == 1 else "numbers"
         values["runs"] = say(lang, which, runs=_numbers(item["runs"]))
     elif "runs" in item:
@@ -536,9 +551,9 @@ def cmd_erase(args: argparse.Namespace, ctx: cli.Context) -> int:
     runs = [*(r["run_id"] for r in _mine(found)), *named]
     if nobody and not runs and not state:
         # Nothing to erase, so nothing to ask. What others hold is named.
-        items = [i for i in left(found, named, [], held_before=False) if i["todo"]]
+        items = [i for i in left(found, [], held_before=False) if i["todo"]]
         if not words:
-            _answer(ctx, found, [], items, known=False)
+            _answer(ctx, found, [], [], items, known=False)
         elif items:
             ctx.out.write(told_left(items, lang))
         return cli.FINDINGS
@@ -554,8 +569,7 @@ def cmd_erase(args: argparse.Namespace, ctx: cli.Context) -> int:
     erased, waiting, drafts, entries = _erase(client, args, runs, state)
     # Looked at again: what is left is what is there now, not what was planned.
     after = _overview(client, request)
-    started_since = [r["run_id"] for r in _mine(after) if r["run_id"] not in waiting]
-    items = left(after, named, sorted([*waiting, *started_since]), held_before=not nobody)
+    items = left(after, waiting, held_before=not nobody)
     if words:
         done = say(
             lang,
@@ -566,7 +580,9 @@ def cmd_erase(args: argparse.Namespace, ctx: cli.Context) -> int:
         )
         ctx.out.write("\n" + done + "\n\n" + told_left(items, lang))
     else:
-        _answer(ctx, found, erased, items, known=not nobody)
+        remaining = {(e["workflow"], e["key"]) for e in after["state_entries"]}
+        gone = [e for e in state if e not in remaining]
+        _answer(ctx, found, erased, gone, items, known=not nobody)
     return _status(items)
 
 
@@ -601,12 +617,19 @@ def _answer(
     ctx: cli.Context,
     found: dict[str, Any],
     erased: list[int],
+    state: list[Entry],
     items: list[dict[str, Any]],
     *,
     known: bool,
 ) -> None:
     """For a program; ``known``: something was there under the id itself."""
-    answer = {"person": found["person"], "known": known, "erased_runs": erased, "left": items}
+    answer = {
+        "person": found["person"],
+        "known": known,
+        "erased_runs": erased,
+        "erased_state_entries": [{"workflow": w, "key": k} for w, k in state],
+        "left": items,
+    }
     cli._dump(answer, ctx.out)  # noqa: SLF001
 
 
