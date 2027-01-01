@@ -767,11 +767,11 @@ class AccessStore:
         of its group gives it the roles it acts with (ADR 0176)."""
         if token.service or not token.person_id:
             return False
-        if self.check_accounts and await self._user_name(token) in self.check_accounts:
+        if self.check_accounts and await self.user_name(token) in self.check_accounts:
             return True
         return await is_check_person(self.pool, token.person_id)
 
-    async def _user_name(self, token: TokenPrincipal) -> str:
+    async def user_name(self, token: TokenPrincipal) -> str:
         """The user name of the person of ``token``: that of the token, or
         the one the directory lists for the person where the token carries
         none, as with the person claims of the platform. Empty when neither
@@ -796,7 +796,7 @@ class AccessStore:
         if self.check_accounts:
             return (
                 self.check_owner in self.check_accounts
-                and await self._user_name(token) == self.check_owner
+                and await self.user_name(token) == self.check_owner
             )
         if token.name not in ("", self.check_owner):
             return False

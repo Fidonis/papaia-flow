@@ -343,6 +343,7 @@ async def serve(env: dict[str, str]) -> None:  # pragma: no cover - process entr
             control=api.control,
             # Check persons of the smoke test sign in without a flow role.
             checks=api.access.is_check_identity,
+            accounts=api.access.user_name,
         )
         upstream = delegation_forward.upstream_from(env)
         if upstream is not None:
