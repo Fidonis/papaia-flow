@@ -247,7 +247,12 @@ def test_tel_02_tel_03_tel_06_a_run_is_one_trace_with_model_tokens_and_tools(
             assert [c["gen_ai.request.model"] for c in calls] == ["local-small"] * 3
             assert [c["gen_ai.usage.input_tokens"] for c in calls] == [100, 200, 300]
             assert [c["gen_ai.usage.output_tokens"] for c in calls] == [10, 20, 30]
-            assert all(int(s["endTimeUnixNano"]) > int(s["startTimeUnixNano"]) for s in spans)
+            took = [int(s["endTimeUnixNano"]) - int(s["startTimeUnixNano"]) for s in spans]
+            assert all(
+                # The times of a provider are in milliseconds (ADR 0240).
+                ns >= 0 if s["name"] == tracing.ACTION else ns > 0
+                for s, ns in zip(spans, took, strict=True)
+            )
             # Reading needs the artifact channel, which this provider has not:
             # the tool fails, the model goes on and the run succeeds.
             failed = [s for s in spans if s["attributes"]["papaia.outcome"] != "ok"]

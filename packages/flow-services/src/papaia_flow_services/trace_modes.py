@@ -35,6 +35,7 @@ import asyncpg
 from papaia_flow_access.matrix import Action
 from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S
 from papaia_flow_engine.interface import RunStart
+from papaia_flow_engine.run_lines import RunLine, RunOrigin, lines
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -43,27 +44,6 @@ if TYPE_CHECKING:
 log = logging.getLogger("papaia.flow.traces")
 
 INSTALLATION = "installation"
-
-# The runs of $1 that may leave something: no mode of the installation or of a
-# workflow in the line up to the topmost run stands against it. The line is
-# kept with each run (``runs.above_run``). A run above that is not known or gone
-# leaves a row without a run: then nothing is sent.
-_TRACED = """
-WITH RECURSIVE line AS (
-    SELECT run_id AS asked, run_id, workflow, created_at, above_run
-    FROM flow_exec.runs WHERE run_id = ANY($1::bigint[])
-  UNION
-    SELECT line.asked, above.run_id, above.workflow, above.created_at, above.above_run
-    FROM line LEFT JOIN flow_exec.runs above ON above.run_id = line.above_run
-    WHERE line.above_run IS NOT NULL
-)
-SELECT line.asked FROM line
-LEFT JOIN flow_api.trace_modes m
-    ON m.scope IN ('installation', 'workflow:' || line.workflow)
-    AND (m.mode <> 'quality' OR m.changed_at > line.created_at)
-GROUP BY line.asked
-HAVING count(m.scope) = 0 AND count(*) = count(line.run_id)
-"""
 
 
 def scope_of(workflow: str) -> str:
@@ -99,6 +79,30 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
     return True
 
 
+async def traced(
+    con: asyncpg.Connection | asyncpg.Pool, runs: Collection[int]
+) -> dict[int, RunLine]:
+    """Those of ``runs`` that may leave something, with their lines: no mode of
+    the installation or of a workflow in the line stands against it."""
+    found = await lines(con, runs)
+    names = {origin.workflow for line in found.values() for origin in (line.own, *line.above)}
+    # Read after the lines: a change made meanwhile counts.
+    rows = await con.fetch(
+        "SELECT scope, mode, changed_at FROM flow_api.trace_modes WHERE scope = ANY($1::text[])",
+        [INSTALLATION, *(scope_of(name) for name in names)],
+    )
+    modes = {r["scope"]: r for r in rows}
+
+    def stands(origin: RunOrigin) -> bool:
+        against = (modes.get(INSTALLATION), modes.get(scope_of(origin.workflow)))
+        return not any(
+            m is not None and (m["mode"] != QUALITY or m["changed_at"] > origin.created_at)
+            for m in against
+        )
+
+    return {run: line for run, line in found.items() if all(map(stands, (line.own, *line.above)))}
+
+
 @dataclass
 class TraceModes:
     """The modes as flow-control follows them; only with an OTLP endpoint."""
@@ -108,11 +112,11 @@ class TraceModes:
     async def of(self, runs: Collection[int]) -> dict[int, str]:
         """The mode of each run that may leave something; the others are missing."""
         try:
-            rows = await self.pool.fetch(_TRACED, list(runs))
+            found = await traced(self.pool, runs)
         except Exception as exc:  # noqa: BLE001 - unknown means nothing is sent
             log.warning("trace modes not read: %s", type(exc).__name__)
             return {}
-        return {int(r["asked"]): QUALITY for r in rows}
+        return dict.fromkeys(found, QUALITY)
 
     @staticmethod
     async def settled() -> None:
@@ -127,7 +131,7 @@ class TraceModes:
             if OFF in (await stored(con, start.workflow)).values():
                 return False
             above = start.above_run
-            return above is None or bool(await con.fetch(_TRACED, [above]))
+            return above is None or bool(await traced(con, [above]))
 
         return await self._asking(con, ask)
 
@@ -135,7 +139,7 @@ class TraceModes:
         """Whether a run without a trace gets one with its next step."""
 
         async def ask() -> bool:
-            return bool(await con.fetch(_TRACED, [run_id]))
+            return bool(await traced(con, [run_id]))
 
         return await self._asking(con, ask)
 
