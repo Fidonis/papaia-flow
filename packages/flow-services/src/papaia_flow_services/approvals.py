@@ -67,7 +67,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -76,6 +76,7 @@ from jsonschema.exceptions import SchemaError
 
 from papaia_flow_definition import closed_schema
 from papaia_flow_engine.interface import (
+    NOBODY_ENTERED,
     ExecutionLayer,
     InvalidTransitionError,
     RunNotFoundError,
@@ -363,6 +364,9 @@ class Approvals:
     # The four-eyes setting flow-control follows (E-18, ADR 0205); on until
     # flow-control wires the one of the platform.
     four_eyes: Callable[[], bool] = _always_on
+    # Up to when a person knew of debug, from the notices on their page (ADR
+    # 0246); None: nobody is taken to have been told.
+    told_for: Callable[[int, Collection[int]], Awaitable[dt.datetime | None]] | None = None
     calendars: Calendars = field(init=False)
 
     def __post_init__(self) -> None:
@@ -622,7 +626,14 @@ class Approvals:
             }
             # A run that moved on (cancelled, timed out) gets nothing.
             with contextlib.suppress(InvalidTransitionError, RunNotFoundError):
-                await self.layer.signal(row["run_id"], "approval", output, row["position"])
+                # What was entered counted with each vote.
+                await self.layer.signal(
+                    row["run_id"],
+                    "approval",
+                    output,
+                    row["position"],
+                    told_at=NOBODY_ENTERED,
+                )
             async with self.pool.acquire() as con, con.transaction():
                 await con.execute(
                     "UPDATE flow_api.approval_tasks SET delivered_at = clock_timestamp()"
@@ -710,6 +721,7 @@ class Approvals:
         form: Any = None,
         comment: Any = None,
         roles: Iterable[str] = (),
+        shown: Collection[int] = (),
     ) -> dict[str, Any]:
         """One vote. ``person`` is the assignee (the delegator when a deputy
         acts), ``deputy`` the acting person, ``groups`` and ``roles`` those of
@@ -767,6 +779,10 @@ class Approvals:
             )
             if twice:
                 raise ApprovalError("FLOW-APPROVAL-ALREADY-DECIDED", f"task {task_id}")
+            # Before the vote is taken: whoever had not been told of debug ends
+            # the content of the run (ADR 0246).
+            told_at = await self.told_for(run_id, shown) if self.told_for else None
+            await self.layer.entered(run_id, told_at)
             voted = await con.fetchval(
                 "INSERT INTO flow_api.approval_votes (task_id, person, deputy, outcome, form,"
                 " comment, assigned_as) VALUES ($1, $2, $3, $4, $5, $6, $7)"

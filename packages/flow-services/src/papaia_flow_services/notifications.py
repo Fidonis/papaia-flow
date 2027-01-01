@@ -152,6 +152,7 @@ MAIL_TITLES: dict[str, dict[str, str]] = {
         "de": "Version wartet weiter {w}",
         "en": "Version still waits {w}",
     },
+    "trace_debug": {"de": "Debug freigeben {w}", "en": "Release debug {w}"},
     "unreachable": {
         "de": "Freigabe erreicht niemanden {w}",
         "en": "Approval reaches nobody {w}",
@@ -252,6 +253,22 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
             " the owner holds no valid delegation for workflows or is locked. Grant the"
             " delegation again under “My delegation”; if the owner is locked, the deputy"
             " submits a new release.",
+        ),
+    },
+    "trace_debug": {
+        "de": (
+            "Debug für „{w}“ wartet auf Ihre Freigabe",
+            "Jemand hat beantragt, Läufe des Ablaufs „{w}“ zur Fehlersuche mit Inhalten"
+            " aufzuzeichnen. Sie können das freigeben oder ablehnen. Wird es freigegeben, sehen"
+            " alle, die den Ablauf nutzen, einen Hinweis. Ohne Entscheidung verfällt der Antrag"
+            " nach 7 Tagen.",
+        ),
+        "en": (
+            "Debug of “{w}” waits for your release",
+            "Somebody asked to record runs of workflow “{w}” with their content, to find a"
+            " fault. You can release it or turn it down. Once it is released, everybody who"
+            " uses the workflow sees a notice. Without a decision the request lapses after"
+            " 7 days.",
         ),
     },
     "release_waiting": {
@@ -509,6 +526,8 @@ def render(
     )
     if row["kind"] in ("release", "release_waiting") and row.get("release_id") is not None:
         href = f"/tasks/releases/{row['release_id']}"
+    if row["kind"] == "trace_debug":
+        href = f"/workflows/{row['workflow']}/debug"
     lang = locale if locale in LOCALES else "en"
     texts = TEXTS[row["kind"]][lang]
     subject, text = (t.format(w=row["workflow"]) for t in texts)
@@ -553,6 +572,8 @@ class Message:
     webhook_only: bool = False
     # The submitted version a notice of kind ``release`` leads to.
     release: int | None = None
+    # Exactly ``persons``: nobody who stands in for one of them.
+    no_deputies: bool = False
 
 
 @dataclass(frozen=True)
@@ -984,6 +1005,34 @@ class Notifications:
         )
         return await self._record(con, message)
 
+    async def trace_debug_waits(
+        self,
+        con: asyncpg.Connection,
+        *,
+        request: int,
+        workflow: str,
+        folder: str,
+        persons: set[str],
+    ) -> Recorded:
+        """Debug of a workflow was asked for (ADR 0246): exactly the ``persons``
+        who can release it are told, once per request. Neither the person who
+        asked nor the reason is named."""
+        message = Message(
+            dedup_key=f"trace_debug:{request}",
+            kind="trace_debug",
+            run_id=0,
+            step="",
+            workflow=workflow,
+            folder=folder,
+            started_by="",
+            data_class=DATA_CLASSES[-1],
+            urgency="action",
+            persons=sorted(persons),
+            groups=[],
+            no_deputies=True,
+        )
+        return await self._record(con, message)
+
     async def task_closed(self, con: asyncpg.Connection, task: Mapping[str, Any]) -> Recorded:
         """The notice that a decided task is done, to the persons it was
         assigned to, over webhook channels only (``task.closed``, ADR 0150).
@@ -1046,7 +1095,7 @@ class Notifications:
         named in a delegation in force that covers the folder of the
         workflow. One hop: the deputy of a deputy is not told, and nobody is
         told twice, so two persons who name each other end here."""
-        if not persons:
+        if not persons or message.no_deputies:
             return []
         folder = "/" + message.folder.strip("/")
         rows = await con.fetch(

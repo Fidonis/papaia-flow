@@ -159,6 +159,13 @@ PAGE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "versions_title",
         "/workflows/{id}/versions",
     ),
+    # Debug of the traces of one workflow on its own (ADR 0246): the data
+    # protection officer releases it without a role in the folder.
+    (
+        re.compile(r"/workflows/[a-z][a-z0-9-]{0,62}/debug"),
+        "debug_title",
+        "/workflows/{id}/debug",
+    ),
     # The inbox of requests for workflows (ADR 0235), reached from the library.
     (re.compile(r"/workflows/requests"), "requests_title", "/workflows/requests"),
 )

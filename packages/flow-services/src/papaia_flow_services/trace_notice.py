@@ -24,17 +24,25 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from collections.abc import Collection
+import re
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import asyncpg
 
+from papaia_flow_access.matrix import Action
+from papaia_flow_contract.tracing import DEBUG_MAX_CLASS
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.walk import iter_steps
 from papaia_flow_engine.run_lines import lines
 from papaia_flow_interpreter.planner import base_type
-from papaia_flow_services import trace_debug
+from papaia_flow_services import names, trace_debug
 from papaia_flow_services.api_store import Deployments
+from papaia_flow_services.problems import ApiError
+
+if TYPE_CHECKING:
+    from papaia_flow_services.api import Call, FlowApi
 
 log = logging.getLogger("papaia.flow.traces")
 
@@ -117,3 +125,98 @@ class Notices:
         topmost run."""
         line = (await lines(self.pool, [run_id])).get(run_id)
         return None if line is None else await self.told_at(line.top.digest, shown)
+
+
+# -- the page -----------------------------------------------------------------------------
+
+# The console names here the notices that were visible when a person sent an
+# input: the ids of the releases, separated by commas.
+HEADER = "x-flow-debug-notice"
+_IDS = re.compile(r"[0-9]{1,18}(?:,[0-9]{1,18}){0,99}")
+# What the console may record says what a page has to ask for again: an end by
+# hand shows there after this time at the latest.
+ASK_AGAIN_S = 30
+
+
+def shown(call: Call) -> list[int]:
+    """The notices of the request; only from the console of Flow, which shows
+    them. Anybody else has no page with a notice, whatever they send."""
+    text = call.headers.get(HEADER, "")
+    if call.principal.azp != names.CONSOLE or not _IDS.fullmatch(text):
+        return []
+    return [int(number) for number in text.split(",")]
+
+
+OPERATIONS: tuple[dict[str, Any], ...] = (
+    {
+        "method": "GET",
+        "path": "/debug-notice",
+        "name": "get_debug_notice",
+        "resource": "workflows",
+        # A workflow the caller sees, a run they see or a task assigned to them;
+        # checked by the handler.
+        "summary": "Whether debug can record what is entered into a workflow, a run or a task,"
+        " until when, and whether a run leaves content (ADR 0246)",
+        "query": ("workflow", "run", "task"),
+    },
+)
+
+
+async def _digest(api: FlowApi, call: Call) -> tuple[str, int | None]:
+    """The deployment an input of the caller goes to, and the run it is for."""
+    asked = {k: call.query[k] for k in ("workflow", "run", "task") if call.query.get(k)}
+    if len(asked) != 1:
+        raise ApiError("FLOW-API-INVALID-REQUEST", "one of workflow, run and task")
+    if "workflow" in asked:
+        dep = await api.deployments.active(asked["workflow"])
+        if dep is None:
+            raise ApiError("FLOW-API-NOT-FOUND")
+        call.guard.visible(Action.VIEW_WORKFLOW, api._wf(dep["folder"], dep["workflow"]))
+        return str(dep["deployment_digest"]), None
+    if "task" in asked:
+        call.params["task"] = asked["task"]
+        run_id = int((await api._task_for(call))["run_id"])
+    else:
+        call.params["run_id"] = asked["run"]
+        run_id = int((await api._visible_run(call)).run_id)
+    line = (await lines(api.access.pool, [run_id])).get(run_id)
+    return (line.top.digest if line is not None else ""), run_id
+
+
+async def get_debug_notice(api: FlowApi, call: Call) -> tuple[int, Any]:
+    digest, run_id = await _digest(api, call)
+    none = {"notice": None, "content": None, "again_s": None}
+    if not api.collector or not trace_debug.in_use():
+        return 200, none
+    pool = api.access.pool
+    names_ = sorted(await reach(api.deployments, digest))
+    rows = await pool.fetch(_STANDING + " AND expires_at > clock_timestamp() ORDER BY id", names_)
+    out: dict[str, Any] = {**none, "again_s": ASK_AGAIN_S}
+    if rows:
+        until: dt.datetime = max(r["expires_at"] for r in rows)
+        left = until - await pool.fetchval("SELECT clock_timestamp()")
+        out["notice"] = {
+            "ids": [int(r["id"]) for r in rows],
+            "until": until.isoformat(),
+            # The clock of the browser may be wrong.
+            "seconds_left": max(0, int(left.total_seconds())),
+            "max_class": DEBUG_MAX_CLASS,
+        }
+    if run_id is not None:
+        out["content"] = await _leaves_content(pool, run_id)
+    return 200, out
+
+
+async def _leaves_content(pool: asyncpg.Pool, run_id: int) -> bool | None:
+    """Whether the run is recorded with content; None: no release is for it."""
+    line = (await lines(pool, [run_id])).get(run_id)
+    if line is None:
+        return None
+    for row in await pool.fetch(_STANDING, [line.own.workflow]):
+        if row["approved_at"] <= line.own.created_at:
+            return run_id in await told(pool, [run_id])
+    return None
+
+
+Handler = Callable[["FlowApi", "Call"], Awaitable[tuple[int, Any]]]
+HANDLERS: dict[str, Handler] = {"get_debug_notice": get_debug_notice}

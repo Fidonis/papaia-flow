@@ -38,6 +38,7 @@ from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
     from papaia_flow_services.api import Call, FlowApi
+    from papaia_flow_services.notifications import Notifications
 
 log = logging.getLogger("papaia.flow.traces")
 
@@ -274,6 +275,33 @@ class TraceDebug:
             )
         return {"id": number, "workflow": workflow}
 
+    async def tell(self, number: int, notifications: Notifications) -> None:
+        """Tell who can release the request ``number``. It stands also when nobody
+        is reached: whoever opens the page of the workflow sees it."""
+        try:
+            async with self.pool.acquire() as con, con.transaction():
+                row = await con.fetchrow("SELECT * FROM flow_api.trace_debug WHERE id = $1", number)
+                folder = await con.fetchval(
+                    "SELECT folder FROM flow_api.deployments WHERE workflow = $1"
+                    " ORDER BY state = 'active' DESC, id DESC LIMIT 1",
+                    row["workflow"],
+                )
+                persons = await approvers(
+                    con, row, folder, notifications.environment, second=bool(self._against())
+                )
+                if persons:
+                    await notifications.trace_debug_waits(
+                        con,
+                        request=number,
+                        workflow=row["workflow"],
+                        folder=folder,
+                        persons=persons,
+                    )
+                else:
+                    log.warning("request for debug %s: nobody to tell is known", number)
+        except Exception as exc:  # noqa: BLE001 - see above
+            log.warning("request for debug %s: not told (%s)", number, type(exc).__name__)
+
     async def approve(
         self, workflow: str, number: int, person: str, *, admin: bool
     ) -> dict[str, Any]:
@@ -332,6 +360,38 @@ async def appointer(
         person,
     )
     return found
+
+
+async def approvers(
+    con: asyncpg.Connection, row: asyncpg.Record, folder: str, environment: str, *, second: bool
+) -> set[str]:
+    """Who can release the request ``row`` by the rules of :meth:`TraceDebug.approve`,
+    as far as the directory knows: an administrator whose roles it does not record is
+    missing. Never the person who asked."""
+    place = "/" + folder.strip("/")
+    owners = await con.fetch(
+        "SELECT DISTINCT p.person_id FROM flow_directory.persons p JOIN flow_access.bindings b"
+        " ON b.revoked_at IS NULL AND b.role = 'owner' AND ($1 = '' OR b.environment = $1)"
+        " AND (b.folder = '/' OR b.folder = $2 OR left($2, length(b.folder) + 1) = b.folder || '/')"
+        " AND (b.kind = 'person' AND b.subject = p.person_id OR b.kind = 'group' AND EXISTS ("
+        "  SELECT 1 FROM flow_directory.memberships m WHERE m.person_id = p.person_id"
+        "  AND m.group_name = b.subject))"
+        " WHERE p.active AND coalesce(p.roles, '{}') && ARRAY['flow-admin']",
+        environment,
+        place,
+    )
+    officers = await con.fetch(
+        "SELECT DISTINCT p.person_id FROM flow_directory.persons p"
+        " JOIN flow_access.designations d ON d.person = p.person_id AND d.kind = 'dpo'"
+        " AND d.revoked_at IS NULL WHERE p.active"
+    )
+    found = {r["person_id"] for r in owners}
+    if not second and row["requested_by"] in found:
+        return set()  # releases it alone
+    for officer in (r["person_id"] for r in officers):
+        if not second or await _independent(con, row, officer):
+            found.add(officer)
+    return found - {row["requested_by"]} - ({row["appointed_by"]} if second else set())
 
 
 async def _independent(con: asyncpg.Connection, row: asyncpg.Record, person: str) -> bool:
@@ -415,9 +475,11 @@ def commands(
     debug: TraceDebug,
     refuse_stopped: Callable[[], Awaitable[None]],
     settled: Callable[[], Awaitable[None]],
+    notifications: Callable[[], Notifications | None] = lambda: None,
 ) -> dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]:
     """``refuse_stopped`` refuses while the platform or Flow is halted;
-    ``settled`` waits until no answer to a sender is in use any more."""
+    ``settled`` waits until no answer to a sender is in use any more;
+    ``notifications`` brings a request to who can release it."""
 
     def person_of(args: dict[str, Any]) -> str:
         if not in_use():
@@ -431,9 +493,13 @@ def commands(
         person = person_of(args)
         await refuse_stopped()
         deputy = args.get("deputy") is True
-        return await debug.request(
+        made = await debug.request(
             str(args["workflow"]), str(args["reason"]), person, deputy=deputy
         )
+        outbox = notifications()
+        if outbox is not None:
+            await debug.tell(made["id"], outbox)
+        return made
 
     async def approve(args: dict[str, Any]) -> dict[str, Any]:
         person = person_of(args)

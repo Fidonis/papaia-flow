@@ -96,6 +96,7 @@ from papaia_flow_services import (
     subject_rights,
     trace_debug,
     trace_modes,
+    trace_notice,
     webhook_answers,
     workflow_events,
     workflow_requests,
@@ -355,6 +356,8 @@ class LocalControl:
     trace_debug: TraceDebug = field(init=False)
     # The ratings of results (ADR 0245); None: without a receiver of them.
     ratings: run_ratings.RunRatings | None = None
+    # Who was told of debug before they entered something (ADR 0246).
+    notices: trace_notice.Notices = field(init=False)
     notifications: Notifications = field(init=False)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
     access: AccessStore = field(init=False)
@@ -412,6 +415,8 @@ class LocalControl:
             workflow_settings.pin_runs(self.interpreter, self.pool)
         self.links = links.Links(self.pool, self.providers, self.secrets)
         self.trace_debug = TraceDebug(self.pool, self._against_one)
+        self.notices = trace_notice.Notices(self.pool, self.deployments)
+        self.approvals.told_for = self.notices.told_for
 
     def _against_one(self) -> str:
         # Asked each time: flow-control wires the setting of the releases later.
@@ -477,7 +482,12 @@ class LocalControl:
                 self.four_eyes_on,
             ),
             **trace_modes.commands(self.pool, lambda: self.traced),
-            **trace_debug.commands(self.trace_debug, self._refuse_stopped, self._settled),
+            **trace_debug.commands(
+                self.trace_debug,
+                self._refuse_stopped,
+                self._settled,
+                lambda: self.notifications,
+            ),
             **run_ratings.commands(lambda: self.ratings),
             **run_limits.commands(self.quotas),
             **channels.commands(
@@ -692,6 +702,10 @@ class LocalControl:
             # No run without a named identity (FL-14, D-06), checked here
             # as well as in the execution layer.
             raise _error(MISSING, "no run identity")
+        # Only what flow-control finds out itself counts (ADR 0246).
+        start = dataclasses.replace(
+            start, told_at=await self.notices.told_at(start.deployment_digest, _shown(args))
+        )
         await self._refuse_stopped()
         if start.run_mode == "caller":
             # The person's token opens the section (SE-39 b, ADR 0055); it is
@@ -1613,6 +1627,7 @@ class LocalControl:
                 deputy=str(args.get("deputy") or ""),
                 form=args.get("form"),
                 comment=args.get("comment"),
+                shown=_shown(args),
             )
         except ApprovalError as exc:
             raise _error(exc.code, exc.detail, **exc.extra) from exc
@@ -1876,6 +1891,11 @@ class LocalControl:
             )
         except ValueError as exc:
             raise _error("FLOW-API-INVALID-REQUEST", str(exc)) from exc
+
+
+def _shown(args: dict[str, Any]) -> list[int]:
+    """The notices of debug the page named with an input (ADR 0246)."""
+    return [int(number) for number in args.get("notices") or []]
 
 
 def start_args(start: RunStart) -> dict[str, Any]:

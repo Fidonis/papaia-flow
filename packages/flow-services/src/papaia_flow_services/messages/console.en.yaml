@@ -16,6 +16,7 @@ texts:
   notice_title: Notification
   editor_title: Edit workflow
   versions_title: Versions and figures
+  debug_title: Debug of the workflow
   requests_title: Requests for workflows
   new_workflow_title: New workflow
   nav_build: Build
