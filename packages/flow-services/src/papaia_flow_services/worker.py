@@ -54,9 +54,16 @@ from papaia_flow_contract.metrics import LabelRefusedError, check_value
 from papaia_flow_contract.pki import provider_dns
 from papaia_flow_contract.tls import client_context
 from papaia_flow_definition.mcp import effective_type, mcp_refused
+from papaia_flow_definition.schema import MODEL_TYPES
 from papaia_flow_engine.interface import HEARTBEAT_S, SYNC_STEP_MAX_S, WORKER_CONCURRENCY
 from papaia_flow_engine.retry import Outcome
-from papaia_flow_services import connection_use, platform_halt, security_profile, wiring
+from papaia_flow_services import (
+    connection_use,
+    platform_halt,
+    security_profile,
+    trace_codes,
+    wiring,
+)
 from papaia_flow_services.language_model import (
     REFUSAL_CODES,
     Complete,
@@ -490,6 +497,70 @@ class RemoteWorker:
             )
         return work.result()
 
+    async def _traced(self, path: str, step: dict[str, Any], proof: str) -> StepResult:
+        """One attempt as the span ``flow.step`` below the run, and the call
+        in it of a model (``chat``) or of a tool a model asked for
+        (``execute_tool``) as a span below that (ADR 0237). The provider
+        continues the innermost one. What the spans say of the definition
+        comes from flow-control with the claim."""
+        parent = tracing.TraceContext.parse(step.get("traceparent"))
+        given = step.get("trace")
+        names = given if isinstance(given, dict) else {}
+        call = step["call"]
+        base = str(call["type"]).split("@", 1)[0]
+        config = call.get("config") or {}
+        attributes: dict[str, Any] = {
+            "flow.workflow": names.get("workflow"),
+            "flow.step_id": names.get("step_id"),
+            "flow.step_type": base,
+            "flow.attempt": call.get("attempt"),
+        }
+        tool = effective_type(str(call["type"]), config).split("@", 1)[0]
+        action = _action(tool)
+        inner: tuple[str, dict[str, Any]] | None = None
+        if action is not None:
+            attributes |= {"flow.provider": action[0], "flow.action": action[1]}
+            if "tool" in names:
+                inner = (tracing.TOOL, {"gen_ai.tool.name": names["tool"]})
+            else:
+                # The step is the call of this one tool and says so itself.
+                attributes |= {
+                    "gen_ai.operation.name": tracing.TOOL,
+                    "gen_ai.tool.name": tool,
+                }
+        elif base in MODEL_TYPES and not step.get("refused"):
+            # Refused at the claim: no model is called.
+            inner = (tracing.CHAT, {"gen_ai.request.model": config.get("model")})
+
+        async def execute(context: tracing.TraceContext) -> StepResult:
+            # Without a trace of the run the provider gets none either.
+            header = context.header if parent is not None else None
+            return await self._guarded(
+                path, proof, self._execute({**step, "traceparent": header}, proof)
+            )
+
+        with self._tracer.span(tracing.STEP, parent, tracing.CLIENT, attributes) as span:
+            if inner is None:
+                result = await execute(span.context)
+            else:
+                name, more = inner
+                more["gen_ai.operation.name"] = name
+                above = span.context if parent is not None else None
+                with self._tracer.span(name, above, tracing.CLIENT, more) as called:
+                    result = await execute(called.context)
+                    self._end(called, result)
+            self._end(span, result)
+        return result
+
+    def _end(self, span: tracing.Span, result: StepResult) -> None:
+        output = result.output if isinstance(result.output, dict) else {}
+        halted = output.get("detail") == "aborted" and platform_halt.active(self.halt)
+        span.end(*trace_codes.of_step(result.outcome.value, output, halted=halted))
+        usage = output.get("usage")
+        if span.name == tracing.CHAT and isinstance(usage, dict):
+            span.set("gen_ai.usage.input_tokens", usage.get("prompt_tokens"))
+            span.set("gen_ai.usage.output_tokens", usage.get("completion_tokens"))
+
     async def run_step(self, step: dict[str, Any]) -> None:
         proof = step["proof"]
         if platform_halt.active(self.halt):
@@ -505,14 +576,7 @@ class RemoteWorker:
         call = step["call"]
         step_type = str(call["type"]).split("@", 1)[0]
         started = time.monotonic()
-        parent = tracing.TraceContext.parse(step.get("traceparent"))
-        with self._tracer.span("flow.step", parent, tracing.CLIENT) as span:
-            for key, value in (("flow.step_type", step_type), ("flow.run_id", call.get("run_id"))):
-                with contextlib.suppress(tracing.AttributeRefusedError):
-                    span.set(key, value)
-            traced = {**step, "traceparent": span.context.header}
-            result = await self._guarded("heartbeat", proof, self._execute(traced, proof))
-            span.set("flow.outcome", result.outcome.value)
+        result = await self._traced("heartbeat", step, proof)
         self._observe(step_type, result.outcome.value, time.monotonic() - started)
         try:
             await self.control.post(
@@ -543,9 +607,7 @@ class RemoteWorker:
                 break
             deadline = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=SYNC_STEP_MAX_S)
             step = {**step, "deadline": deadline.isoformat()}
-            result = await self._guarded(
-                "compensations/heartbeat", proof, self._execute(step, proof)
-            )
+            result = await self._traced("compensations/heartbeat", step, proof)
             if result.outcome is not Outcome.OK:
                 ok = False
                 break

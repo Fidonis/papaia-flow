@@ -1713,11 +1713,10 @@ def test_authentication_roles_and_languages(dsn: str) -> None:  # noqa: F811
     run(body())
 
 
-def test_a_run_started_over_the_api_continues_the_trace_of_the_request(
+def test_a_run_started_over_the_api_has_a_trace_of_its_own(
     dsn: str,  # noqa: F811
 ) -> None:
-    """OP-29, B-20 (ADR 0081): the API span continues the caller's
-    traceparent and the run keeps it for its steps."""
+    """OP-29 (ADR 0237): the caller's traceparent is not taken over."""
     trace = "4bf92f3577b34da6a3ce929d0e0e4736"
 
     async def body() -> None:
@@ -1737,10 +1736,7 @@ def test_a_run_started_over_the_api_continues_the_trace_of_the_request(
             assert answer.status_code == 201, answer.text  # noqa: PLR2004
             view = await r.env.layer.run(answer.json()["run_id"])
             assert view.traceparent is not None
-            assert view.traceparent.split("-")[1] == trace
-            # Without the middleware there is no span, and no trace is invented.
-            plain = await r.env.layer.run(await r.start())
-            assert plain.traceparent is None
+            assert trace not in view.traceparent
 
     run(body())
 

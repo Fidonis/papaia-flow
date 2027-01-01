@@ -54,6 +54,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from papaia_flow_access.model import definition_folder
 from papaia_flow_contract.actions import PgActions
 from papaia_flow_contract.admin import Catalog
 from papaia_flow_contract.consumer import Admit, Consumer, Signal
@@ -161,6 +162,7 @@ from papaia_flow_services.releases import (
     escalation_days,
 )
 from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
+from papaia_flow_services.run_traces import RunTraces
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
 from papaia_flow_services.siem import SiemExporter, sinks_from_env
@@ -1138,6 +1140,13 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     if loops.watchdog is not None:
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
+    if telemetry.tracer.exporter is not None:
+        # The traces of the runs (ADR 0237), only with an OTLP endpoint.
+        private = functools.partial(AccessStore(pool).private, environment=environment.name)
+        traces = RunTraces(telemetry.tracer, layer, lambda f: private(definition_folder(f)))
+        protocol.traces = traces
+        layer.on_finished = traces.finished
+        serving.append(asyncio.create_task(traces.run(stop)))
     if audit_ingest is not None:
         # The one delivery loop of the audit outbox: in order, a row is
         # deleted only after the audit of the platform acknowledged it.

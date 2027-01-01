@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable
+from importlib import resources
 from typing import Any
 
 import pytest
@@ -379,25 +380,60 @@ def test_start_with_a_start_key_is_idempotent(dsn: str) -> None:  # noqa: F811
     run(body())
 
 
-def test_a_run_keeps_the_trace_context_of_its_start(dsn: str) -> None:  # noqa: F811
-    # OP-29, ADR 0081: the run carries the traceparent of its start, so that
-    # every step continues the same trace up to the provider.
-    parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+def test_every_run_has_a_trace_of_its_own(dsn: str) -> None:  # noqa: F811
+    # OP-29, ADR 0237: the run keeps the trace drawn when it was created, so
+    # that every step is in it whoever claims it.
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(linear("a"))) as env:
+            runs = [await env.layer.start(start(workflow=w)) for w in ("w1", "w2")]
+            kept = {n: (await env.layer.run(n)).traceparent for n in runs}
+            assert len({str(t).split("-")[1] for t in kept.values()}) == 2  # noqa: PLR2004
+            assert {c.run_id: c.traceparent for c in await env.layer.claim("w1", 5)} == kept
+            with sqlstate("23514"):
+                await env.sql(
+                    "UPDATE flow_exec.runs SET traceparent = 'x' WHERE run_id = $1", runs[0]
+                )
+
+    run(body())
+
+
+def test_a_run_that_has_not_ended_gets_its_trace_with_the_upgrade(dsn: str) -> None:  # noqa: F811
+    # Migration 0026: two runs one event started shared its trace.
+    shared = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    migration = resources.files("papaia_flow_engine.migrations").joinpath(
+        "0026_a_trace_of_its_own.sql"
+    )
 
     async def body() -> None:
         async with engine(dsn, planner=Scripted(linear("a"))) as env:
-            traced = await env.layer.start(start(traceparent=parent))
-            plain = await env.layer.start(start(workflow="w2"))
-            assert (await env.layer.run(traced)).traceparent == parent
-            assert (await env.layer.run(plain)).traceparent is None
-            claims = {c.run_id: c.traceparent for c in await env.layer.claim("w1", 5)}
-            assert claims == {traced: parent, plain: None}
-            with pytest.raises(ValueError, match="traceparent"):
-                start(traceparent="00-xyz")
-            with sqlstate("23514"):
-                await env.sql(
-                    "UPDATE flow_exec.runs SET traceparent = 'x' WHERE run_id = $1", plain
-                )
+            runs = [await env.layer.start(start(workflow=w)) for w in ("w1", "w2", "w3")]
+            await env.sql("UPDATE flow_exec.runs SET traceparent = $1", shared)
+            await env.layer.cancel(runs[2])
+            await env.sql(migration.read_text(encoding="utf-8"))
+            first, second, ended = [(await env.layer.run(n)).traceparent for n in runs]
+            assert len({first, second, shared}) == 3  # noqa: PLR2004
+            assert ended == shared
+
+    run(body())
+
+
+def test_the_end_of_a_run_is_told_after_its_commit(dsn: str) -> None:  # noqa: F811
+    # ADR 0237: once per run, and never for a transaction that was rolled back.
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(linear("a"))) as env:
+            told: list[int] = []
+            env.layer.on_finished = told.append
+            run_id = await env.layer.start(start())
+            assert await env.layer.ending(run_id) is None
+            await _step(env)
+            assert told == [run_id]
+            with pytest.raises(InvalidTransitionError):
+                await env.layer.cancel(run_id)
+            assert told == [run_id]
+            ending = await env.layer.ending(run_id)
+            assert ending is not None
+            assert (ending.state, ending.failed) == ("succeeded", False)
+            assert ending.finished_at >= ending.started_at
 
     run(body())
 

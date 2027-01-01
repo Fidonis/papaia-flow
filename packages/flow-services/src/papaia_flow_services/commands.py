@@ -655,7 +655,10 @@ class LocalControl:
 
     async def start(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            start = RunStart(**args["start"])
+            # A flow-api of an earlier version still names a trace; a run
+            # has its own (ADR 0237).
+            given = {k: v for k, v in args["start"].items() if k != "traceparent"}
+            start = RunStart(**given)
         except RunIdentityError as exc:
             raise _error(exc.code, exc.reason) from exc
         except (TypeError, ValueError) as exc:
@@ -730,9 +733,7 @@ class LocalControl:
         await self._refuse_stopped()
         return await self._within_quota(start)
 
-    async def resume_run(
-        self, view: Any, started_by: str, traceparent: str | None = None
-    ) -> Callable[[], Awaitable[int]]:
+    async def resume_run(self, view: Any, started_by: str) -> Callable[[], Awaitable[int]]:
         """The start of the run that continues ``view`` at its failed step.
         A new run counts against the quotas of run starts (ADR 0117); the
         run an earlier call started is returned without a count."""
@@ -740,9 +741,7 @@ class LocalControl:
         await self._ensure_loaded(view.deployment_digest)
 
         async def begin() -> int:
-            return await self.layer.resume(
-                view.run_id, started_by=started_by, traceparent=traceparent
-            )
+            return await self.layer.resume(view.run_id, started_by=started_by)
 
         async def start() -> int:
             if await self.layer.runs(retry_of=view.run_id, limit=1):
@@ -759,7 +758,7 @@ class LocalControl:
         view = await self.layer.run(run_id)
         recovery.check_retry(view)
         started_by = str(args.get("started_by") or "")
-        start = await self.resume_run(view, started_by, args.get("traceparent"))
+        start = await self.resume_run(view, started_by)
         try:
             if view.run_mode == "caller":
                 token = str(args.get("subject_token") or "")

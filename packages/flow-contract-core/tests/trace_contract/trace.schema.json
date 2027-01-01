@@ -1,0 +1,1654 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.papaia.de/telemetry/trace-v1.json",
+  "title": "Traces accepted by the telemetry add-on",
+  "description": "An OTLP/JSON trace export whose attribute lists are flattened to objects (see README.md). Patterns end with a lookahead instead of $, because $ also matches before a final line break in some engines.",
+  "type": "object",
+  "properties": {
+    "resourceSpans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "object",
+            "properties": {
+              "attributes": {
+                "type": "object",
+                "properties": {
+                  "service.name": {
+                    "enum": [
+                      "flow-api",
+                      "flow-control",
+                      "flow-egress",
+                      "flow-ingress",
+                      "flow-poller",
+                      "flow-worker",
+                      "flow-provider",
+                      "work-bff"
+                    ]
+                  }
+                },
+                "required": [
+                  "service.name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "attributes"
+            ],
+            "additionalProperties": false
+          },
+          "scopeSpans": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "spans": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/span"
+                  }
+                }
+              },
+              "required": [
+                "scope",
+                "spans"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "resource",
+          "scopeSpans"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "resource": {
+                  "properties": {
+                    "attributes": {
+                      "properties": {
+                        "service.name": {
+                          "enum": [
+                            "flow-api",
+                            "flow-control",
+                            "flow-egress",
+                            "flow-ingress",
+                            "flow-poller",
+                            "flow-worker"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "service.name"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "scopeSpans": {
+                  "items": {
+                    "properties": {
+                      "scope": {
+                        "properties": {
+                          "name": {
+                            "const": "papaia-flow"
+                          }
+                        }
+                      },
+                      "spans": {
+                        "items": {
+                          "properties": {
+                            "name": {
+                              "enum": [
+                                "flow.run",
+                                "flow.step",
+                                "chat",
+                                "execute_tool"
+                              ]
+                            },
+                            "attributes": {
+                              "properties": {
+                                "papaia.debug.scope": {
+                                  "const": "central"
+                                },
+                                "papaia.debug.max_class": {
+                                  "not": {
+                                    "const": "personal"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "resource": {
+                  "properties": {
+                    "attributes": {
+                      "properties": {
+                        "service.name": {
+                          "enum": [
+                            "flow-provider"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "service.name"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "scopeSpans": {
+                  "items": {
+                    "properties": {
+                      "scope": {
+                        "properties": {
+                          "name": {
+                            "const": "papaia-flow"
+                          }
+                        }
+                      },
+                      "spans": {
+                        "items": {
+                          "properties": {
+                            "name": {
+                              "enum": [
+                                "flow.provider.action"
+                              ]
+                            },
+                            "attributes": {
+                              "properties": {
+                                "papaia.debug.scope": {
+                                  "const": "central"
+                                },
+                                "papaia.debug.max_class": {
+                                  "not": {
+                                    "const": "personal"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "resource": {
+                  "properties": {
+                    "attributes": {
+                      "properties": {
+                        "service.name": {
+                          "enum": [
+                            "work-bff"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "service.name"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "scopeSpans": {
+                  "items": {
+                    "properties": {
+                      "scope": {
+                        "properties": {
+                          "name": {
+                            "const": "papaia-work"
+                          }
+                        }
+                      },
+                      "spans": {
+                        "items": {
+                          "properties": {
+                            "name": {
+                              "enum": [
+                                "work.turn",
+                                "chat",
+                                "execute_tool"
+                              ]
+                            },
+                            "attributes": {
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "required": [
+                                      "flow.workflow"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "flow.step_id"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "flow.step_type"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "flow.attempt"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "flow.provider"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "flow.action"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "resourceSpans"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "code": {
+      "description": "A technical name from a catalogue, never free text. Addresses, account ids, pseudonyms and other long hex values are refused.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/+-]*(?![\\s\\S])",
+      "not": {
+        "pattern": "://|[0-9a-fA-F]{16}|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "span_id": {
+      "type": "string",
+      "pattern": "^(?!0{16})[0-9a-f]{16}(?![\\s\\S])"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{18}(?![\\s\\S])"
+    },
+    "notice": {
+      "enum": [
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „öffentlich“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “public”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „intern“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “internal”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Geschäftskontakt“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “business contact”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „persönlich“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “personal”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Beschäftigtendaten“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “employee data”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „vertraulich“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “confidential”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „besondere Kategorie“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “special category”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Berufsgeheimnis“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “professional secret”.",
+        "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „unbekannt“ nicht angezeigt.",
+        "Something happened here. The content is not shown because of its confidentiality level “unknown”."
+      ]
+    },
+    "span": {
+      "type": "object",
+      "properties": {
+        "traceId": {
+          "type": "string",
+          "pattern": "^(?!0{32})[0-9a-f]{32}(?![\\s\\S])"
+        },
+        "spanId": {
+          "$ref": "#/$defs/span_id"
+        },
+        "parentSpanId": {
+          "$ref": "#/$defs/span_id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "startTimeUnixNano": {
+          "$ref": "#/$defs/time"
+        },
+        "endTimeUnixNano": {
+          "$ref": "#/$defs/time"
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        }
+      },
+      "required": [
+        "traceId",
+        "spanId",
+        "name",
+        "kind",
+        "startTimeUnixNano",
+        "endTimeUnixNano",
+        "status",
+        "attributes"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "chat"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "gen_ai.operation.name": {
+                    "const": "chat"
+                  }
+                },
+                "required": [
+                  "gen_ai.operation.name"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "execute_tool"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "gen_ai.operation.name": {
+                    "const": "execute_tool"
+                  }
+                },
+                "required": [
+                  "gen_ai.operation.name"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "flow.step"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "properties": {
+                  "gen_ai.operation.name": {
+                    "not": {
+                      "const": "chat"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "flow.run"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "required": [
+                  "flow.workflow"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "flow.run"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "gen_ai.operation.name"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "flow.provider.action"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "gen_ai.operation.name"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "work.turn"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attributes": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "gen_ai.operation.name"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "enum": [
+                  "flow.run",
+                  "work.turn"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "parentSpanId"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "parentSpanId"
+            ]
+          }
+        }
+      ]
+    },
+    "content_shown": {
+      "description": "What content needs besides the clock and the setting of the filter.",
+      "properties": {
+        "papaia.mode": {
+          "const": "debug"
+        },
+        "papaia.redaction.reason": {
+          "enum": [
+            "no_release",
+            "data_class"
+          ]
+        }
+      },
+      "required": [
+        "papaia.mode",
+        "papaia.debug.scope",
+        "papaia.debug.expires_at",
+        "papaia.debug.max_class",
+        "papaia.data_class"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "papaia.debug.scope": {
+              "const": "central"
+            }
+          },
+          "required": [
+            "papaia.debug.scope"
+          ]
+        },
+        {
+          "properties": {
+            "papaia.debug.number": {}
+          },
+          "required": [
+            "papaia.debug.number"
+          ]
+        }
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "papaia.debug.max_class": {
+              "const": "internal"
+            },
+            "papaia.data_class": {
+              "enum": [
+                "public",
+                "internal"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "papaia.debug.max_class": {
+              "const": "personal"
+            },
+            "papaia.data_class": {
+              "enum": [
+                "public",
+                "internal",
+                "partner_contact",
+                "personal"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "attributes": {
+      "type": "object",
+      "properties": {
+        "papaia.mode": {
+          "enum": [
+            "quality",
+            "debug"
+          ]
+        },
+        "papaia.outcome": {
+          "enum": [
+            "ok",
+            "failed",
+            "refused",
+            "stopped"
+          ]
+        },
+        "error.type": {
+          "$ref": "#/$defs/code",
+          "maxLength": 64
+        },
+        "flow.workflow": {
+          "$ref": "#/$defs/code",
+          "maxLength": 63
+        },
+        "flow.step_id": {
+          "$ref": "#/$defs/code",
+          "maxLength": 63
+        },
+        "flow.step_type": {
+          "$ref": "#/$defs/code",
+          "maxLength": 127
+        },
+        "flow.attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "flow.provider": {
+          "$ref": "#/$defs/code",
+          "maxLength": 63
+        },
+        "flow.action": {
+          "$ref": "#/$defs/code",
+          "maxLength": 63
+        },
+        "gen_ai.operation.name": {
+          "enum": [
+            "chat",
+            "execute_tool"
+          ]
+        },
+        "gen_ai.request.model": {
+          "$ref": "#/$defs/code",
+          "maxLength": 100
+        },
+        "gen_ai.usage.input_tokens": {
+          "$ref": "#/$defs/count"
+        },
+        "gen_ai.usage.output_tokens": {
+          "$ref": "#/$defs/count"
+        },
+        "gen_ai.tool.name": {
+          "$ref": "#/$defs/code",
+          "maxLength": 128
+        },
+        "papaia.prompt.name": {
+          "$ref": "#/$defs/code",
+          "maxLength": 64
+        },
+        "papaia.prompt.version": {
+          "$ref": "#/$defs/code",
+          "maxLength": 32
+        },
+        "papaia.memory.company.used": {
+          "type": "boolean"
+        },
+        "papaia.memory.company.count": {
+          "$ref": "#/$defs/count"
+        },
+        "papaia.memory.company.revision": {
+          "$ref": "#/$defs/code",
+          "maxLength": 32
+        },
+        "papaia.memory.team.count": {
+          "$ref": "#/$defs/count"
+        },
+        "papaia.memory.person.used": {
+          "type": "boolean"
+        },
+        "papaia.debug.scope": {
+          "enum": [
+            "central",
+            "own"
+          ]
+        },
+        "papaia.debug.expires_at": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 253402300799
+        },
+        "papaia.debug.max_class": {
+          "enum": [
+            "internal",
+            "personal"
+          ]
+        },
+        "papaia.debug.number": {
+          "type": "string",
+          "pattern": "^[0-9]{8}(?![\\s\\S])"
+        },
+        "papaia.data_class": {
+          "enum": [
+            "public",
+            "internal",
+            "partner_contact",
+            "personal",
+            "employee",
+            "confidential",
+            "special",
+            "professional_secret"
+          ]
+        },
+        "papaia.redaction.reason": {
+          "enum": [
+            "excluded",
+            "halted",
+            "no_release",
+            "data_class",
+            "unknown"
+          ]
+        },
+        "gen_ai.input.messages": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "gen_ai.output.messages": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "gen_ai.tool.call.arguments": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "gen_ai.tool.call.result": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "papaia.mode",
+        "papaia.outcome"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "papaia.prompt.name": [
+          "papaia.prompt.version"
+        ],
+        "papaia.prompt.version": [
+          "papaia.prompt.name"
+        ],
+        "papaia.debug.scope": [
+          "papaia.debug.expires_at",
+          "papaia.debug.max_class"
+        ],
+        "papaia.debug.expires_at": [
+          "papaia.debug.scope"
+        ],
+        "papaia.debug.max_class": [
+          "papaia.debug.scope"
+        ],
+        "papaia.debug.number": [
+          "papaia.debug.scope"
+        ]
+      },
+      "dependentSchemas": {
+        "gen_ai.request.model": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "chat"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.usage.input_tokens": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "chat"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.usage.output_tokens": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "chat"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "papaia.prompt.name": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "chat"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.input.messages": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "chat"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.output.messages": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "chat"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.tool.name": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "execute_tool"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.tool.call.arguments": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "execute_tool"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "gen_ai.tool.call.result": {
+          "properties": {
+            "gen_ai.operation.name": {
+              "const": "execute_tool"
+            }
+          },
+          "required": [
+            "gen_ai.operation.name"
+          ]
+        },
+        "papaia.redaction.reason": {
+          "anyOf": [
+            {
+              "required": [
+                "gen_ai.input.messages"
+              ]
+            },
+            {
+              "required": [
+                "gen_ai.output.messages"
+              ]
+            },
+            {
+              "required": [
+                "gen_ai.tool.call.arguments"
+              ]
+            },
+            {
+              "required": [
+                "gen_ai.tool.call.result"
+              ]
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "gen_ai.operation.name": {
+                "const": "chat"
+              }
+            },
+            "required": [
+              "gen_ai.operation.name"
+            ]
+          },
+          "then": {
+            "required": [
+              "gen_ai.request.model"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "gen_ai.operation.name": {
+                "const": "execute_tool"
+              }
+            },
+            "required": [
+              "gen_ai.operation.name"
+            ]
+          },
+          "then": {
+            "required": [
+              "gen_ai.tool.name"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "papaia.mode": {
+                "const": "quality"
+              }
+            },
+            "required": [
+              "papaia.mode"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "papaia.debug.scope"
+                  ]
+                },
+                {
+                  "required": [
+                    "papaia.debug.expires_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "papaia.debug.max_class"
+                  ]
+                },
+                {
+                  "required": [
+                    "papaia.debug.number"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "papaia.debug.scope": {
+                "const": "central"
+              }
+            },
+            "required": [
+              "papaia.debug.scope"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "papaia.debug.number"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "papaia.debug.scope": {
+                "const": "own"
+              }
+            },
+            "required": [
+              "papaia.debug.scope"
+            ]
+          },
+          "then": {
+            "required": [
+              "papaia.debug.number"
+            ]
+          }
+        },
+        {
+          "$comment": "Content is shown only with a release and a class up to its limit.",
+          "if": {
+            "$ref": "#/$defs/content_shown"
+          },
+          "else": {
+            "properties": {
+              "gen_ai.input.messages": {
+                "$ref": "#/$defs/notice"
+              },
+              "gen_ai.output.messages": {
+                "$ref": "#/$defs/notice"
+              },
+              "gen_ai.tool.call.arguments": {
+                "$ref": "#/$defs/notice"
+              },
+              "gen_ai.tool.call.result": {
+                "$ref": "#/$defs/notice"
+              }
+            }
+          }
+        },
+        {
+          "$comment": "A notice names its reason.",
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  }
+                },
+                "required": [
+                  "gen_ai.input.messages"
+                ]
+              },
+              {
+                "properties": {
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  }
+                },
+                "required": [
+                  "gen_ai.output.messages"
+                ]
+              },
+              {
+                "properties": {
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  }
+                },
+                "required": [
+                  "gen_ai.tool.call.arguments"
+                ]
+              },
+              {
+                "properties": {
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  }
+                },
+                "required": [
+                  "gen_ai.tool.call.result"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "papaia.redaction.reason"
+            ]
+          }
+        },
+        {
+          "$comment": "Where everything is replaced, the notices name the level of papaia.data_class.",
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "public"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „öffentlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “public”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „öffentlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “public”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „öffentlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “public”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „öffentlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “public”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "internal"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „intern“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “internal”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „intern“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “internal”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „intern“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “internal”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „intern“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “internal”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "partner_contact"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Geschäftskontakt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “business contact”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Geschäftskontakt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “business contact”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Geschäftskontakt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “business contact”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Geschäftskontakt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “business contact”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "personal"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „persönlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “personal”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „persönlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “personal”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „persönlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “personal”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „persönlich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “personal”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "employee"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Beschäftigtendaten“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “employee data”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Beschäftigtendaten“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “employee data”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Beschäftigtendaten“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “employee data”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Beschäftigtendaten“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “employee data”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "confidential"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „vertraulich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “confidential”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „vertraulich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “confidential”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „vertraulich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “confidential”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „vertraulich“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “confidential”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "special"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „besondere Kategorie“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “special category”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „besondere Kategorie“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “special category”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „besondere Kategorie“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “special category”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „besondere Kategorie“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “special category”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "papaia.data_class": {
+                    "const": "professional_secret"
+                  }
+                },
+                "required": [
+                  "papaia.data_class"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Berufsgeheimnis“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “professional secret”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Berufsgeheimnis“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “professional secret”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Berufsgeheimnis“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “professional secret”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „Berufsgeheimnis“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “professional secret”."
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.output.messages": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "$ref": "#/$defs/notice"
+                  },
+                  "gen_ai.tool.call.result": {
+                    "$ref": "#/$defs/notice"
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "papaia.data_class"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "properties": {
+                  "gen_ai.input.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „unbekannt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “unknown”."
+                    ]
+                  },
+                  "gen_ai.output.messages": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „unbekannt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “unknown”."
+                    ]
+                  },
+                  "gen_ai.tool.call.arguments": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „unbekannt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “unknown”."
+                    ]
+                  },
+                  "gen_ai.tool.call.result": {
+                    "enum": [
+                      "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „unbekannt“ nicht angezeigt.",
+                      "Something happened here. The content is not shown because of its confidentiality level “unknown”."
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

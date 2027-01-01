@@ -54,7 +54,6 @@ from papaia_flow_access.model import (
 )
 from papaia_flow_access.model import Principal as AccessPrincipal
 from papaia_flow_access.simulate import what_may
-from papaia_flow_contract import tracing
 from papaia_flow_contract.admin import Catalog, NotFoundError
 from papaia_flow_contract.answer import SafeApp
 from papaia_flow_contract_core.key_set import KeysUnavailableError
@@ -3460,10 +3459,6 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def _start(self, call: Call, start: RunStart) -> Any:
         args = start_args(start)
-        # OP-29: the run continues the trace of the request that starts it.
-        span = tracing.current()
-        if start.traceparent is None and span is not None:
-            args["start"]["traceparent"] = span.header
         if start.run_mode == "caller":
             # The session token goes to flow-control over mTLS and is kept
             # nowhere here (SE-39 a); a service identity cannot start it.
@@ -4903,9 +4898,6 @@ class FlowApi(NotificationApi, DeadLettersApi):
         a run that keeps what succeeded; the rights of the steps that run
         are checked when they run, as in any run."""
         args: dict[str, Any] = {"run_id": view.run_id, "started_by": call.principal.person_id}
-        span = tracing.current()
-        if span is not None:
-            args["traceparent"] = span.header
         if view.run_mode == "caller":
             if call.principal.service or not call.principal.person_id:
                 raise ApiError("FLOW-IDENTITY-SUBJECT-REFUSED", "no_person")

@@ -153,3 +153,9 @@ network.
   - The runbooks are in English only.
 - The SLO targets are rules, not measurements. None of the thresholds has
   been measured against a running installation.
+
+## Addendum 1 (2027-01-01): a run has a trace of its own
+
+ADR 0237 replaces the tracing part of decision 1 and decision 5: a run does not
+continue the trace of its caller or event, HTTP requests are no spans, and the
+spans and their fields follow the trace contract. The metrics stay as they are.

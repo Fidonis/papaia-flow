@@ -92,6 +92,7 @@ from papaia_flow_services.input_artifacts import hand_over
 from papaia_flow_services.llm_control import EvaluationError, LlmControl
 from papaia_flow_services.notifications import Notifications, is_notify
 from papaia_flow_services.run_artifacts import RunArtifacts, is_artifact
+from papaia_flow_services.run_traces import OwnStep, RunTraces
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.state_store import StateStore, is_state
 from papaia_flow_services.subflows import Subflows, is_start
@@ -237,6 +238,9 @@ class WorkerProtocol:
     # A run as the owner waits for a new delegation: the owner and the
     # deputy are told (ADR 0214).
     owner_reauth: Callable[[int], Awaitable[object]] | None = None
+    # The traces of the runs (ADR 0237); None: no OTLP endpoint is set, and a
+    # claim names nothing for a span.
+    traces: RunTraces | None = None
     # Steps handed out, for the access log at the report: start, scope and the
     # hash of the arguments. Lost with a restart; such a row has no duration.
     _inflight: dict[tuple[int, str, int], tuple[float, str, str]] = field(default_factory=dict)
@@ -560,7 +564,7 @@ class WorkerProtocol:
             "async_actions": list(target.async_actions),
         }
 
-    async def _start_subflow(self, claim: Any, call: Call, workflow: Workflow) -> None:
+    async def _start_subflow(self, claim: Any, call: Call, workflow: Workflow) -> Result:
         await self.layer.mark(claim)
         if self.subflows is None:
             result = Result(Outcome.PERMANENT, {"class": "subflow_unavailable", "detail": None})
@@ -571,8 +575,9 @@ class WorkerProtocol:
                 log.warning("subflow start of run %s: %s", claim.run_id, type(exc).__name__)
                 result = Result(Outcome.UNKNOWN_OUTCOME, {"class": "subflow_start_unknown"})
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _start_batch(self, claim: Any, call: Call, workflow: Workflow) -> None:
+    async def _start_batch(self, claim: Any, call: Call, workflow: Workflow) -> Result:
         await self.layer.mark(claim)
         if self.batches is None:
             result = Result(Outcome.PERMANENT, {"class": "batch_unavailable", "detail": None})
@@ -584,16 +589,18 @@ class WorkerProtocol:
                 log.warning("batch start of run %s: %s", claim.run_id, type(exc).__name__)
                 result = Result(Outcome.NOT_SENT, {"class": "batch_start_failed"})
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _state_step(self, claim: Any, call: Call, workflow: Workflow) -> None:
+    async def _state_step(self, claim: Any, call: Call, workflow: Workflow) -> Result:
         await self.layer.mark(claim)
         if self.state is None:
             result = Result(Outcome.PERMANENT, {"class": "state_unavailable", "detail": None})
         else:
             result = await self.state.execute(call, workflow)
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _notify_step(self, claim: Any, call: Call, workflow: Workflow, view: Any) -> None:
+    async def _notify_step(self, claim: Any, call: Call, workflow: Workflow, view: Any) -> Result:
         assert self.notifications is not None  # noqa: S101 - checked by the caller
         await self.layer.mark(claim)
         try:
@@ -608,8 +615,9 @@ class WorkerProtocol:
             log.warning("notification of run %s: %s", claim.run_id, type(exc).__name__)
             result = Result(Outcome.NOT_SENT, {"class": "notify_failed"})
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _emit_step(self, claim: Any, call: Call, workflow: Workflow) -> None:
+    async def _emit_step(self, claim: Any, call: Call, workflow: Workflow) -> Result:
         assert self.events is not None  # noqa: S101 - checked by the caller
         await self.layer.mark(claim)
         try:
@@ -618,8 +626,9 @@ class WorkerProtocol:
             log.warning("event of run %s: %s", claim.run_id, type(exc).__name__)
             result = Result(Outcome.NOT_SENT, {"class": "emit_failed"})
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _answer_step(self, claim: Any, call: Call) -> None:
+    async def _answer_step(self, claim: Any, call: Call) -> Result:
         await self.layer.mark(claim)
         if self.answers is None:
             result = Result(Outcome.PERMANENT, {"class": "answer_off", "code": "FLOW-ANSWER-OFF"})
@@ -630,8 +639,9 @@ class WorkerProtocol:
                 log.warning("answer of run %s: %s", claim.run_id, type(exc).__name__)
                 result = Result(Outcome.NOT_SENT, {"class": "answer_failed"})
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _artifact_step(self, claim: Any, call: Call, view: Any) -> None:
+    async def _artifact_step(self, claim: Any, call: Call, view: Any) -> Result:
         await self.layer.mark(claim)
         if self.artifacts is None:
             result = Result(Outcome.PERMANENT, {"class": "artifact_unavailable", "detail": None})
@@ -644,35 +654,55 @@ class WorkerProtocol:
                 log.warning("artifact step of run %s: %s", claim.run_id, type(exc).__name__)
                 result = Result(Outcome.NOT_SENT, {"class": "artifact_failed"})
         await self.layer.report(claim, result.outcome, result.output, result.retry_after)
+        return result
 
-    async def _executed_here(self, claim: Claim, call: Call, workflow: Workflow, view: Any) -> bool:
-        """Steps flow-control executes itself and never hands out."""
+    async def _executed_here(  # noqa: PLR0911 - one return per kind of step
+        self, claim: Claim, call: Call, workflow: Workflow, view: Any
+    ) -> Result | None:
+        """Steps flow-control executes itself and never hands out, with their
+        result; None: the step is one of a worker."""
         if is_start(call.type, claim.step_id):
             # flow-control starts the child itself (ADR 0064).
-            await self._start_subflow(claim, call, workflow)
-        elif is_batch_start(call.type, claim.step_id):
+            return await self._start_subflow(claim, call, workflow)
+        if is_batch_start(call.type, claim.step_id):
             # flow-control loads the rows and runs the chunks (ADR 0078).
-            await self._start_batch(claim, call, workflow)
-        elif is_state(call.type):
+            return await self._start_batch(claim, call, workflow)
+        if is_state(call.type):
             # Workers have no database (B-04): flow-control reads and
             # writes the state itself (ADR 0076).
-            await self._state_step(claim, call, workflow)
-        elif self.notifications is not None and is_notify(call.type):
+            return await self._state_step(claim, call, workflow)
+        if self.notifications is not None and is_notify(call.type):
             # The message is recorded with its recipients; the outbox
             # delivers it (ADR 0113).
-            await self._notify_step(claim, call, workflow, view)
-        elif self.events is not None and is_emit(call.type):
+            return await self._notify_step(claim, call, workflow, view)
+        if self.events is not None and is_emit(call.type):
             # One event per subscription into Flow's own event path (ADR 0119).
-            await self._emit_step(claim, call, workflow)
-        elif is_answer(call.type):
+            return await self._emit_step(claim, call, workflow)
+        if is_answer(call.type):
             # The answer waits in Flow's store for the receiver (ADR 0121).
-            await self._answer_step(claim, call)
-        elif is_artifact(call.type):
+            return await self._answer_step(claim, call)
+        if is_artifact(call.type):
             # Artifacts live in Flow's store and are bound to the run (ADR 0125).
-            await self._artifact_step(claim, call, view)
-        else:
+            return await self._artifact_step(claim, call, view)
+        return None
+
+    async def _done_here(self, claim: Claim, call: Call, workflow: Workflow, view: Any) -> bool:
+        """:meth:`_executed_here`, with the span of the step."""
+        started = time.time_ns()
+        result = await self._executed_here(claim, call, workflow, view)
+        if result is None:
             return False
+        if self.traces is not None:
+            ended = time.time_ns()
+            self.traces.step(OwnStep(claim, workflow.data, view, call.type, result, started, ended))
         return True
+
+    async def _trace(self, workflow: Workflow, view: Any, path: str) -> dict[str, dict[str, str]]:
+        """What the spans of a step handed to a worker may say of the
+        definition (ADR 0237); nothing without an OTLP endpoint."""
+        if self.traces is None:
+            return {}
+        return {"trace": await self.traces.names(workflow.data, view, path)}
 
     @staticmethod
     def _answer(answer: Answer | None) -> dict[str, Any]:
@@ -761,7 +791,7 @@ class WorkerProtocol:
                     await self._needs_reauth(claim.run_id, view)
                     continue
                 refused = credentials.refused or ""
-            if not refused and await self._executed_here(claim, call, workflow, view):
+            if not refused and await self._done_here(claim, call, workflow, view):
                 continue
             context, refused = await self._run_context(target, call, view, refused)
             handed = call
@@ -809,6 +839,7 @@ class WorkerProtocol:
                     **({"address": address} if address else {}),
                     # Only for a provider that declares it (ADR 0230).
                     **({"run_context": context} if context else {}),
+                    **await self._trace(workflow, view, claim.step_id),
                 }
             )
         return JSONResponse({"claims": out})
@@ -1211,6 +1242,14 @@ class WorkerProtocol:
                 # No token, no call: the compensation fails closed (ADR 0056);
                 # the same without a settled context of the run (ADR 0230).
                 target = None
+        trace: dict[str, Any] = {}
+        if self.traces is not None and nxt.call is not None:
+            view = await self.layer.run(claim.run_id)
+            workflow = await self.interpreter.workflow(view.deployment_digest)
+            trace = {
+                "traceparent": view.traceparent,
+                **await self._trace(workflow, view, nxt.call.step_id),
+            }
         return JSONResponse(
             {
                 "proof": proof,
@@ -1223,6 +1262,7 @@ class WorkerProtocol:
                 "token": credentials.token,
                 "context": credentials.context,
                 **({"run_context": context} if context else {}),
+                **trace,
             }
         )
 

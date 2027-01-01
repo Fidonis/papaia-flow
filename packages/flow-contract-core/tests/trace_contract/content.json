@@ -1,0 +1,73 @@
+{
+  "format": "papaia.telemetry-content/1",
+  "data_classes": [
+    "public",
+    "internal",
+    "partner_contact",
+    "personal",
+    "employee",
+    "confidential",
+    "special",
+    "professional_secret"
+  ],
+  "scopes": {
+    "central": {
+      "max_class_default": "internal",
+      "max_class_highest": "personal",
+      "max_seconds": 604800
+    },
+    "own": {
+      "max_class_default": "personal",
+      "max_class_highest": "personal",
+      "max_seconds": 86400
+    }
+  },
+  "content_fields": [
+    "gen_ai.input.messages",
+    "gen_ai.output.messages",
+    "gen_ai.tool.call.arguments",
+    "gen_ai.tool.call.result"
+  ],
+  "reasons": [
+    "excluded",
+    "halted",
+    "no_release",
+    "data_class",
+    "unknown"
+  ],
+  "notice": {
+    "de": {
+      "text": "Hier ist etwas passiert. Der Inhalt wird wegen der Vertraulichkeitsstufe „{level}“ nicht angezeigt.",
+      "levels": {
+        "public": "öffentlich",
+        "internal": "intern",
+        "partner_contact": "Geschäftskontakt",
+        "personal": "persönlich",
+        "employee": "Beschäftigtendaten",
+        "confidential": "vertraulich",
+        "special": "besondere Kategorie",
+        "professional_secret": "Berufsgeheimnis",
+        "unknown": "unbekannt"
+      }
+    },
+    "en": {
+      "text": "Something happened here. The content is not shown because of its confidentiality level “{level}”.",
+      "levels": {
+        "public": "public",
+        "internal": "internal",
+        "partner_contact": "business contact",
+        "personal": "personal",
+        "employee": "employee data",
+        "confidential": "confidential",
+        "special": "special category",
+        "professional_secret": "professional secret",
+        "unknown": "unknown"
+      }
+    }
+  },
+  "reasons_without_content": [
+    "excluded",
+    "halted",
+    "unknown"
+  ]
+}

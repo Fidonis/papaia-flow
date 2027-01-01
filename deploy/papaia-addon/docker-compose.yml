@@ -32,7 +32,8 @@ x-hardened: &hardened
     options: {max-size: "10m", max-file: "5"}
 
 # Span export of a process (OP-29, ADR 0081): off until the operator names an
-# https collector; the CA file lies under $PAPAIA_CONFIG_DIR/certs (/certs).
+# https collector; the CA file and the file with the secret of Flow at the
+# collector (ADR 0237) lie under $PAPAIA_CONFIG_DIR/certs (/certs).
 # The bundle brings no collector of its own (ADR 0098, CORE-P02).
 #
 # Suite PKI (ADR 0128, contract papaia.platform-pki/1): with PAPAIA_PKI_DIR set,
@@ -45,6 +46,7 @@ x-hardened: &hardened
 x-otlp: &otlp
   FLOW_OTEL_EXPORTER_OTLP_ENDPOINT: ${PAPAIA_FLOW_OTLP_ENDPOINT:-}
   FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE: ${PAPAIA_FLOW_OTLP_CA:-}
+  FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE: ${PAPAIA_FLOW_OTLP_SECRET_FILE:-}
 
 # Mode of the installation (ADR 0132): this bundle runs in the papaia stack
 # only, so it fixes PAPAIA_MODE=suite, as papaia Studio does; the core sets no

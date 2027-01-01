@@ -19,6 +19,7 @@ import dataclasses
 import datetime as dt
 import random
 import re
+import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -56,6 +57,7 @@ from papaia_flow_engine.interface import (
     ResumeRefusedError,
     ReviewDecision,
     ReviewRate,
+    RunEnding,
     RunNotFoundError,
     RunPlan,
     RunStart,
@@ -141,6 +143,9 @@ class _Run:
 AuditForward = Callable[[asyncpg.Connection, str, str, int | None, str | None], Awaitable[None]]
 # Called with (connection, run id, start) inside the transaction that creates a run.
 StartForward = Callable[[asyncpg.Connection, int, RunStart], Awaitable[None]]
+# Called with the run id once the transaction that ended the run is committed;
+# it must not wait or raise.
+FinishedForward = Callable[[int], None]
 # Called with the connection and the held run inside the transaction that
 # holds it (FL-41): the services record the notice to the responsible person.
 HoldForward = Callable[[asyncpg.Connection, HeldRun], Awaitable[object]]
@@ -178,6 +183,13 @@ _BY_ITSELF = (
     "  OR (up.erased AND coalesce(up.trigger_kind, 'manual') = 'manual'))"
     " FROM up)"
 )
+
+
+def new_trace() -> str:
+    """The trace of a new run (ADR 0237): a random trace id and the id of its
+    root span, never those of a caller or an event. Two runs one event starts
+    have two traces."""
+    return f"00-{secrets.token_hex(16)}-{secrets.token_hex(8)}-01"
 
 
 async def restricted_runs(
@@ -222,19 +234,36 @@ class PgExecutionLayer:
         self.new_correlation: Callable[[], str] | None = None
         # Called inside the transaction of every hold (FL-41, ADR 0157).
         self.on_hold: HoldForward | None = None
+        # Called after the commit that ends a run (ADR 0237). The runs ended
+        # by a transaction are kept under its connection until then.
+        self.on_finished: FinishedForward | None = None
+        self._ended: dict[int, list[int]] = {}
 
     # -- transaction and helpers ----------------------------------------------
 
     @asynccontextmanager
     async def _tx(self) -> AsyncIterator[asyncpg.Connection]:
-        async with self._pool.acquire() as con, con.transaction():
-            current = await con.fetchval(
-                "SELECT epoch FROM flow_exec.leadership WHERE id = 1 FOR SHARE"
-            )
-            if current != self.epoch:
-                raise NotLeaderError(f"epoch {self.epoch} is not the current epoch {current}")
-            await con.execute("SELECT set_config('flow_exec.epoch', $1, true)", str(self.epoch))
-            yield con
+        ended: list[int] = []
+        async with self._pool.acquire() as con:
+            self._ended[id(con)] = ended
+            try:
+                async with con.transaction():
+                    current = await con.fetchval(
+                        "SELECT epoch FROM flow_exec.leadership WHERE id = 1 FOR SHARE"
+                    )
+                    if current != self.epoch:
+                        raise NotLeaderError(
+                            f"epoch {self.epoch} is not the current epoch {current}"
+                        )
+                    await con.execute(
+                        "SELECT set_config('flow_exec.epoch', $1, true)", str(self.epoch)
+                    )
+                    yield con
+            finally:
+                del self._ended[id(con)]
+        if self.on_finished is not None:
+            for run_id in ended:
+                self.on_finished(run_id)
 
     @staticmethod
     async def _clock(con: asyncpg.Connection) -> dt.datetime:
@@ -378,6 +407,7 @@ class PgExecutionLayer:
             run.compensation_pending,
             run.compensated,
         )
+        self._ended[id(con)].append(run.run_id)
         await con.execute("DELETE FROM flow_exec.queue WHERE run_id = $1", run.run_id)
         if run.concurrency_key is not None:
             await self._admit(con, run.concurrency_key)
@@ -667,15 +697,17 @@ class PgExecutionLayer:
         async with self._tx() as con:
             await con.execute("SELECT set_config('flow_exec.cause', 'created', true)")
             run_id: int = await con.fetchval(
-                "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, deadline)"
+                "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, deadline,"
+                " traceparent)"
                 " VALUES ($1, $2, $3, $4, CASE WHEN $5::float8 IS NULL THEN NULL"
-                "  ELSE clock_timestamp() + make_interval(secs => $5::float8) END)"
+                "  ELSE clock_timestamp() + make_interval(secs => $5::float8) END, $6)"
                 " RETURNING run_id",
                 plan.workflow,
                 plan.folder,
                 plan.deployment_digest,
                 [s.to_json() for s in plan.steps],
                 plan.run_timeout_s,
+                new_trace(),
             )
             await con.executemany(
                 "INSERT INTO flow_exec.step_states (run_id, idx) VALUES ($1, $2)",
@@ -821,7 +853,7 @@ class PgExecutionLayer:
             start.started_by,
             start.run_mode,
             start.start_key,
-            start.traceparent,
+            new_trace(),
             seed.plans if seed else [],
             start.live_key,
             seed.retry_of if seed else None,
@@ -852,9 +884,7 @@ class PgExecutionLayer:
         )
         return run_id, admitted
 
-    async def resume(
-        self, run_id: int, *, started_by: str = "", traceparent: str | None = None
-    ) -> int:
+    async def resume(self, run_id: int, *, started_by: str = "") -> int:
         """Continue a finished run at its first failed step (AR-30, ADR 0116).
 
         A new run of the same deployment starts with every step record of
@@ -868,7 +898,7 @@ class PgExecutionLayer:
             raise InvalidTransitionError("planned runs need a planner")
         planned: list[int] = []
         try:
-            return await self._resume(run_id, planned, started_by, traceparent)
+            return await self._resume(run_id, planned, started_by)
         except Exception:
             # The new run is rolled back; what the planner kept for it
             # outside the transaction would stay behind.
@@ -878,9 +908,7 @@ class PgExecutionLayer:
                     await forget(gone)
             raise
 
-    async def _resume(
-        self, run_id: int, planned: list[int], started_by: str, traceparent: str | None
-    ) -> int:
+    async def _resume(self, run_id: int, planned: list[int], started_by: str) -> int:
         assert self._planner is not None  # noqa: S101 - checked by resume
         key = f"resume:{run_id}"
         async with self._tx() as con:
@@ -935,7 +963,6 @@ class PgExecutionLayer:
                 started_by=started_by,
                 run_mode=row["run_mode"],
                 start_key=key,
-                traceparent=traceparent,
                 live_key=live_key,
                 identity=_continued_identity(row, started_by),
             )
@@ -2104,6 +2131,24 @@ class PgExecutionLayer:
             trigger_event=row["trigger_event"],
             start_key=row["start_key"],
         )
+
+    async def ending(self, run_id: int) -> RunEnding | None:
+        """How run ``run_id`` ended; None for one that goes on or is gone."""
+        row = await self._pool.fetchrow(
+            "SELECT r.workflow, r.folder, r.state, r.traceparent, r.created_at AS started_at,"
+            " r.finished_at, r.error_class, r.error_code,"
+            # A hold leaves an error at a run that did not fail, so the
+            # journal decides.
+            " EXISTS (SELECT 1 FROM flow_exec.journal j WHERE j.run_id = r.run_id"
+            "  AND j.target = 'failed') AS failed,"
+            " (SELECT s.error #>> '{detail,class}' FROM flow_exec.step_states s"
+            "  WHERE s.run_id = r.run_id AND s.status = 'failed'"
+            "  AND r.steps -> s.idx ->> 'id' = r.failed_step"
+            "  ORDER BY s.idx DESC LIMIT 1) AS step_class"
+            " FROM flow_exec.runs r WHERE r.run_id = $1 AND r.finished_at IS NOT NULL",
+            run_id,
+        )
+        return None if row is None else RunEnding(**dict(row))
 
     async def figures(self, workflow: str, since: dt.datetime) -> list[ops.StateFigures]:
         """Runs of a workflow since a point in time by state (#63)."""

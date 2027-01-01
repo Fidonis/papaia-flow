@@ -26,7 +26,6 @@ The SDK depends only on the contract documents (AR-51).
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import datetime as dt
 import json
 import logging
@@ -228,8 +227,10 @@ def _failed(error_class: str, message: str = "") -> dict[str, Any]:
     return {"status": "failed", "error": error}
 
 
-async def _traced(
+async def _traced(  # noqa: PLR0913 - the facts of one call
     tel: ProviderTelemetry,
+    *,
+    provider: str,
     name: str,
     traceparent: str | None,
     work: Awaitable[Any],
@@ -241,9 +242,8 @@ async def _traced(
     whether it is kept for the idempotency key."""
     keep = True
     parent = tracing.TraceContext.parse(traceparent)
-    with tel.tracer.span("flow.provider.action", parent, tracing.SERVER) as span:
-        with contextlib.suppress(tracing.AttributeRefusedError):
-            span.set("flow.action", name)
+    attributes = {"flow.provider": provider, "flow.action": name}
+    with tel.tracer.span(tracing.ACTION, parent, tracing.SERVER, attributes) as span:
         try:
             answer = {"status": "succeeded", "output": await asyncio.wait_for(work, remaining)}
         except ActionFailure as exc:
@@ -254,7 +254,8 @@ async def _traced(
         except TimeoutError:
             answer = _failed("unknown_outcome", "deadline passed during the call")
         outcome = answer["error"]["class"] if "error" in answer else "succeeded"
-        span.set("flow.outcome", outcome)
+        known = outcome if outcome in tracing.ERROR_CLASSES else tracing.OTHER
+        span.end(tracing.outcome_of(outcome), known)
     tel.action(name, outcome)
     return answer, keep
 
@@ -444,10 +445,11 @@ def provider_app(  # noqa: PLR0915 - one closure per route
             else:
                 answer, keep = await _traced(
                     telemetry or TELEMETRY,
-                    name,
-                    request.headers.get(tracing.HEADER),
-                    actions[name](call.get("input"), call),
-                    remaining,
+                    provider=str(manifest["metadata"]["name"]),
+                    name=name,
+                    traceparent=request.headers.get(tracing.HEADER),
+                    work=actions[name](call.get("input"), call),
+                    remaining=remaining,
                 )
         answer = _scrub({**answer, "execution_id": execution_id}, secret_values)
         executions[execution_id] = _Execution(answer, scoped)

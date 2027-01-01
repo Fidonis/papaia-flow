@@ -39,7 +39,6 @@ WAITS = ("approval", "signal", "timer")
 ON_FAILURE = ("end", "continue")  # continue: the planner sees the failure (try, on_error)
 BACKOFF_MODES = ("exponential", "fixed")
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
-_TRACEPARENT = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")
 # The characters of an X-Papaia-Correlation-Id (PLT-19); the services check
 # the rest of the platform rule before a start.
 _CORRELATION = re.compile(r"^[A-Za-z0-9-]{1,64}$")
@@ -224,7 +223,7 @@ class Claim:
     lease_until: dt.datetime
     deadline: dt.datetime
     plan: StepPlan | None = None  # what the worker executes (type, rendered config)
-    traceparent: str | None = None  # trace of the run (OP-29, ADR 0081)
+    traceparent: str | None = None  # the run's own trace (OP-29, ADR 0237)
     # First attempt of a run continued at its failed step (ADR 0116).
     origin_run: int | None = None
 
@@ -344,8 +343,9 @@ class RunView:
     # is restricted.
     erased_at: dt.datetime | None = None
     restricted: bool = False
-    # W3C traceparent of the start (OP-29, ADR 0081); None for runs started
-    # before it was kept.
+    # The run's own trace: a random trace id and the id of its root span, as
+    # a W3C traceparent (OP-29, ADR 0237); None for runs that ended before
+    # it was kept.
     traceparent: str | None = None
     # Recovery (ADR 0116): the run this one continues and the first attempt
     # of the chain; why the run failed or timed out; the watchdog flag.
@@ -371,6 +371,25 @@ class RunView:
     # What started the run: the sequence of its event, and its start key.
     trigger_event: int | None = None
     start_key: str | None = None
+
+
+@dataclass(frozen=True)
+class RunEnding:
+    """How a finished run ended, for its trace (ADR 0237): names, times and
+    codes, nothing of its payload."""
+
+    workflow: str
+    folder: str
+    state: str
+    traceparent: str | None
+    started_at: dt.datetime
+    finished_at: dt.datetime
+    # The run failed on its way; False for one that was cancelled.
+    failed: bool
+    error_class: str | None
+    error_code: str | None
+    # The class the failed step itself reported, more exact than its outcome.
+    step_class: str | None
 
 
 @dataclass(frozen=True)
@@ -624,8 +643,6 @@ class RunStart:
     # Key of a run flow-control starts itself (ADR 0078: one run per chunk of
     # a batch); a second start with the same key returns the existing run.
     start_key: str | None = None
-    # W3C traceparent of the span that starts the run (OP-29, ADR 0081).
-    traceparent: str | None = None
     # At most one unfinished run per key (ADR 0116): a start with the key of
     # a run that has not ended returns that run.
     live_key: str | None = None
@@ -650,8 +667,6 @@ class RunStart:
             raise ValueError("start_key has 1 to 200 bytes")
         if self.live_key is not None and not 1 <= len(self.live_key.encode()) <= 200:  # noqa: PLR2004
             raise ValueError("live_key has 1 to 200 bytes")
-        if self.traceparent is not None and not _TRACEPARENT.match(self.traceparent):
-            raise ValueError("traceparent must be a W3C trace context of version 00")
         if self.trigger_event is not None and self.trigger_event < 1:
             raise ValueError("trigger_event starts at 1")
         if self.correlation_id is not None and not _CORRELATION.fullmatch(self.correlation_id):
@@ -715,9 +730,7 @@ class ExecutionLayer(Protocol):
 
     async def start(self, start: RunStart) -> int: ...
 
-    async def resume(
-        self, run_id: int, *, started_by: str = "", traceparent: str | None = None
-    ) -> int: ...
+    async def resume(self, run_id: int, *, started_by: str = "") -> int: ...
 
     async def failures(self, limit: int = 100, *, after: int = 0) -> list[FailedRun]: ...
 

@@ -137,11 +137,14 @@ def test_every_process_can_export_spans_but_is_off_by_default() -> None:
         env = services[name]["environment"]
         assert env["FLOW_OTEL_EXPORTER_OTLP_ENDPOINT"] == "${PAPAIA_FLOW_OTLP_ENDPOINT:-}", name
         assert env["FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"] == "${PAPAIA_FLOW_OTLP_CA:-}", name
+        secret = env["FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE"]
+        assert secret == "${PAPAIA_FLOW_OTLP_SECRET_FILE:-}", name
         mounts = [v for v in services[name]["volumes"] if isinstance(v, dict)]
         certs = [v for v in mounts if v.get("target") == "/certs"]
         assert certs and certs[0]["read_only"] is True, name
     assert re.search(r"^PAPAIA_FLOW_OTLP_ENDPOINT=$", ADDON_ENV, re.M)
     assert re.search(r"^PAPAIA_FLOW_OTLP_CA=$", ADDON_ENV, re.M)
+    assert re.search(r"^PAPAIA_FLOW_OTLP_SECRET_FILE=$", ADDON_ENV, re.M)
     # No collector of Flow's own: the core is to bring it (CORE-P02, ADR 0098).
     assert not [s for s in services.values() if "otel" in str(s.get("image", ""))]
 

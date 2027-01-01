@@ -20,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from test_metrics import parse
+from trace_contract_support import Collector
 
 from papaia_flow_contract import tracing
 from papaia_flow_contract.metrics import Registry
@@ -70,9 +71,8 @@ def test_the_otlp_export_follows_the_environment() -> None:
     assert tel.tracer.service == "flow-api"
 
 
-def _app(seen: list[tracing.TraceContext | None]) -> Starlette:
+def _app() -> Starlette:
     async def ok(_request: Request) -> Response:
-        seen.append(tracing.current())
         return JSONResponse({"ok": True})
 
     async def boom(_request: Request) -> Response:
@@ -81,34 +81,33 @@ def _app(seen: list[tracing.TraceContext | None]) -> Starlette:
     return Starlette(routes=[Route("/ok", ok), Route("/boom", boom)])
 
 
-def test_http_requests_are_counted_by_code_class_and_traced() -> None:
-    tel = Telemetry("flow-api", Registry(), tracing.Tracer("flow-api"))
-    seen: list[tracing.TraceContext | None] = []
-    app = HttpTelemetry(_app(seen), tel)
+def test_http_requests_are_counted_by_code_class_and_are_no_spans() -> None:
+    collector = Collector()
+    exporter = tracing.OtlpExporter(collector.http, "https://otel:4318")
+    tel = Telemetry("flow-api", Registry(), tracing.Tracer("flow-api", exporter))
+    app = HttpTelemetry(_app(), tel)
 
     async def go() -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://flow") as c:
             await c.get("/ok", headers={"traceparent": PARENT})
-            await c.get("/ok", headers={"traceparent": "garbage"})
+            await c.get("/ok")
             await c.get("/boom")
+        await tel.tracer.flush()
 
     asyncio.run(go())
     samples = parse(asyncio.run(tel.registry.render()))
     assert samples['flow_http_requests_total{code_class="2xx",service="flow-api"}'] == 2  # noqa: PLR2004
     assert samples['flow_http_requests_total{code_class="5xx",service="flow-api"}'] == 1
     assert samples['flow_http_request_seconds_count{service="flow-api"}'] == 3  # noqa: PLR2004
-    first, second = seen
-    assert first is not None and first.trace_id == TRACE  # continued
-    assert second is not None and second.trace_id != TRACE  # invalid header: new trace
-    assert tracing.current() is None  # reset after the request
+    assert collector.bodies == []  # ADR 0237
 
 
 def test_entry_points_count_by_code_and_time_successes_only() -> None:
     # ADR 0110: availability per entry point by status code; latency of
     # successful answers only, so slow failures do not hide in the histogram.
     tel = Telemetry("flow-ingress", Registry(), tracing.Tracer("flow-ingress"))
-    app = HttpTelemetry(_app([]), tel)
+    app = HttpTelemetry(_app(), tel)
 
     async def go() -> None:
         transport = httpx.ASGITransport(app=app)
@@ -183,10 +182,10 @@ def test_the_worker_counts_steps_and_passes_the_trace_to_the_provider() -> None:
             await worker.run_step(_step(None))
 
     asyncio.run(go())
-    first, second = (tracing.TraceContext.parse(r.headers.get("traceparent")) for r in seen)
+    first = tracing.TraceContext.parse(seen[0].headers.get("traceparent"))
     assert first is not None and first.trace_id == TRACE
     assert first.span_id != PARENT.split("-")[2]  # the span of the step
-    assert second is not None and second.trace_id != TRACE
+    assert "traceparent" not in seen[1].headers  # no run, no trace
     assert all(json.loads(r.read())["input"] == {"path": "a.txt"} for r in seen)
     samples = parse(asyncio.run(tel.registry.render()))
     key = 'flow_steps_total{outcome="ok",step_type="files/read"}'
@@ -234,10 +233,11 @@ def test_the_provider_host_serves_the_sdk_registry(tmp_path: Path) -> None:
     env = {"FLOW_METRICS_PORT": "9464", "FLOW_METRICS_TOKEN_FILE": str(_token(tmp_path))}
     before = TELEMETRY.tracer
     try:
-        tel = provider_telemetry(env, "files")
+        tel = provider_telemetry(env)
         assert tel.registry is TELEMETRY.registry
         assert "flow_provider_actions_total" in tel.registry.metrics
         assert "flow_freeze_seconds" in tel.registry.metrics
         assert TELEMETRY.tracer is tel.tracer
+        assert tel.tracer.service == "flow-provider"  # whichever provider it is
     finally:
         TELEMETRY.tracer = before
