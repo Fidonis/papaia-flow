@@ -1151,8 +1151,8 @@
  },
  "FLOW-NOTIFY-UNDELIVERABLE": {
   "text": "The notification cannot reach everyone it names.",
-  "cause": "A recipient is not known in the directory, has no address for the channel, or the channel is not available, and the step asks to fail in that case.",
-  "next": "Check the recipients and the channel of the step; the message is on the task list of those who were found."
+  "cause": "A recipient is not known in the directory, has no channel set up, has no address for the channel, or the channel is not available, and the step asks to fail in that case.",
+  "next": "Check the recipients and the channel of the step. The message lies in Flow for those who were found, and nothing points them to it."
  },
  "FLOW-NOTIFY-RECIPIENT-LIMIT": {
   "text": "The notification names too many recipients.",
@@ -1798,5 +1798,15 @@
   "text": "The approval reaches no active person.",
   "cause": "No active person of the directory holds the named role or group or is named; whoever starts the run does not count.",
   "next": "Give a person the role or group, or choose other deciders."
+ },
+ "FLOW-API-PERSON-UNKNOWN": {
+  "text": "The directory does not know this person.",
+  "cause": "The name or id belongs to no person in the directory of this installation. Nothing was saved.",
+  "next": "Choose a person from the suggestions. If the person was added only now, wait for the next reconciliation of the directory or ask an operator for it."
+ },
+ "FLOW-NOTIFY-NO-CHANNEL": {
+  "text": "No channel is set up in this installation. The message reaches nobody by itself.",
+  "cause": "Without a channel, for example mail, the message lies in Flow only and nothing points anyone to it. With “on_undeliverable: fail” the step fails.",
+  "next": "Ask an operator to set up a channel. If the entry in Flow is enough, name the channel “tasklist” in the step."
  }
 }

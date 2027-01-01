@@ -35,7 +35,7 @@ export interface AccessDialogProps {
   readonly directory?: Directory | undefined;
 }
 
-type Notice = { readonly tone: "success" | "error"; readonly text: string };
+type Notice = { readonly tone: "success" | "warning" | "error"; readonly text: string };
 
 function roleName(lang: Language, role: FolderRole): string {
   return text(lang, `access.role.${role}` as TextKey);
@@ -47,6 +47,9 @@ const RULES: ReadonlySet<string> = new Set(["folder_without_owner", "shared_fold
 function refusal(lang: Language, outcome: Outcome): string {
   if (outcome.ok) {
     return "";
+  }
+  if (outcome.code === "FLOW-API-PERSON-UNKNOWN") {
+    return text(lang, "access.rule.person_unknown");
   }
   if (outcome.detail !== undefined && RULES.has(outcome.detail)) {
     return text(lang, `access.rule.${outcome.detail}` as TextKey);
@@ -99,7 +102,8 @@ export function AccessDialog({ lang, folder, ops, close, directory: given }: Acc
       setNotice({ tone: "error", text: refusal(lang, done) });
       return;
     }
-    setNotice({ tone: "success", text: text(lang, "access.added", { role: roleName(lang, role) }) });
+    const added = text(lang, "access.added", { role: roleName(lang, role) });
+    setNotice(done.nobody === true ? { tone: "warning", text: `${added} ${text(lang, "access.nobody")}` } : { tone: "success", text: added });
     setSubject("");
     setRound((n) => n + 1);
     await load();

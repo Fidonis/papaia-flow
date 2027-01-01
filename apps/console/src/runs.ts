@@ -86,6 +86,8 @@ export interface Run {
   readonly decisions?: readonly Decision[];
   /** Waiting approvals no active person can decide any more (FLO-30). */
   readonly unreachable?: readonly Unreachable[];
+  /** Messages of the run's steps that no channel brings to everyone they name (ADR 0113). */
+  readonly unreached?: readonly Unreached[];
   /** The step the run failed at, also when it failed before the step began (no row). */
   readonly failedStep?: string | null;
   /** The class of the run's error (`expression`, `invalid_input`, …); a code, never a message. */
@@ -100,6 +102,14 @@ export interface Unreachable {
   readonly roles: readonly string[];
   /** How many persons it names by id. */
   readonly persons: number;
+}
+
+/** Why a message does not reach everyone it names by itself. */
+export const UNREACHED_REASONS = ["no_channel", "no_address", "unresolved", "channel_unavailable", "no_recipient"] as const;
+export type UnreachedReason = (typeof UNREACHED_REASONS)[number];
+export interface Unreached {
+  readonly step: string;
+  readonly reasons: readonly UnreachedReason[];
 }
 
 /** A trigger or step of the run tree: id, type, title and its nested step lists. */
@@ -276,6 +286,23 @@ export function parseUnreachable(value: unknown): Unreachable[] {
     .filter((u): u is Unreachable => u !== null);
 }
 
+function unreachedOf(value: unknown): Unreached | null {
+  if (!isFields(value)) {
+    return null;
+  }
+  const step = text(value.step);
+  const reasons = Array.isArray(value.reasons) ? value.reasons.map((r) => oneOf(r, UNREACHED_REASONS)).filter((r): r is UnreachedReason => r !== null) : [];
+  return step === null ? null : { step, reasons };
+}
+
+/** The messages of a run that reach not everyone by themselves; malformed entries are left out. */
+export function parseUnreached(value: unknown): Unreached[] {
+  return (Array.isArray(value) ? value : [])
+    .slice(0, MAX_UNREACHABLE)
+    .map(unreachedOf)
+    .filter((u): u is Unreached => u !== null);
+}
+
 function version(body: Fields): string | null {
   const named = text(body.version);
   if (named !== null) {
@@ -369,6 +396,7 @@ export function parseRun(body: unknown): Run | null {
     technical: body.technical === true,
     decisions: parseDecisions(body.decisions),
     unreachable: parseUnreachable(body.unreachable_approvals),
+    unreached: parseUnreached(body.unreached_notices),
     failedStep: typeof body.failed_step === "string" && STEP_PATH.test(body.failed_step) ? body.failed_step : null,
     errorClass: typeof body.error_class === "string" && ERROR_CLASS.test(body.error_class) ? body.error_class : null,
   };

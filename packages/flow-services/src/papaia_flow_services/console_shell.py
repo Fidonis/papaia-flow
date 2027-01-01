@@ -142,6 +142,8 @@ PAGES: Mapping[str, str] = {
 # key, path of the page list). The run view (FL-07) is /runs/{run_id}.
 PAGE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
     (re.compile(r"/runs/[0-9]{1,18}"), "run_title", "/runs/{run_id}"),
+    # One message to the person, where the link of a mail leads (ADR 0113).
+    (re.compile(r"/notifications/[0-9]{1,18}"), "notice_title", "/notifications/{notice}"),
     # The editor on a new draft and of a stored workflow (FL-04, ADR 0166);
     # both belong to the library in the navigation.
     (re.compile(r"/workflows/new"), "new_workflow_title", "/workflows/new"),
@@ -570,6 +572,7 @@ EXPORT_KINDS: Mapping[str, str] = {
     "console.action.reload": "message",
     "flow.overview_title": "title",
     "flow.run_title": "title",
+    "flow.notice_title": "title",
     "flow.help_title": "title",
     "flow.help_terms": "title",
     "flow.specimen_title": "title",

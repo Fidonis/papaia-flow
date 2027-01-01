@@ -5720,6 +5720,76 @@
     "kind": "text"
   },
   {
+    "key": "console.run.unreached",
+    "text": "Message does not reach everyone",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.what",
+    "text": "The message “{step}” does not reach everyone it names by itself.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.no_channel",
+    "text": "No channel is set up that points them to it. The message lies in Flow only.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.no_address",
+    "text": "At least one person has no mail address in the directory.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.unresolved",
+    "text": "The directory does not know at least one person named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.channel_unavailable",
+    "text": "The channel the step names is not available.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.no_recipient",
+    "text": "No active person has the role or group named.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.todo",
+    "text": "Tell these persons in another way. For the next runs an operator sets up a channel, for example mail.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.from",
+    "text": "From the workflow “{name}”",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.fromAt",
+    "text": "From the workflow “{name}”, {at}",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.urgent",
+    "text": "Urgent",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.open",
+    "text": "Open task",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.hidden",
+    "text": "There is no such notification for you",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.hiddenText",
+    "text": "It is not addressed to you, or it was deleted.",
+    "kind": "text"
+  },
+  {
     "key": "console.run.decision.approved",
     "text": "approved",
     "kind": "text"
@@ -7670,6 +7740,16 @@
     "kind": "text"
   },
   {
+    "key": "console.access.rule.person_unknown",
+    "text": "The directory does not know this person. Nothing was saved. Please choose a person from the suggestions.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.nobody",
+    "text": "The directory does not know anyone in this group yet. Please check the name of the group.",
+    "kind": "text"
+  },
+  {
     "key": "console.access.named.title",
     "text": "Answers for the data",
     "kind": "text"
@@ -9317,6 +9397,11 @@
   {
     "key": "flow.run_title",
     "text": "Run",
+    "kind": "title"
+  },
+  {
+    "key": "flow.notice_title",
+    "text": "Notification",
     "kind": "title"
   },
   {

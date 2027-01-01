@@ -12,6 +12,11 @@ file mirrors the published releases.
 
 ### Added
 
+- `/notifications/<id>`: the link of a message opens it in the console, for
+  its recipient only (`GET /me/notifications/{notification}`). Until now it led
+  to "page not found".
+- The editor and the plan warn with `FLOW-NOTIFY-NO-CHANNEL` when a workflow
+  sends a message and the installation has no channel for it.
 - `flow login` signs a person in with a browser and a code (device grant of the
   client `flow-cli`), so an administrator can use the command on a platform. It
   runs in the container `flow-api`. `flow provider ...` and `flow link ...` speak
@@ -201,6 +206,17 @@ file mirrors the published releases.
 
 ### Changed
 
+- **Check workflows that use `on_undeliverable: fail`.** A `notify@1` step now
+  also fails when a person it names has no channel, for example because mail is
+  not set up. Before, such a step succeeded although nothing told the person.
+  Set up a channel, or name `channel: tasklist` in the step where the entry in
+  Flow is enough. With `continue` the run goes on and its page names the
+  message (`unreached_notices`). The entry on the task list is called `listed`
+  in `flow notification list`, no longer `sent` (ADR 0113).
+- A right, a duty (data owner, data protection officer, works council), a share
+  or a right of use for a person the directory does not know is refused with
+  `FLOW-API-PERSON-UNKNOWN`. An installation whose directory is empty is not
+  checked. A right for a group nobody is known in is given with a hint.
 - Signing keys of the issuer are cached for ten minutes at most, and for one
   hour while the issuer cannot be reached. Without keys flow-api answers 503
   (`FLOW-API-KEYS-UNAVAILABLE`) with `Retry-After`.

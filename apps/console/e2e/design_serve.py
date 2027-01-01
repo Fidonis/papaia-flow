@@ -896,6 +896,21 @@ MY_SETTINGS = {
         "deputies": {"count": 1},
     }
 }
+NOTICE = {
+    "id": 5,
+    "kind": "step",
+    "urgency": "action",
+    "title": "Zähler 12 hat einen neuen Stand",
+    "text": "Der neue Stand ist 4711.\nBitte prüfen Sie ihn bis Freitag.",
+    "href": "/notifications/5",
+    "workflow": "meter-readings",
+    "folder": "sales",
+    "run_id": 7,
+    "created_at": "2026-11-20T08:00:00+00:00",
+    "read": True,
+    "warnings": [],
+    "failed_channels": [],
+}
 ROUTES: dict[str, Any] = {
     "/api/v1/library": LIBRARY,
     "/api/v1/catalogue": CATALOGUE,
@@ -911,6 +926,7 @@ ROUTES: dict[str, Any] = {
     "/api/v1/me/settings": MY_SETTINGS,
     "/api/v1/me/tasks": {"format": "papaia.task-item/1", "tasks": TASKS},
     "/api/v1/me/tasks/summary": {"open": len(TASKS), "overdue": 0, "revision": "r1"},
+    "/api/v1/me/notifications/5": NOTICE,
     "/api/v1/runs": {"runs": RUNS, "next_before": None},
     "/api/v1/runs/7": RUN,
     "/api/v1/runs/7/details": RUN_DETAILS,
@@ -939,6 +955,7 @@ EMPTY: dict[str, Any] = {
     "/api/v1/me/settings": MY_SETTINGS,
     "/api/v1/me/tasks": {"format": "papaia.task-item/1", "tasks": []},
     "/api/v1/me/tasks/summary": {"open": 0, "overdue": 0, "revision": "r1"},
+    "/api/v1/me/notifications/5": None,
     "/api/v1/runs": {"runs": [], "next_before": None},
     "/api/v1/runs/7": None,
     "/api/v1/runs/7/details": None,

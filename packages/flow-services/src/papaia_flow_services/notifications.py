@@ -100,6 +100,14 @@ EVENTS = {
 # Kinds whose own subject and text may go out within the ceiling of a channel;
 # every other kind is a built-in line that carries no value of a run.
 TEXT_KINDS = frozenset({"step", "completed"})
+# Why no outbound channel brings a message to a person: none is there for
+# them, or their only one is mail and the directory has no address.
+NO_CHANNEL = "no_channel"
+NO_ADDRESS = "no_address"
+# The entry of the task list as an operator and the person read it: it lies
+# there and nothing points to it, so it is not called "sent".
+UNREACHED = frozenset({NO_CHANNEL, "unresolved", "channel_unavailable", "no_recipient"})
+_STATE = "CASE WHEN d.channel = 'tasklist' AND d.state = 'sent' THEN 'listed' ELSE d.state END"
 # The receiver of a webhook channel does not know the person: the next
 # channel is tried (FLO-39-A4).
 UNKNOWN_PERSON = "not_found"
@@ -1159,12 +1167,25 @@ class Notifications:
             message.release,
         )
         told = [*((p, False) for p in persons), *((d, True) for d in deputies)]
-        for person, deputy in told:
-            missing = await self._deliveries(
-                con, notification, person, message, outbound, now, deputy=deputy
+        gaps = [
+            missing
+            for person, deputy in told
+            if (
+                missing := await self._deliveries(
+                    con, notification, person, message, outbound, now, deputy=deputy
+                )
             )
             # A deputy is told on top; a channel that misses one fails no step.
-            undeliverable = undeliverable or (missing and not deputy)
+            and not deputy
+        ]
+        undeliverable = undeliverable or bool(gaps)
+        # Nobody found: the starter is told on the task list only, on purpose.
+        if NO_CHANNEL in gaps and recipients:
+            await con.execute(
+                "UPDATE flow_api.notifications SET warnings = warnings || $2 WHERE id = $1",
+                notification,
+                [{"code": NO_CHANNEL, "count": gaps.count(NO_CHANNEL)}],
+            )
         if undeliverable:
             await con.execute(
                 "UPDATE flow_api.notifications SET undeliverable = true WHERE id = $1",
@@ -1182,9 +1203,13 @@ class Notifications:
         now: dt.datetime,
         *,
         deputy: bool = False,
-    ) -> bool:
-        """The rows of one person; True when a channel cannot reach them. A
-        deputy gets the message of a step as a pointer on every channel: it
+    ) -> str:
+        """The rows of one person; why no outbound channel reaches them
+        (:data:`NO_CHANNEL`, :data:`NO_ADDRESS`), else "". Only the message
+        of a step misses a channel: a task is on the page of the tasks, and
+        a step that names the task list asks for nothing else.
+
+        A deputy gets the message of a step as a pointer on every channel: it
         was written to the person they stand in for (ADR 0119)."""
         veiled = deputy and message.kind == "step"
         insert = (
@@ -1216,19 +1241,23 @@ class Notifications:
             # Quiet hours and the digest follow the calendar of the folder (ADR 0119).
             calendar = await notify_schedule.calendar_of(con, message.folder, self.calendar)
         chosen = outbound
+        # A person who turned the channels off for information is no gap; an
+        # installation without any, or without the chosen ones, is.
+        asks = message.kind == "step" and message.channel is None
+        muted = False
         if message.kind == "completed":
             # The answer the person asked for in the conversation: it goes
             # where they asked, whatever the channels for other messages.
             pass
         elif prefs is not None and message.urgency == "info" and prefs["mute_info"]:
-            chosen = []
+            chosen, muted = [], True
         elif prefs is not None and prefs["channels"]:
             by_name = {c["name"]: c for c in outbound}
             chosen = [by_name[n] for n in prefs["channels"] if n in by_name]
         elif prefs is not None and prefs["channels"] is not None and message.urgency == "info":
-            chosen = []
+            chosen, muted = [], True
         # A call for action is never muted: with an empty list every channel is used.
-        missing = False
+        missing = NO_CHANNEL if asks and not chosen and not (muted and outbound) else ""
         for channel in chosen:
             # Only mail needs an address; a webhook names the person (ADR 0119).
             by_mail = channel["kind"] == "mail"
@@ -1249,7 +1278,7 @@ class Notifications:
                 )
             pointer = _pointer(message, channel, veiled)
             state, error = ("pending", None) if reached else ("failed", "no_address")
-            missing = missing or not reached
+            missing = missing if reached else NO_ADDRESS
             await con.execute(
                 insert,
                 notification,
@@ -1274,12 +1303,13 @@ class Notifications:
         outbound: list[dict[str, Any]],
         now: dt.datetime,
         veiled: bool,
-    ) -> bool:
+    ) -> str:
         """The rows of one person after the preference from the core (FL-25):
         the preferred channel when its quiet hours end, the fallback channel
         ``fallback_after`` later. Without an answer of ``prefs`` the defaults
         of a person who never saved apply; the task list has the entry
-        either way. True when no outbound channel can reach the person."""
+        either way. Why no outbound channel can reach the person, else "";
+        for a message that is no step a missing channel is no gap."""
         available = core_channels(outbound, self.conversation_channel)
         pref = await reader.get(person) or core_prefs.default(
             assistant="chat_window" in available, zone=self.calendar.tz
@@ -1341,7 +1371,9 @@ class Notifications:
             reached_any = reached_any or reached
             if first is None:
                 first = (delivery, reached, due)
-        return not reached_any and plan.first is not None
+        if plan.first is None:
+            return NO_CHANNEL if message.kind == "step" else ""
+        return "" if reached_any else NO_ADDRESS
 
     async def settle(self) -> int:
         """Open deliveries of approval tasks that are decided or closed, and
@@ -1757,12 +1789,13 @@ class Notifications:
     async def listing(self, state: str = "failed", limit: int = LIST_MAX) -> list[dict[str, Any]]:
         """Deliveries in ``state``, newest first; never subject or text."""
         rows = await self.pool.fetch(
-            "SELECT d.id, d.notification_id AS notification, d.person_id AS person, d.channel,"
-            " d.state, d.mode, d.attempts, d.error, d.fallback_of, d.fallback_reason,"
+            "SELECT d.id, d.notification_id AS notification,"  # noqa: S608 - constant
+            " d.person_id AS person, d.channel,"
+            f" {_STATE} AS state, d.mode, d.attempts, d.error, d.fallback_of, d.fallback_reason,"
             " d.updated_at, n.kind, n.urgency, n.run_id,"
             " n.workflow, n.folder, n.started_by FROM flow_api.notification_deliveries d"
             " JOIN flow_api.notifications n ON n.id = d.notification_id"
-            " WHERE d.state = $1 ORDER BY d.id LIMIT $2",
+            f" WHERE {_STATE} = $1 ORDER BY d.id LIMIT $2",
             state,
             max(1, min(limit, LIST_MAX)),
         )
@@ -1805,10 +1838,42 @@ class Notifications:
 
     # -- the person ------------------------------------------------------------------
 
+    async def channel_exists(self) -> bool:
+        """Whether any outbound channel is turned on in this installation."""
+        return bool(
+            await self.pool.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM flow_api.notification_channels WHERE enabled)"
+            )
+        )
+
+    async def unreached(self, run_id: int) -> list[dict[str, Any]]:
+        """The messages of the steps of a run that no channel brings to
+        everyone they name: step, number of persons and the reasons as codes,
+        never a person or a text. The run page says so in plain words."""
+        rows = await self.pool.fetch(
+            "SELECT n.step, n.recipients, n.warnings, EXISTS (SELECT 1"
+            "  FROM flow_api.notification_deliveries d WHERE d.notification_id = n.id"
+            "  AND d.error = $2) AS no_address"
+            " FROM flow_api.notifications n"
+            " WHERE n.run_id = $1 AND n.kind = 'step' AND n.undeliverable ORDER BY n.id",
+            run_id,
+            NO_ADDRESS,
+        )
+        return [
+            {
+                "step": r["step"],
+                "recipients": r["recipients"],
+                "reasons": [w["code"] for w in r["warnings"] if w["code"] in UNREACHED]
+                + ([NO_ADDRESS] if r["no_address"] else []),
+            }
+            for r in rows
+        ]
+
     async def mine(
-        self, person: str, *, unread: bool = False, limit: int = 50
+        self, person: str, *, unread: bool = False, limit: int = 50, only: int | None = None
     ) -> list[dict[str, Any]]:
-        """What the task list holds for the person, newest first."""
+        """What the task list holds for the person, newest first; ``only``
+        one message of theirs."""
         if not person:
             return []
         rows = await self.pool.fetch(
@@ -1822,10 +1887,12 @@ class Notifications:
             " JOIN flow_api.notifications n ON n.id = d.notification_id"
             " LEFT JOIN flow_api.notification_preferences p ON p.person_id = d.person_id"
             " WHERE d.person_id = $1 AND d.channel = 'tasklist'"
-            " AND d.state = ANY($2::text[]) ORDER BY n.id DESC LIMIT $3",
+            " AND d.state = ANY($2::text[]) AND ($4::bigint IS NULL OR n.id = $4)"
+            " ORDER BY n.id DESC LIMIT $3",
             person,
             ["sent"] if unread else ["sent", "read"],
             max(1, min(limit, LIST_MAX)),
+            only,
         )
         out = []
         for row in rows:
@@ -2020,7 +2087,8 @@ async def drop_runs(con: asyncpg.Connection | asyncpg.Pool, run_ids: list[int]) 
 async def of_person(pool: asyncpg.Pool, person: str, limit: int) -> dict[str, list[Any]]:
     """What the notification tables hold about a person (Art. 15)."""
     deliveries = await pool.fetch(
-        "SELECT d.notification_id, d.channel, d.state, d.mode, d.attempts, d.error,"
+        f"SELECT d.notification_id, d.channel, {_STATE} AS state,"  # noqa: S608 - constant
+        " d.mode, d.attempts, d.error,"
         " d.created_at, d.updated_at, n.kind, n.workflow, n.run_id, n.subject, n.body"
         " FROM flow_api.notification_deliveries d"
         " JOIN flow_api.notifications n ON n.id = d.notification_id"

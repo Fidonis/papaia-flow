@@ -278,3 +278,45 @@ the address attributes of a live identity provider or SCIM client.
    refuses the start in every profile.
    Rejected: no pool at all without the setting (mail would stop silently
    after an update, with deliveries left `pending`).
+
+## Amendment: stored is not delivered
+
+2. **A message without a channel does not count as delivered.** A person for
+   whom no outbound channel exists got an entry on the task list, the step
+   succeeded, and `on_undeliverable: fail` did not fail. The author asked for
+   certainty and got a record nobody was pointed to.
+   - For a `notify@1` step a person without a channel now counts as
+     undeliverable: no channel is turned on, or none of those the
+     preferences of the person name. The message carries the warning
+     `no_channel` with the number of persons. With `continue` the run goes on
+     and `GET /runs/{run_id}` lists it in `unreached_notices` (step, number of
+     recipients, reasons as codes; no person and no text); the page of the run
+     shows it. With `fail` the step fails.
+   - **What `fail` means.** `fail` asks that the message goes out to
+     everybody it names, without their doing anything. The entry in Flow is a
+     way too, but one a person has to look up, and the author cannot know when
+     they will. So it never satisfies `fail`, also not with a page for it in
+     the console. Rejected: counting the entry once a page exists. The same
+     definition would then confirm in one release what it refused in the one
+     before, and a workflow that answers "the team has been told" would be
+     wrong whenever nobody looks.
+   - An author for whom the entry is enough says so: `channel: tasklist`. The
+     step then asks for no channel and succeeds.
+   - A person who muted information, or chose an empty list of channels for
+     it, is no gap while the installation has a channel: their choice stays
+     theirs and fails no step.
+   - Approvals and the other built-in messages are unchanged: what they
+     announce is on the page "Meine Aufgaben".
+   - The delivery on the task list is called `listed` where operators and
+     persons read it (`GET /notifications?state=`, the personal export),
+     never `sent`. The stored state is unchanged.
+   - Before a submission, an installation without any channel answers each
+     such step with the warning `FLOW-NOTIFY-NO-CHANNEL`, in the editor and on
+     the plan. It blocks nothing.
+3. **The link of a message leads to a page.** `/notifications/<id>` is a page
+   of the console. It reads `GET /me/notifications/{notification}`, which
+   answers the recipient and nobody else (`404` for every other person), and
+   marks the message read. It shows the text also where a channel held it
+   back: the ceiling guards what leaves the installation, and the page is
+   read in Flow after the sign-in. A deputy still reads that there is a
+   message, not its text (ADR 0119).

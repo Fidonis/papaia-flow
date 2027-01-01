@@ -38,6 +38,12 @@ pages:
     needs_neighbours: false
     person: anna
   - module: flow
+    path: /notifications/{notice}
+    title_key: flow.notice_title
+    kinds: [zustand]
+    needs_neighbours: false
+    person: anna
+  - module: flow
     path: /_kit/specimen
     title_key: flow.specimen_title
     kinds: [tabelle, liste, formular]

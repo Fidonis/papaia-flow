@@ -27,7 +27,10 @@ from papaia_flow_services.problems import ApiError
 if TYPE_CHECKING:
     from papaia_flow_services.api import Call
 
-STATES = ("pending", "held", "sent", "failed", "suppressed", "read")
+# ``listed``: the entry on the task list, which the person has to look up.
+STATES = ("pending", "held", "listed", "sent", "failed", "suppressed", "read")
+
+ID_DIGITS = 18  # fits bigint
 
 
 def _number(value: str | None, name: str, default: int) -> int:
@@ -66,6 +69,16 @@ class NotificationApi:
             limit=_number(call.query.get("limit"), "limit", 50),
         )
         return 200, {"notifications": items}
+
+    async def my_notification(self, call: Call) -> tuple[int, Any]:
+        """One notification of the caller; one that is not theirs is not found."""
+        raw = call.params["notification"]
+        if not raw.isascii() or not raw.isdigit() or len(raw) > ID_DIGITS:
+            raise ApiError("FLOW-API-NOT-FOUND")
+        found = await self._outbox().mine(self._person(call), only=int(raw))
+        if not found:
+            raise ApiError("FLOW-API-NOT-FOUND")
+        return 200, found[0]
 
     async def read_notification(self, call: Call) -> tuple[int, Any]:
         args = {

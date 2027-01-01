@@ -46,6 +46,7 @@ STATUS = {
     # Platform halt or global kill switch (FL-40, ADR 0134): nothing starts.
     "FLOW-EMERGENCY-STOP": 503,
     "FLOW-API-ACCESS-CHANGE-REFUSED": 409,
+    "FLOW-API-PERSON-UNKNOWN": 409,
     # The editor's draft (FL-04 no. 14, FLO-04-A8; ADR 0166).
     "FLOW-DRAFT-CONFLICT": 412,
     "FLOW-DRAFT-LOCKED": 409,

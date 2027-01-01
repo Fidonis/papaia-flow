@@ -619,6 +619,11 @@
       "what": "YAML-Tags sind nicht erlaubt.",
       "consequence": "submit_blocked",
       "todo": "Tag entfernen und den einfachen Wert verwenden."
+    },
+    "FLOW-NOTIFY-NO-CHANNEL": {
+      "what": "Der Schritt „{step}“ schickt einen Bescheid, aber in dieser Installation ist kein Kanal eingerichtet. Der Bescheid erreicht niemanden von selbst.",
+      "consequence": "change_kept",
+      "todo": "Bitten Sie den Betrieb, einen Kanal einzurichten, zum Beispiel Mail. Genügt der Eintrag in Flow, wählen Sie im Schritt den Kanal „tasklist“."
     }
   }
 }

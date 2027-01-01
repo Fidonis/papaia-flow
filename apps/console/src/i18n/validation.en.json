@@ -619,6 +619,11 @@
       "what": "YAML tags are not allowed.",
       "consequence": "submit_blocked",
       "todo": "Remove the tag and use the plain value."
+    },
+    "FLOW-NOTIFY-NO-CHANNEL": {
+      "what": "The step “{step}” sends a message, but no channel is set up in this installation. The message reaches nobody by itself.",
+      "consequence": "change_kept",
+      "todo": "Ask an operator to set up a channel, for example mail. If the entry in Flow is enough, name the channel “tasklist” in the step."
     }
   }
 }

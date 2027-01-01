@@ -38,11 +38,13 @@ from papaia_flow_access.model import RealmRole
 from papaia_flow_services.approvals import directory_in_use, in_group
 from papaia_flow_services.check_identity import CHECK_GROUP
 from papaia_flow_services.names import CATALOG_ROLES
+from papaia_flow_services.notifications import TASKLIST
 
 UNKNOWN = "FLOW-APPROVAL-ASSIGNEE-UNKNOWN"
 UNCHECKED = "FLOW-APPROVAL-GROUP-UNCHECKED"
 NOBODY = "FLOW-APPROVAL-ASSIGNEE-NOBODY"
 ROLE_UNCHECKED = "FLOW-APPROVAL-ROLE-UNCHECKED"
+NO_CHANNEL = "FLOW-NOTIFY-NO-CHANNEL"
 CODES = (UNKNOWN, UNCHECKED, NOBODY, ROLE_UNCHECKED)
 KINDS = ("persons", "groups", "roles")
 _KIND = {"persons": "person", "groups": "group", "roles": "role"}
@@ -233,6 +235,44 @@ async def issues(pool: asyncpg.Pool, data: Any) -> list[dict[str, Any]]:
                 _issue(NOBODY, "error", path, step, name, kind=_KIND[first], name=", ".join(named))
             )
         out += found
+    return out
+
+
+def without_channel(data: Any) -> list[dict[str, Any]]:
+    """A warning per ``notify@1`` step of ``data``, for an installation
+    without any outbound channel: the message is stored and nothing points
+    the persons to it (ADR 0113). A step that names the task list as its
+    channel asks for that and gets none."""
+    out = []
+
+    def walk(steps: Any, path: str) -> None:
+        for index, step in enumerate(steps if isinstance(steps, list) else []):
+            if not isinstance(step, Mapping):
+                continue
+            here = f"{path}/{index}"
+            if str(step.get("type") or "").startswith("notify@") and (
+                step.get("channel") != TASKLIST
+            ):
+                sid = str(step.get("id") or "")
+                out.append(
+                    {
+                        "code": NO_CHANNEL,
+                        "severity": "warning",
+                        "path": f"{here}/to",
+                        "line": None,
+                        "column": None,
+                        "step": sid,
+                        "field": "to",
+                        "values": {"step": str(step.get("title") or sid)},
+                        "message": "no channel is set up; the message reaches nobody by itself",
+                    }
+                )
+            for inner, at in _inner(step, here):
+                walk(inner, at)
+
+    spec = data.get("spec") if isinstance(data, Mapping) else None
+    if isinstance(spec, Mapping):
+        walk(spec.get("steps"), "/spec/steps")
     return out
 
 

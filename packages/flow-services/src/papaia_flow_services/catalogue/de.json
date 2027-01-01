@@ -1151,8 +1151,8 @@
  },
  "FLOW-NOTIFY-UNDELIVERABLE": {
   "text": "Die Benachrichtigung erreicht nicht alle genannten Personen.",
-  "cause": "Ein Empfänger ist im Verzeichnis nicht bekannt, hat keine Adresse für den Kanal, oder der Kanal steht nicht zur Verfügung, und der Schritt verlangt in diesem Fall einen Fehler.",
-  "next": "Prüfen Sie Empfänger und Kanal des Schritts; die Nachricht steht in der Aufgabenliste der gefundenen Personen."
+  "cause": "Ein Empfänger ist im Verzeichnis nicht bekannt, für ihn ist kein Kanal eingerichtet, er hat keine Adresse für den Kanal, oder der Kanal steht nicht zur Verfügung, und der Schritt verlangt in diesem Fall einen Fehler.",
+  "next": "Prüfen Sie Empfänger und Kanal des Schritts. Die Nachricht liegt für die gefundenen Personen in Flow, ohne dass etwas auf sie hinweist."
  },
  "FLOW-NOTIFY-RECIPIENT-LIMIT": {
   "text": "Die Benachrichtigung nennt zu viele Empfänger.",
@@ -1798,5 +1798,15 @@
   "text": "Die Freigabe erreicht keine aktive Person.",
   "cause": "Keine aktive Person des Verzeichnisses hat die genannte Rolle oder Gruppe oder ist genannt; wer den Lauf startet, zählt nicht.",
   "next": "Einer Person die Rolle oder Gruppe geben oder andere Entscheidende wählen."
+ },
+ "FLOW-API-PERSON-UNKNOWN": {
+  "text": "Diese Person kennt das Verzeichnis nicht.",
+  "cause": "Der Name oder die Kennung gehört zu keiner Person im Verzeichnis dieser Installation. Nichts wurde gespeichert.",
+  "next": "Eine Person aus den Vorschlägen wählen. Wurde sie gerade erst angelegt, den nächsten Abgleich des Verzeichnisses abwarten oder den Betrieb darum bitten."
+ },
+ "FLOW-NOTIFY-NO-CHANNEL": {
+  "text": "In dieser Installation ist kein Kanal eingerichtet. Der Bescheid erreicht niemanden von selbst.",
+  "cause": "Ohne Kanal, zum Beispiel Mail, liegt der Bescheid nur in Flow, und niemand wird darauf hingewiesen. Mit „on_undeliverable: fail“ schlägt der Schritt fehl.",
+  "next": "Den Betrieb bitten, einen Kanal einzurichten. Genügt der Eintrag in Flow, im Schritt den Kanal „tasklist“ nennen."
  }
 }
