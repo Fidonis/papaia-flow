@@ -428,9 +428,10 @@ def test_deletions_sign_in_with_a_secret_of_their_own(tmp_path: Path) -> None:
 
 def test_the_message_has_the_form_of_the_contract() -> None:
     assert violations("deletion", {"trace_ids": [trace(1)]}) == []
-    for wrong in (
+    refused: tuple[dict[str, Any], ...] = (
         {"trace_ids": []},
         {"trace_ids": [trace(1)], "person": "x"},
         {"trace_ids": ["x"]},
-    ):
+    )
+    for wrong in refused:
         assert violations("deletion", wrong)
