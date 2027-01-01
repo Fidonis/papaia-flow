@@ -92,6 +92,13 @@ ROUTES: tuple[RelayRoute, ...] = (
     RelayRoute("POST", "/runs", _RUN_STARTERS),
     RelayRoute("POST", "/workflows/{name}/signals", _STUDIO),
     RelayRoute("GET", "/runs/{run_id}", _STARTERS),
+    # Which workflows use an app or an operation of the catalog (ADR 0234).
+    RelayRoute("GET", "/studio-apps/{app}/workflows", _STUDIO),
+    RelayRoute("GET", "/catalog-operations/{entry}/{operation}/workflows", _STUDIO),
+    # Requests for workflows of the person (ADR 0235).
+    RelayRoute("POST", "/workflow-requests", _STUDIO),
+    RelayRoute("GET", "/me/workflow-requests", _STUDIO),
+    RelayRoute("GET", "/workflow-requests/{request}", _STUDIO),
     MCP_USE,
 )
 
@@ -100,6 +107,12 @@ PARAMETERS: Mapping[str, re.Pattern[str]] = {
     "task": re.compile(r"[0-9]{1,18}"),
     "run_id": re.compile(r"[0-9]{1,19}"),
     "name": re.compile(r"[A-Za-z0-9._-]{1,128}"),
+    # A Studio app as the definition keeps it, a catalog entry and one of
+    # its operations as the catalog spells them (ADR 0234).
+    "app": re.compile(r"[A-Za-z0-9._:-]{1,128}"),
+    "entry": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"),
+    "operation": re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"),
+    "request": re.compile(r"[0-9]{1,18}"),
 }
 
 

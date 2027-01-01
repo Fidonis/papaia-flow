@@ -167,6 +167,31 @@ it show "–".
 - Shares of a workflow or folder: `GET /api/v1/shares?workflow=<name>` or
   `?folder=/<path>`; revoke with `POST /api/v1/shares/<id>/revoke`.
 
+## Requests for workflows and Studio (ADR 0234, ADR 0235, ADR 0236)
+
+- `/workflows/requests` ("Anfragen", reached from the library) is the inbox
+  of requests for workflows: `flow-author`, `flow-deployer` and `flow-admin`
+  accept a request, decline it with a required reason or link the workflow
+  that answers it (`GET /api/v1/workflow-requests?state=undecided|all|<state>`,
+  `POST /api/v1/workflow-requests/{request}/decision` with `decision`
+  `accept`, `decline` or `link`, `reason`, `workflow`). Every person sees her
+  own requests below; each step is an entry of the governance chain
+  (`workflow_request.submitted`, `.accepted`, `.declined`, `.linked`) without
+  the texts.
+- A person asks through Studio's relay: `POST /api/v1/workflow-requests`
+  (`title`, `description`, `app_ref`; `Idempotency-Key` required; at most 20
+  undecided per person), `GET /api/v1/me/workflow-requests` and
+  `GET /api/v1/workflow-requests/{request}` (her own request only).
+- Studio lists the workflows that use an app with
+  `GET /api/v1/studio-apps/{app}/workflows` and those with a step of an
+  operation of the catalog with
+  `GET /api/v1/catalog-operations/{entry}/{operation}/workflows`: only the
+  workflows the person may see, with title, folder, status and the
+  referencing steps.
+- `GET /api/v1/runs/{run_id}` carries `waiting_step` (`id`, `title`, `kind`:
+  `approval`, `form`, `signal`, `timer`, `retry` or `other`) while the run
+  waits, else `null`.
+
 ## Test run, review and versions (ADR 0163)
 
 - `/workflows/{name}/test`: test run of the stored workflow. The input (a

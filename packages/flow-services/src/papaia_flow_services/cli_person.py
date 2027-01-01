@@ -58,6 +58,7 @@ say = speaker(
         "held.notifications": ("Benachrichtigungen", "Notifications"),
         "held.settings": ("Einstellungen und Mailadresse", "Settings and mail address"),
         "held.drafts": ("Ungespeicherte Entwürfe", "Unsaved drafts"),
+        "held.requests": ("Anfragen nach Abläufen", "Requests for workflows"),
         "held.approvals": ("Freigaben als Aufgabe", "Approvals as a task"),
         "held.evidence": ("Nachweise über Freigaben", "Evidence of approvals"),
         "held.rights": ("Rechte und Benennungen", "Rights and designations"),
@@ -160,12 +161,12 @@ say = speaker(
         "will": (
             "Gelöscht werden: der Inhalt der genannten Läufe, die genannten gemerkten Werte und"
             " von der Person Benachrichtigungen, Einstellungen, Mailadresse, ungespeicherte"
-            " Entwürfe und der Name im Verzeichnis.\n"
+            " Entwürfe, Anfragen nach Abläufen und der Name im Verzeichnis.\n"
             "Nachweise über Freigaben bekommen statt der Kennung ein Pseudonym.\n"
             "Das lässt sich nicht rückgängig machen.",
             "This erases: the content of the runs named, the kept values named and of the person"
-            " notifications, settings, the mail address, unsaved drafts and the name in the"
-            " directory.\n"
+            " notifications, settings, the mail address, unsaved drafts, requests for workflows"
+            " and the name in the directory.\n"
             "Evidence of approvals gets a pseudonym instead of the id.\n"
             "It cannot be undone.",
         ),
@@ -338,6 +339,7 @@ _HELD = (
     "notifications",
     "settings",
     "drafts",
+    "requests",
     "approvals",
     "evidence",
     "rights",

@@ -66,7 +66,6 @@ from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.schema import DATA_CLASSES, ID_PATTERN, NOTE_MAX_LENGTH
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_definition.validator import PERSON_WEBHOOK, ValidatorSettings, validate_text
-from papaia_flow_definition.walk import iter_steps
 from papaia_flow_engine import switches
 from papaia_flow_engine.interface import (
     InvalidTransitionError,
@@ -116,6 +115,7 @@ from papaia_flow_services import (
     records,
     recovery,
     redaction,
+    references_api,
     relay_routes,
     responsibility_api,
     review_view,
@@ -126,6 +126,7 @@ from papaia_flow_services import (
     submission_preview,
     trial,
     workflow_events,
+    workflow_requests,
     workflow_settings,
     workflows,
 )
@@ -1970,6 +1971,8 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **library_api.HANDLERS,
     **folders_api.HANDLERS,
     **inventory_api.HANDLERS,
+    **references_api.HANDLERS,
+    **workflow_requests.HANDLERS,
     **responsibility_api.HANDLERS,
     **trial.HANDLERS,
     **figures.HANDLERS,
@@ -1989,6 +1992,8 @@ OPERATIONS += tuple(Op(**spec) for spec in person_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in library_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in folders_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in inventory_api.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in references_api.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in workflow_requests.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in responsibility_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in start_api.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in drafts.OPERATIONS)
@@ -4655,6 +4660,9 @@ class FlowApi(NotificationApi, DeadLettersApi):
         out["workflow_title"] = library.title_of(definition) if definition else None
         # The block structure for the run tree on the computed canvas (FLOW-066).
         out["tree"] = run_view.tree(definition) if definition else None
+        # The step a waiting run waits at, displayable for callers outside
+        # Flow (issue 291, ADR 0236): metadata of the version, no payload.
+        out["waiting_step"] = run_view.waiting_step(view, definition)
         # Whether "Technische Angaben" are there for the caller; the details
         # endpoint checks the role again on every request.
         out["technical"] = self._technical(call)
@@ -4803,9 +4811,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 data = load(deployment["definition"]).data if deployment else None
             except DefinitionError:
                 continue
-            for ref in iter_steps(data) if isinstance(data, dict) else ():
-                step_id, title = ref.step.get("id"), ref.step.get("title")
-                if step_id in ids and isinstance(title, str) and title:
+            for step_id in ids:
+                # A step in a branch is named by its path in the run (ADR 0236).
+                title = run_view.step_title(run_view.definition_step(data, step_id))
+                if title is not None:
                     out[(digest, step_id)] = title
         return out
 

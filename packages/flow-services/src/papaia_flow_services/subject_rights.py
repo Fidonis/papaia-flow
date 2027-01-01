@@ -55,6 +55,7 @@ from papaia_flow_services import (
     person_data,
     person_settings,
     retention,
+    workflow_requests,
 )
 from papaia_flow_services import evidence as evidence_lifecycle
 
@@ -413,6 +414,8 @@ class SubjectRights:
             # Deliveries, address and preferences of the person (ADR 0113).
             await notifications.erase_person(self.pool, req.person_id)
             await person_settings.erase_person(self.pool, req.person_id)
+            # Her requests for workflows with their texts (ADR 0235).
+            await workflow_requests.erase_person(self.pool, req.person_id)
         return {
             "erased_runs": erased,
             "erased_before": before,
@@ -550,6 +553,12 @@ class SubjectRights:
                 key: [_plain(r) for r in rows]
                 for key, rows in (await person_data.rows(self.pool, person, EXPORT_MAX + 1)).items()
             }
+            # Her requests for workflows (ADR 0235). The own export of the
+            # personal area keeps its published schema; she reads them on
+            # GET /me/workflow-requests.
+            out["workflow_requests"] = await workflow_requests.of_person(
+                self.pool, person, EXPORT_MAX + 1
+            )
         # Every list was asked for one row more than it may show.
         long = sorted(k for k, v in out.items() if isinstance(v, list) and len(v) > EXPORT_MAX)
         out |= {k: out[k][:EXPORT_MAX] for k in long if k != "runs"}

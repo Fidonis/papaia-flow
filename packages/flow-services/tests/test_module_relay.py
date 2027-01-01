@@ -341,6 +341,10 @@ def test_the_messenger_is_named_for_the_start_of_a_run_only() -> None:
         ("POST", "/api/v1/tasks/12/decision"),
         ("POST", "/api/v1/tasks/12/form"),
         ("POST", "/api/v1/workflows/leave/signals"),
+        ("GET", "/api/v1/studio-apps/purchase-app/workflows"),
+        ("GET", "/api/v1/catalog-operations/studio.api/assign_entry/workflows"),
+        ("GET", "/api/v1/me/workflow-requests"),
+        ("GET", "/api/v1/workflow-requests/3"),
     ],
 )
 @_sync
@@ -356,7 +360,15 @@ async def test_the_messenger_is_refused_on_every_other_route(method: str, path: 
 
 
 def _example(path: str) -> str:
-    return path.replace("{task}", "12").replace("{run_id}", "7").replace("{name}", "leave")
+    return (
+        path.replace("{task}", "12")
+        .replace("{run_id}", "7")
+        .replace("{name}", "leave")
+        .replace("{app}", "purchase-app")
+        .replace("{entry}", "studio.api")
+        .replace("{operation}", "assign_entry")
+        .replace("{request}", "3")
+    )
 
 
 ROUTE_CASES = [
