@@ -159,6 +159,37 @@ async def standing(con: asyncpg.Connection | asyncpg.Pool, person_id: str) -> St
     return Standing(bool(row["active"]), frozenset(row["groups"]), roles)
 
 
+async def unknown(con: asyncpg.Connection | asyncpg.Pool, person_id: str) -> bool:
+    """Whether the directory has persons and none of them is ``person_id``.
+    An empty directory says nothing about anyone. A locked person is known,
+    and so is a check person of the smoke test."""
+    return bool(
+        await con.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM flow_directory.persons)"
+            " AND NOT EXISTS (SELECT 1 FROM flow_directory.persons WHERE person_id = $1)"
+            " AND NOT EXISTS (SELECT 1 FROM flow_directory.check_persons WHERE person_id = $1)",
+            person_id,
+        )
+    )
+
+
+async def nobody_in(con: asyncpg.Connection | asyncpg.Pool, group: str) -> bool:
+    """Whether the directory knows persons, but no active member of
+    ``group`` (by its path, or by its last part where it is a short name).
+    A directory that was never filled says nothing here: the administration
+    names that."""
+    return bool(
+        await con.fetchval(
+            "SELECT NOT EXISTS (SELECT 1 FROM flow_directory.memberships m"
+            "  JOIN flow_directory.persons p USING (person_id) WHERE p.active"
+            "  AND (m.group_name = $1 OR (left($1, 1) <> '/'"
+            "   AND regexp_replace(m.group_name, '^.*/', '') = $1)))"
+            " AND EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)",
+            group,
+        )
+    )
+
+
 def _display(value: str | None) -> str | None:
     """A display name as plain text of at most 255 bytes; "" none, None not reported."""
     if value is None:

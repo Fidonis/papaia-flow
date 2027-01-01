@@ -4,7 +4,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RunPage } from "../src/RunPage";
-import { parseRun, parseUnreachable, type Run } from "../src/runs";
+import { parseRun, parseUnreachable, parseUnreached, type Run } from "../src/runs";
 
 afterEach(cleanup);
 
@@ -49,5 +49,17 @@ describe("an approval nobody can decide", () => {
     shown(run as Run);
     await screen.findByRole("table");
     expect(screen.queryByRole("region", { name: "Freigabe erreicht niemanden" })).toBeNull();
+  });
+});
+
+describe("a message no channel carries", () => {
+  const SENT = { ...BODY, state: "succeeded", wait_reason: null, unreachable_approvals: [], unreached_notices: [{ step: "release", reasons: ["no_channel", "x"] }, { step: 3 }] };
+
+  it("is named on the page of the run although the step succeeded", async () => {
+    expect(parseUnreached(SENT.unreached_notices)).toEqual([{ step: "release", reasons: ["no_channel"] }]);
+    shown(parseRun(SENT) as Run);
+    const note = await screen.findByRole("region", { name: "Bescheid erreicht nicht alle" });
+    expect(within(note).getByText(/„release“.*Kein Kanal ist eingerichtet/)).toBeTruthy();
+    expect(within(note).queryByText(/gesendet|verschickt/)).toBeNull();
   });
 });

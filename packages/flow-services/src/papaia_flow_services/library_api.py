@@ -37,7 +37,7 @@ from papaia_flow_access.sharing import may_share
 from papaia_flow_definition.errors import DefinitionError
 from papaia_flow_definition.strict_yaml import load
 from papaia_flow_release import bundle
-from papaia_flow_services import library, submission_preview
+from papaia_flow_services import directory, library, submission_preview
 from papaia_flow_services.access_store import AccessStoreError
 from papaia_flow_services.guard import workflow_target
 from papaia_flow_services.problems import ApiError
@@ -271,32 +271,19 @@ async def create_share(api: FlowApi, call: Call) -> tuple[int, Any]:
     )
     if not decision.allowed:
         raise ApiError(code(decision.reason))
+    await api._known_person(share.kind.value, share.subject, call)  # noqa: SLF001
     try:
         share_id = await api.access.share(share, actor=api._actor(call))  # noqa: SLF001
     except AccessStoreError as exc:
         raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
     out: dict[str, Any] = {"id": share_id}
-    if share.kind is SubjectKind.GROUP and await _nobody_known(api, share.subject):
+    if share.kind is SubjectKind.GROUP and await directory.nobody_in(
+        api.access.pool, share.subject
+    ):
         # A hint, never a refusal: the share stands and takes effect with
         # the first member the directory learns of.
         out["nobody_known"] = True
     return 201, out
-
-
-async def _nobody_known(api: FlowApi, group: str) -> bool:
-    """Whether the directory knows persons, but no active member of
-    ``group`` (by its path, or by its last part where it is a short name).
-    A directory that was never filled says nothing here: the administration
-    names that."""
-    known: bool = await api.access.pool.fetchval(
-        "SELECT NOT EXISTS (SELECT 1 FROM flow_directory.memberships m"
-        "  JOIN flow_directory.persons p USING (person_id) WHERE p.active"
-        "  AND (m.group_name = $1 OR (left($1, 1) <> '/'"
-        "   AND regexp_replace(m.group_name, '^.*/', '') = $1)))"
-        " AND EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)",
-        group,
-    )
-    return known
 
 
 async def revoke_share(api: FlowApi, call: Call) -> tuple[int, Any]:

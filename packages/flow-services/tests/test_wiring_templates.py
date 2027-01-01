@@ -145,7 +145,11 @@ def test_the_archive_template_plans_once_both_links_are_approved(
             write_addon(tmp_path, "crm", crm)
             await _links(r).scan(tmp_path)
             before = await plan()
-            assert {i["code"] for i in before["issues"]} == {"FLOW-REL-UNKNOWN-CAPABILITY"}
+            # The template tells its clerks; the rig has no channel (ADR 0113).
+            assert {i["code"] for i in before["issues"]} == {
+                "FLOW-REL-UNKNOWN-CAPABILITY",
+                "FLOW-NOTIFY-NO-CHANNEL",
+            }
             for addon in (ARCHIVE_LINK, "crm"):
                 assert (await _decide(r, addon)).status_code == 200
             after = await plan()

@@ -95,6 +95,7 @@ from papaia_flow_services import (
     bundle_api,
     channels,
     connected_services,
+    directory,
     drafts,
     figures,
     find,
@@ -339,7 +340,24 @@ OPERATIONS: tuple[Op, ...] = (
         "my_notifications",
         "tasks",
         "The caller's own notifications, newest first",
-        query=("unread", "limit"),
+        query=("unread", "limit", "tasks", "before"),
+        no_store=True,
+    ),
+    Op(
+        "GET",
+        "/me/notifications/summary",
+        "my_notifications_summary",
+        "tasks",
+        "How many own notifications are unread, without those of tasks",
+        no_store=True,
+    ),
+    Op(
+        "GET",
+        "/me/notifications/{notification}",
+        "my_notification",
+        "tasks",
+        "One of the caller's own notifications",
+        no_store=True,
     ),
     Op(
         "POST",
@@ -2569,13 +2587,26 @@ class FlowApi(NotificationApi, DeadLettersApi):
         )
 
     async def _assignee_issues(self, text: str) -> list[dict[str, Any]]:
-        """The findings about who decides the approvals of ``text`` (FLO-30);
-        a text that does not load has none here (the plan names why)."""
+        """The findings about who decides the approvals of ``text`` (FLO-30)
+        and about messages no channel carries (ADR 0113); a text that does
+        not load has none here (the plan names why)."""
         try:
             data = load(text).data
         except DefinitionError:
             return []
-        return await assignee_check.issues(self.access.pool, data)
+        found = await assignee_check.issues(self.access.pool, data)
+        if not await self._outbox().channel_exists():
+            found += assignee_check.without_channel(data)
+        return found
+
+    async def _known_person(self, kind: object, subject: str, call: Call) -> None:
+        """Refuse a right or a duty for a person the directory does not know;
+        an installation whose directory is empty is not checked, and the
+        caller is known by the own token."""
+        if str(kind) != SubjectKind.PERSON.value or subject == call.principal.person_id:
+            return
+        if await directory.unknown(self.access.pool, subject):
+            raise ApiError("FLOW-API-PERSON-UNKNOWN")
 
     async def _require_assignees(self, text: str) -> None:
         """Refuse a definition whose approvals name a role, group or person
@@ -3368,10 +3399,12 @@ class FlowApi(NotificationApi, DeadLettersApi):
     async def create_designation(self, call: Call) -> tuple[int, Any]:
         folder = self._folder_param(call.body.get("folder"))
         call.guard.require(Action.MANAGE_BINDINGS, self._bindings_target(folder, self._env))
+        person = str(_str(call.body, "person"))
+        await self._known_person(SubjectKind.PERSON.value, person, call)
         try:
             designation_id = await self.access.designate(
                 str(_str(call.body, "kind")),
-                str(_str(call.body, "person")),
+                person,
                 folder,
                 actor=self._actor(call),
             )
@@ -4601,6 +4634,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             step["error"] = error_shape(redaction.redact(step["error"], secrets), mode)
         out["decisions"] = await self._decisions(view.run_id, mode)
         out["unreachable_approvals"] = await self._unreachable(view.run_id)
+        out["unreached_notices"] = await self._outbox().unreached(view.run_id)
         decorated = run_view.decorate(
             out,
             view,
@@ -5195,6 +5229,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
         environment = call.body.get("environment", self._env)
         if not isinstance(environment, str):
             raise ApiError("FLOW-API-INVALID-REQUEST", "environment must be a string")
+        await self._known_person(call.body.get("kind"), str(_str(call.body, "subject")), call)
         try:
             right = await ServiceAccountRights(self.access.pool).grant(
                 call.params["account"],
@@ -5224,6 +5259,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
             await self._connection_store().get(name)
         except LookupError as exc:
             raise ApiError("FLOW-API-NOT-FOUND", name) from exc
+        await self._known_person(call.body.get("kind"), str(_str(call.body, "subject")), call)
         try:
             right = await UseRights(self.deployments.pool).grant(
                 name,
@@ -5581,10 +5617,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
             role = FolderRole(str(call.body.get("role")))
         except ValueError as exc:
             raise ApiError("FLOW-API-INVALID-REQUEST", "unknown kind or role") from exc
+        subject = str(_str(call.body, "subject"))
+        await self._known_person(kind.value, subject, call)
         try:
-            binding_id = await self.access.bind(
-                kind, str(_str(call.body, "subject")), folder, role, env, self._actor(call)
-            )
+            binding_id = await self.access.bind(kind, subject, folder, role, env, self._actor(call))
         except AccessStoreError as exc:
             raise ApiError("FLOW-API-ACCESS-CHANGE-REFUSED", exc.code) from exc
         # A right counts in its environment only: the answer names it, and the
@@ -5597,6 +5633,14 @@ class FlowApi(NotificationApi, DeadLettersApi):
             "role": role.value,
             "environment": env,
             "running_environment": self.environment.name,
+            # A hint, never a refusal: the right takes effect with the first
+            # member of the group the directory learns of.
+            **(
+                {"nobody_known": True}
+                if kind is SubjectKind.GROUP
+                and await directory.nobody_in(self.access.pool, subject)
+                else {}
+            ),
         }
 
     async def revoke_binding(self, call: Call) -> tuple[int, Any]:

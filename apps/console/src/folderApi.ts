@@ -42,7 +42,7 @@ export interface FolderList {
 export type Purpose = "create" | "view";
 
 /** `detail` names the rule a refused change broke (flow-api, e.g. "binding_exists"), when there is one. */
-export type Outcome = { readonly ok: true } | { readonly ok: false; readonly code: string; readonly text: string; readonly detail?: string };
+export type Outcome = { readonly ok: true; /** A right for a group in which the directory knows nobody. */ readonly nobody?: true } | { readonly ok: false; readonly code: string; readonly text: string; readonly detail?: string };
 
 function isFolder(raw: unknown): raw is Folder {
   const f = raw as Partial<Folder> | null;
@@ -200,7 +200,7 @@ function refused(body: Record<string, unknown>): Outcome {
 async function outcome(call: Promise<{ readonly status: number; readonly body: Record<string, unknown> }>, ok: number): Promise<Outcome> {
   try {
     const answer = await call;
-    return answer.status === ok ? { ok: true } : refused(answer.body);
+    return answer.status !== ok ? refused(answer.body) : answer.body.nobody_known === true ? { ok: true, nobody: true } : { ok: true };
   } catch {
     return { ok: false, code: "", text: "" };
   }

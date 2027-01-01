@@ -99,7 +99,20 @@ of `/` in every environment, and only while no binding exists. It accepts a
 Keycloak user id; with an issuer whose claim `FLOW_OIDC_PERSON_CLAIM` names,
 an id as that claim carries it. Any other value, the placeholder `CHANGE_ME`
 included, stops flow-api with a message that names the setting. An empty value
-skips the bootstrap.
+skips the bootstrap. The bootstrap does not ask the directory, so it also works
+while that is empty or behind.
+
+Rights and duties are bound to this id. The claim `FLOW_OIDC_PERSON_CLAIM`
+names must therefore carry an id that the identity provider assigns once and
+that nobody can change or choose, never a user name, a display name or a mail
+address.
+
+Once the directory has persons, a right or a duty for a person it does not know
+is refused (`FLOW-API-PERSON-UNKNOWN`). A directory that was filled once and is
+no longer kept therefore refuses every new person: bring its reconciliation
+back (`flow-control reconcile-directory` shows why it fails), or the SCIM
+delivery of the identity provider, before you
+give rights to new persons.
 
 Release 0.1.0 did not check the value: an installation that started with
 `CHANGE_ME` gave the owner binding to that id, and nobody can administer it.

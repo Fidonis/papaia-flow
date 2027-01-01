@@ -5720,6 +5720,151 @@
     "kind": "text"
   },
   {
+    "key": "console.run.unreached",
+    "text": "Bescheid erreicht nicht alle",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.what",
+    "text": "Der Bescheid „{step}“ erreicht nicht alle genannten Personen von selbst.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.no_channel",
+    "text": "Kein Kanal ist eingerichtet, der sie darauf hinweist. Der Bescheid steht nur unter „Meine Benachrichtigungen“, und dort muss die Person selbst nachsehen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.no_address",
+    "text": "Mindestens einer Person fehlt im Verzeichnis die Mailadresse.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.unresolved",
+    "text": "Mindestens eine genannte Person kennt das Verzeichnis nicht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.channel_unavailable",
+    "text": "Der Kanal, den der Schritt nennt, steht nicht zur Verfügung.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.no_recipient",
+    "text": "Keine aktive Person hat die genannte Rolle oder Gruppe.",
+    "kind": "text"
+  },
+  {
+    "key": "console.run.unreached.todo",
+    "text": "Geben Sie den Personen auf einem anderen Weg Bescheid. Für die nächsten Läufe richtet der Betrieb einen Kanal ein, zum Beispiel Mail.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.from",
+    "text": "Aus dem Ablauf „{name}“",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.fromAt",
+    "text": "Aus dem Ablauf „{name}“, {at}",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.urgent",
+    "text": "Dringend",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.open",
+    "text": "Aufgabe öffnen",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.nobody",
+    "text": "Dieser Bescheid hat niemanden erreicht. Sie sehen ihn, weil Sie den Ablauf gestartet haben.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.withheld",
+    "text": "Der Inhalt wird Ihnen hier nicht angezeigt.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.hidden",
+    "text": "Diese Benachrichtigung gibt es für Sie nicht",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.hiddenText",
+    "text": "Sie ist nicht an Sie gerichtet, oder sie wurde gelöscht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.all",
+    "text": "Alle Benachrichtigungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.title",
+    "text": "Meine Benachrichtigungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.lead",
+    "text": "Was Abläufe Ihnen mitteilen. Was auf Ihre Entscheidung wartet, steht unter „Meine Aufgaben“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.empty",
+    "text": "Sie haben keine Benachrichtigungen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.allRead",
+    "text": "Alles gelesen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.oneUnread",
+    "text": "1 ungelesene Benachrichtigung in dieser Liste.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.unread",
+    "text": "{n} ungelesene Benachrichtigungen in dieser Liste.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.new",
+    "text": "Neu",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.mark",
+    "text": "Als gelesen markieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.markOf",
+    "text": "Als gelesen markieren: {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.marked",
+    "text": "„{title}“ ist als gelesen markiert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.markFailed",
+    "text": "Die Benachrichtigung konnte nicht als gelesen markiert werden. Bitte später erneut versuchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.older",
+    "text": "Ältere anzeigen",
+    "kind": "text"
+  },
+  {
     "key": "console.run.decision.approved",
     "text": "genehmigt",
     "kind": "text"
@@ -7670,6 +7815,16 @@
     "kind": "text"
   },
   {
+    "key": "console.access.rule.person_unknown",
+    "text": "Diese Person kennt das Verzeichnis nicht. Nichts wurde gespeichert. Bitte eine Person aus den Vorschlägen wählen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.access.nobody",
+    "text": "In dieser Gruppe kennt das Verzeichnis noch niemanden. Bitte den Namen der Gruppe prüfen.",
+    "kind": "text"
+  },
+  {
     "key": "console.access.named.title",
     "text": "Verantwortlich für die Daten",
     "kind": "text"
@@ -9320,6 +9475,11 @@
     "kind": "title"
   },
   {
+    "key": "flow.notice_title",
+    "text": "Benachrichtigung",
+    "kind": "title"
+  },
+  {
     "key": "flow.editor_title",
     "text": "Ablauf bearbeiten",
     "kind": "text"
@@ -9362,6 +9522,11 @@
   {
     "key": "flow.tasks_title",
     "text": "Meine Aufgaben",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.notices_title",
+    "text": "Meine Benachrichtigungen",
     "kind": "nav"
   },
   {

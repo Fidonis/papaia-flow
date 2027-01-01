@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
@@ -824,6 +824,8 @@ class ExecutionLayer(Protocol):
     async def erase_run(self, run_id: int, *, actor: str, reason: str) -> bool: ...
 
     async def restrict_run(self, run_id: int, on: bool, *, actor: str, reason: str) -> None: ...
+
+    async def restricted_among(self, run_ids: Iterable[int]) -> frozenset[int]: ...
 
     async def expired_runs(
         self, finished_before: dt.datetime, *, after: int = 0, limit: int = 500

@@ -232,7 +232,12 @@ def test_support_view_with_reason_in_own_folder(dsn: str) -> None:  # noqa: F811
             assert late["payload_view"] == "withheld"
 
             # Monthly report for the auditor only.
-            report = (await get(r, "/support-views", "flow-auditor")).json()
+            # Of the month the view now lies in: two hours ago can be the month before.
+            month = await r.env.pool.fetchval(
+                "SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM')"
+                " FROM flow_access.support_views"
+            )
+            report = (await get(r, f"/support-views?month={month}", "flow-auditor")).json()
             assert list(report["counts"].values()) == [1]
             assert report["views"][0]["reason"] == "ticket 42"
             assert (await get(r, "/support-views", "flow-user", **SUE)).status_code == 403  # noqa: PLR2004
