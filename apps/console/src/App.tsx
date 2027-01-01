@@ -16,6 +16,7 @@ import { ServiceAccountsPage, SettingsPage } from "./Admin";
 import { AuditPage, ConnectionsPage, EmergencyStopPage, ServicesPage } from "./AdminPages";
 import { MePage } from "./MePage";
 import { NoticePage } from "./NoticePage";
+import { NoticesPage } from "./Notices";
 
 // The editor and the run view draw on the canvas of the graph library, whose
 // stylesheets are the console's only ones. They are loaded with their page,
@@ -95,6 +96,9 @@ function Page({
   }
   if (path === "/tasks") {
     return <TasksPage lang={lang} csrf={csrf} />;
+  }
+  if (path === "/notifications") {
+    return <NoticesPage lang={lang} csrf={csrf} />;
   }
   if (path === "/forms") {
     return <FormsPage lang={lang} />;

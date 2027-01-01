@@ -19,7 +19,7 @@ import dataclasses
 import datetime as dt
 import random
 import re
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
@@ -2563,6 +2563,14 @@ class PgExecutionLayer:
                 run_id,
             )
             return True
+
+    async def restricted_among(self, run_ids: Iterable[int]) -> frozenset[int]:
+        """The runs of ``run_ids`` whose processing is restricted (Art. 18)."""
+        rows = await self._pool.fetch(
+            "SELECT run_id FROM flow_exec.runs WHERE run_id = ANY($1::bigint[]) AND restricted",
+            list(run_ids),
+        )
+        return frozenset(r["run_id"] for r in rows)
 
     async def restrict_run(self, run_id: int, on: bool, *, actor: str, reason: str) -> None:
         """Restrict processing (Art. 18) or lift the restriction. A running or

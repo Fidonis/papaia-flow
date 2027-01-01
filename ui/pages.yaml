@@ -89,6 +89,13 @@ pages:
     needs_neighbours: true
     person: ben
   - module: flow
+    path: /notifications
+    title_key: flow.notices_title
+    nav_group: flow.nav_work
+    kinds: [liste]
+    needs_neighbours: false
+    person: anna
+  - module: flow
     path: /forms
     title_key: flow.forms_title
     nav_group: flow.nav_work

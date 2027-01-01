@@ -66,11 +66,17 @@ export function NoticePage({ lang, id, csrf, read = readNotice, mark = markRead,
       </Alert>
     );
   }
+  const toList = (
+    <p>
+      <ButtonLink href="/notifications">{text(lang, "notice.all")}</ButtonLink>
+    </p>
+  );
   if (answer.kind === "hidden") {
     return (
       <section aria-labelledby="notice-title" className={classes.stack}>
         <h2 id="notice-title">{text(lang, "notice.hidden")}</h2>
         <p>{text(lang, "notice.hiddenText")}</p>
+        {toList}
       </section>
     );
   }
@@ -101,6 +107,7 @@ export function NoticePage({ lang, id, csrf, read = readNotice, mark = markRead,
           </ButtonLink>
         </p>
       )}
+      {toList}
     </article>
   );
 }

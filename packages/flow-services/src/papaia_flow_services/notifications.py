@@ -80,6 +80,7 @@ BACKOFF_MAX_S = 3600.0
 LEASE_S = 120.0
 CLAIM_MAX = 10
 LIST_MAX = 200
+UNREAD_MAX = 100
 RETRIED = frozenset({"retryable", "not_sent"})
 MAIL_PROVIDER = "mail"
 # Channel kind ``webhook``: a signed event through the provider ``http`` (ADR 0119).
@@ -100,6 +101,10 @@ EVENTS = {
 # Kinds whose own subject and text may go out within the ceiling of a channel;
 # every other kind is a built-in line that carries no value of a run.
 TEXT_KINDS = frozenset({"step", "completed"})
+# Notices of something that waits for the person: it is on the page of the
+# tasks, which also knows when it is done. The page of the notices and its
+# count leave them out.
+TASK_KINDS = ("approval", "reminder", "added", "closed", "release", "release_waiting")
 # Why no outbound channel brings a message to a person: none is there for
 # them, or their only one is mail and the directory has no address.
 NO_CHANNEL = "no_channel"
@@ -1873,11 +1878,16 @@ class Notifications:
         limit: int = 50,
         only: int | None = None,
         sees_run: Callable[[int], Awaitable[bool]] | None = None,
+        restricted: Callable[[Iterable[int]], Awaitable[frozenset[int]]] | None = None,
+        tasks: bool = True,
+        before: int | None = None,
     ) -> list[dict[str, Any]]:
         """What the task list holds for the person, newest first; ``only``
-        one message of theirs. The starter of a run gets a message that
-        reached nobody (``nobody_reached``), with its text only where
-        ``sees_run`` says that they see the data of the run."""
+        one message of theirs, ``before`` the ones older than a message,
+        without ``tasks`` none of :data:`TASK_KINDS`. The starter of a run
+        gets a message that reached nobody (``nobody_reached``), with its
+        text only where ``sees_run`` says that they see the data of the run.
+        The runs ``restricted`` names (Art. 18) show no text to anyone."""
         if not person:
             return []
         rows = await self.pool.fetch(
@@ -1893,17 +1903,22 @@ class Notifications:
             " LEFT JOIN flow_api.notification_preferences p ON p.person_id = d.person_id"
             " WHERE d.person_id = $1 AND d.channel = 'tasklist'"
             " AND d.state = ANY($2::text[]) AND ($4::bigint IS NULL OR n.id = $4)"
+            " AND ($5::bigint IS NULL OR n.id < $5) AND n.kind <> ALL($6::text[])"
             " ORDER BY n.id DESC LIMIT $3",
             person,
             ["sent"] if unread else ["sent", "read"],
             max(1, min(limit, LIST_MAX)),
             only,
+            before,
+            [] if tasks else list(TASK_KINDS),
         )
+        held = await restricted({r["run_id"] for r in rows}) if restricted is not None else ()
         out = []
         for row in rows:
             nobody = row["recipients"] == 0 and row["kind"] == "step"
             mode = row["mode"]
-            if nobody and sees_run is not None and not await sees_run(row["run_id"]):
+            hidden = nobody and sees_run is not None and not await sees_run(row["run_id"])
+            if hidden or row["run_id"] in held:
                 mode = "pointer"
             subject, text, href = render(
                 row,
@@ -1934,6 +1949,20 @@ class Notifications:
                 }
             )
         return out
+
+    async def unread(self, person: str) -> int:
+        """How many messages the person has not opened, tasks left out; at
+        most :data:`UNREAD_MAX`, so the count of a full list stays quick."""
+        found: int = await self.pool.fetchval(
+            "SELECT count(*) FROM (SELECT 1 FROM flow_api.notification_deliveries d"
+            " JOIN flow_api.notifications n ON n.id = d.notification_id"
+            " WHERE d.person_id = $1 AND d.channel = 'tasklist' AND d.state = 'sent'"
+            " AND n.kind <> ALL($2::text[]) LIMIT $3) x",
+            person,
+            list(TASK_KINDS),
+            UNREAD_MAX,
+        )
+        return found
 
     async def mark_read(self, person: str, notification: int) -> bool:
         done = await self.pool.fetchval(

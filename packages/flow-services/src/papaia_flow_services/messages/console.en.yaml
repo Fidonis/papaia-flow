@@ -23,6 +23,7 @@ texts:
   loading: Loading Flow …
   nav_work: Work
   tasks_title: My tasks
+  notices_title: My notifications
   forms_title: Forms
   runs_title: Runs
   start_title: Guided setup

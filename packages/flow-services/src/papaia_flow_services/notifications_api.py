@@ -87,8 +87,24 @@ class NotificationApi:
             unread=call.query.get("unread") in ("true", "1"),
             limit=_number(call.query.get("limit"), "limit", 50),
             sees_run=self._sees_run(call),
+            restricted=self.layer.restricted_among,
+            tasks=call.query.get("tasks") not in ("false", "0"),
+            before=self._older_than(call.query.get("before")),
         )
         return 200, {"notifications": items}
+
+    @staticmethod
+    def _older_than(raw: str | None) -> int | None:
+        if raw is None:
+            return None
+        if not raw.isascii() or not raw.isdigit() or len(raw) > ID_DIGITS:
+            raise ApiError("FLOW-API-INVALID-REQUEST", "before is the id of a notification")
+        return int(raw)
+
+    async def my_notifications_summary(self, call: Call) -> tuple[int, Any]:
+        """How many of the caller's messages are unread, tasks left out."""
+        person = call.principal.person_id
+        return 200, {"unread": await self._outbox().unread(person) if person else 0}
 
     async def my_notification(self, call: Call) -> tuple[int, Any]:
         """One notification of the caller; one that is not theirs is not found."""
@@ -96,7 +112,10 @@ class NotificationApi:
         if not raw.isascii() or not raw.isdigit() or len(raw) > ID_DIGITS:
             raise ApiError("FLOW-API-NOT-FOUND")
         found = await self._outbox().mine(
-            self._person(call), only=int(raw), sees_run=self._sees_run(call)
+            self._person(call),
+            only=int(raw),
+            sees_run=self._sees_run(call),
+            restricted=self.layer.restricted_among,
         )
         if not found:
             raise ApiError("FLOW-API-NOT-FOUND")

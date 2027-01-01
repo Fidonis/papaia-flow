@@ -327,3 +327,17 @@ the address attributes of a live identity provider or SCIM client.
    It now says so (`nobody_reached`), and its text follows the view of the run:
    a starter who does not see the data of the run gets the pointer only
    (`withheld`).
+4. **A page for the own messages.** "Meine Benachrichtigungen"
+   (`/notifications`) lists what workflows told the person, the newest first,
+   with a mark for what is unread, and leads to each message. What waits for a
+   decision is left out of the page and its count: it is on "Meine Aufgaben",
+   which also knows when it is done (`tasks=false`; without the parameter
+   `GET /me/notifications` answers as before). The navigation shows the number
+   of unread messages behind the label, from
+   `GET /me/notifications/summary`, at most `99+`. A page waits for the count
+   for one second at most and is shown without it otherwise. The page changes
+   nothing about amendment 2: a message that is only there does not count as
+   delivered.
+   A message of a run whose processing is restricted is shown without its
+   title and text, as the page of the run withholds them, until the
+   restriction ends (`withheld`).

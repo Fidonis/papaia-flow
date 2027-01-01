@@ -927,6 +927,13 @@ ROUTES: dict[str, Any] = {
     "/api/v1/me/tasks": {"format": "papaia.task-item/1", "tasks": TASKS},
     "/api/v1/me/tasks/summary": {"open": len(TASKS), "overdue": 0, "revision": "r1"},
     "/api/v1/me/notifications/5": NOTICE,
+    "/api/v1/me/notifications": {
+        "notifications": [
+            {**NOTICE, "id": 6, "title": "Zähler 14 meldet keinen Stand", "read": False},
+            NOTICE,
+        ]
+    },
+    "/api/v1/me/notifications/summary": {"unread": 1},
     "/api/v1/runs": {"runs": RUNS, "next_before": None},
     "/api/v1/runs/7": RUN,
     "/api/v1/runs/7/details": RUN_DETAILS,
@@ -956,6 +963,8 @@ EMPTY: dict[str, Any] = {
     "/api/v1/me/tasks": {"format": "papaia.task-item/1", "tasks": []},
     "/api/v1/me/tasks/summary": {"open": 0, "overdue": 0, "revision": "r1"},
     "/api/v1/me/notifications/5": None,
+    "/api/v1/me/notifications": {"notifications": []},
+    "/api/v1/me/notifications/summary": {"unread": 0},
     "/api/v1/runs": {"runs": [], "next_before": None},
     "/api/v1/runs/7": None,
     "/api/v1/runs/7/details": None,

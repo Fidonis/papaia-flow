@@ -5731,7 +5731,7 @@
   },
   {
     "key": "console.run.unreached.no_channel",
-    "text": "No channel is set up that points them to it. The message lies in Flow only.",
+    "text": "No channel is set up that points them to it. The message is only under “My notifications”, and the person has to look there.",
     "kind": "text"
   },
   {
@@ -5797,6 +5797,71 @@
   {
     "key": "console.notice.hiddenText",
     "text": "It is not addressed to you, or it was deleted.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.all",
+    "text": "All notifications",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.title",
+    "text": "My notifications",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.lead",
+    "text": "What workflows tell you. What waits for your decision is under “My tasks”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.empty",
+    "text": "You have no notifications.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.allRead",
+    "text": "All read.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.oneUnread",
+    "text": "1 unread notification in this list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.unread",
+    "text": "{n} unread notifications in this list.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.new",
+    "text": "New",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.mark",
+    "text": "Mark as read",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.markOf",
+    "text": "Mark as read: {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.marked",
+    "text": "“{title}” is marked as read.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.markFailed",
+    "text": "The notification could not be marked as read. Please try again later.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.older",
+    "text": "Show older",
     "kind": "text"
   },
   {
@@ -9457,6 +9522,11 @@
   {
     "key": "flow.tasks_title",
     "text": "My tasks",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.notices_title",
+    "text": "My notifications",
     "kind": "nav"
   },
   {

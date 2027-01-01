@@ -5731,7 +5731,7 @@
   },
   {
     "key": "console.run.unreached.no_channel",
-    "text": "Kein Kanal ist eingerichtet, der sie darauf hinweist. Der Bescheid liegt nur in Flow.",
+    "text": "Kein Kanal ist eingerichtet, der sie darauf hinweist. Der Bescheid steht nur unter „Meine Benachrichtigungen“, und dort muss die Person selbst nachsehen.",
     "kind": "text"
   },
   {
@@ -5797,6 +5797,71 @@
   {
     "key": "console.notice.hiddenText",
     "text": "Sie ist nicht an Sie gerichtet, oder sie wurde gelöscht.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notice.all",
+    "text": "Alle Benachrichtigungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.title",
+    "text": "Meine Benachrichtigungen",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.lead",
+    "text": "Was Abläufe Ihnen mitteilen. Was auf Ihre Entscheidung wartet, steht unter „Meine Aufgaben“.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.empty",
+    "text": "Sie haben keine Benachrichtigungen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.allRead",
+    "text": "Alles gelesen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.oneUnread",
+    "text": "1 ungelesene Benachrichtigung in dieser Liste.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.unread",
+    "text": "{n} ungelesene Benachrichtigungen in dieser Liste.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.new",
+    "text": "Neu",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.mark",
+    "text": "Als gelesen markieren",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.markOf",
+    "text": "Als gelesen markieren: {title}",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.marked",
+    "text": "„{title}“ ist als gelesen markiert.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.markFailed",
+    "text": "Die Benachrichtigung konnte nicht als gelesen markiert werden. Bitte später erneut versuchen.",
+    "kind": "text"
+  },
+  {
+    "key": "console.notices.older",
+    "text": "Ältere anzeigen",
     "kind": "text"
   },
   {
@@ -9457,6 +9522,11 @@
   {
     "key": "flow.tasks_title",
     "text": "Meine Aufgaben",
+    "kind": "nav"
+  },
+  {
+    "key": "flow.notices_title",
+    "text": "Meine Benachrichtigungen",
     "kind": "nav"
   },
   {

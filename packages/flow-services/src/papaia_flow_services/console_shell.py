@@ -90,6 +90,8 @@ __all__ = [
 ]
 
 KIT_VERSION = papaia_kit.__version__
+# From here on the navigation says "99+" (notifications.UNREAD_MAX).
+UNREAD_MAX = 100
 
 
 def _release() -> str:
@@ -118,6 +120,8 @@ PAGES: Mapping[str, str] = {
     "/_kit/specimen": "specimen_title",
     "/tasks": "tasks_title",
     "/forms": "forms_title",
+    # The messages of workflows to the person (ADR 0113).
+    "/notifications": "notices_title",
     # The run list (FLOW-052); a run itself is /runs/{run_id} below.
     "/runs": "runs_title",
     # The library of workflows (FL-03, ADR 0156).
@@ -160,6 +164,7 @@ PAGE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
 # title key, symbol of the kit's sprite), ...)). It equals the rows of
 # ui/pages.yaml with a nav_group. Every row has a symbol, so the open sidebar
 # shows them and the rail tells the rows apart (kit shell, section 15).
+NOTICES = "/notifications"
 NAV: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
     (
         "nav_build",
@@ -172,6 +177,7 @@ NAV: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
         "nav_work",
         (
             ("/tasks", "tasks_title", "inbox"),
+            (NOTICES, "notices_title", "bell"),
             ("/forms", "forms_title", "square-pen"),
             ("/runs", "runs_title", "history"),
         ),
@@ -280,6 +286,13 @@ def label(value: object, fallback: str) -> str:
     return cleaned or fallback
 
 
+def counted(unread: int) -> str:
+    """The count behind a label of the navigation: nothing for none."""
+    if unread <= 0:
+        return ""
+    return f" ({unread})" if unread < UNREAD_MAX else f" ({UNREAD_MAX - 1}+)"
+
+
 def display_roles(claims: Mapping[str, Any]) -> tuple[str, ...]:
     """The person's roles for the switcher, from ``roles`` or the realm roles.
 
@@ -322,17 +335,24 @@ def shell_input(  # noqa: PLR0913 - the facts of one page
     installation: str,
     title: str,
     suffix: str = "",
+    unread: int = 0,
 ) -> ShellInput:
     """The checked ``papaia.shell-input/1`` of one page of the console.
 
     ``installation`` and ``suffix`` are the brand without a catalog (or with a
-    catalog that names none); the kit names the brand link by them.
+    catalog that names none); the kit names the brand link by them. ``unread``
+    is the number of messages the person has not opened, in the label of their
+    entry, so that every reader of the navigation gets it.
     """
     groups = [
         {
             "label": texts(lang)[group],
             "items": [
-                {"label": texts(lang)[key], "href": href, "symbol": symbol}
+                {
+                    "label": texts(lang)[key] + (counted(unread) if href == NOTICES else ""),
+                    "href": href,
+                    "symbol": symbol,
+                }
                 for href, key, symbol in rows
             ],
         }
@@ -577,6 +597,7 @@ EXPORT_KINDS: Mapping[str, str] = {
     "flow.help_terms": "title",
     "flow.specimen_title": "title",
     "flow.tasks_title": "nav",
+    "flow.notices_title": "nav",
     "flow.forms_title": "nav",
     "flow.nav_work": "nav",
     "flow.workflows_title": "nav",

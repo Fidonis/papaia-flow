@@ -75,3 +75,22 @@ export async function markRead(id: number, csrf: string, fetcher: Fetch = fetch)
     return false;
   }
 }
+
+export const PAGE_SIZE = 50;
+
+/** One page of the person's notices, the newest first; "older" when there are more. Tasks are on their own page. */
+export async function readNotices(before: number | null, fetcher: Fetch = fetch): Promise<{ readonly notices: readonly Notice[]; readonly older: boolean } | "signed-out" | "failed"> {
+  try {
+    const answer = await getJson(`${PATH}?tasks=false&limit=${PAGE_SIZE + 1}${before === null ? "" : `&before=${before}`}`, fetcher);
+    if (answer.status === 401) {
+      return "signed-out";
+    }
+    if (answer.status !== 200 || !Array.isArray(answer.body.notifications)) {
+      return "failed";
+    }
+    const rows = answer.body.notifications.map(parseNotice).filter((n): n is Notice => n !== null);
+    return { notices: rows.slice(0, PAGE_SIZE), older: answer.body.notifications.length > PAGE_SIZE };
+  } catch {
+    return "failed";
+  }
+}

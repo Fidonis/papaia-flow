@@ -340,8 +340,15 @@ OPERATIONS: tuple[Op, ...] = (
         "my_notifications",
         "tasks",
         "The caller's own notifications, newest first",
-        query=("unread", "limit"),
+        query=("unread", "limit", "tasks", "before"),
         no_store=True,
+    ),
+    Op(
+        "GET",
+        "/me/notifications/summary",
+        "my_notifications_summary",
+        "tasks",
+        "How many own notifications are unread, without those of tasks",
     ),
     Op(
         "GET",

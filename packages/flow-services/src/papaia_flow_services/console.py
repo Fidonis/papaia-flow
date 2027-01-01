@@ -283,6 +283,8 @@ TRIAL_SIGN_IN_ERRORS = frozenset({"login_required", "interaction_required"})
 _WORKFLOW = re.compile(r"[a-z][a-z0-9-]{0,62}")
 _ERROR_CLASS = re.compile(r"[a-z_]{1,64}")
 _HTTP_OK = 200
+# Longest wait of a page for the count of unread messages.
+UNREAD_S = 1.0
 _HTTP_NO_CONTENT = 204
 
 
@@ -1177,7 +1179,29 @@ class Console:
         if before != (session.locale, session.appearance, session.prefs_retry, session.prefs):
             await self.sessions.save(cookie, session, FRAME_FIELDS)
 
-    def _render(self, request: Request, session: Session, path: str, status: int) -> Response:
+    async def _unread(self, request: Request, session: Session) -> int:
+        """The messages the person has not opened, for the navigation. A page
+        never fails or waits for it: without an answer there is no count."""
+        if self._api is None:
+            return 0
+        headers = {
+            "authorization": f"Bearer {session.access_token}",
+            "x-request-id": platform_audit.correlation_of(request.headers),
+        }
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=self._api), base_url=self.config.url
+        ) as inner:
+            try:
+                async with asyncio.timeout(UNREAD_S):
+                    answer = await inner.get("/api/v1/me/notifications/summary", headers=headers)
+                found = answer.json().get("unread") if answer.status_code == _HTTP_OK else 0
+            except (httpx.HTTPError, TimeoutError, ValueError, AttributeError):
+                return 0
+        return found if isinstance(found, int) and not isinstance(found, bool) else 0
+
+    def _render(
+        self, request: Request, session: Session, path: str, status: int, unread: int = 0
+    ) -> Response:
         lang = console_shell.language(session.locale, request.headers.get("accept-language"))
         words = console_shell.texts(lang)
         entry = self._bundle()
@@ -1213,6 +1237,7 @@ class Console:
             installation=self.config.installation,
             suffix=self.config.installation_suffix,
             title=title,
+            unread=unread,
         )
         return HTMLResponse(
             console_shell.document(shell, content),
@@ -1242,7 +1267,9 @@ class Console:
             except RefusalError:
                 return self._to_sign_in(request)
         await self._frame(request, cookie, session)
-        return self._render(request, session, request.url.path, 200 if session.roles else 403)
+        unread = await self._unread(request, session) if session.roles else 0
+        status = 200 if session.roles else 403
+        return self._render(request, session, request.url.path, status, unread)
 
     async def signed_out(self, request: Request) -> Response:
         """The kit's page after signing out: no frame, no data of the person."""

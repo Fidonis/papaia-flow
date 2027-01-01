@@ -37,7 +37,7 @@ describe("one notice", () => {
     expect(screen.getByText("Please check.")).toBeTruthy();
     expect(screen.getByText("Dringend")).toBeTruthy();
     expect(screen.getByText(/„meter-readings“/)).toBeTruthy();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/notifications"]);
     await waitFor(() => expect(mark).toHaveBeenCalledWith(7, "c"));
     expect((await axe.run(document.body, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   });
