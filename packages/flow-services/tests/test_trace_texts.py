@@ -244,7 +244,7 @@ def test_many_values_and_many_small_fields_take_little_work(values: int) -> None
 
 def test_a_full_call_with_every_value_is_looked_through() -> None:
     search = Search({f"{MARKER}-{n}-{'x' * (n % 40)}" for n in range(200)})
-    full = ["harvest " * (trace_content.LONGEST // 8 - 20)] * 2
+    full = ["harvest " * 15_000] * 8
     found = _look({"config": {"input": full}}, full, search)
     for content in found.fields.values():
         assert "harvest" in content
@@ -267,8 +267,8 @@ def _long(named: Any) -> list[Any]:
     for _ in range(trace_content.DEPTH):
         deep = [deep]
     return [
-        "harvest " * (trace_content.LONGEST // 8) + str(named),
-        {"text": ["harvest " * 8_000] * 5, "last": named},
+        "harvest " * (trace_content.MOST // 8) + str(named),
+        {"text": ["harvest " * 8_000] * 32, "last": named},
         {**{f"k{n}": n for n in range(trace_content.MOST // 32)}, "last": named},
         [*([1] * (trace_content.MOST // 16)), named],
         deep,
@@ -350,10 +350,60 @@ def test_tel_20_a_credential_beside_or_in_a_file_is_known_afterwards(file: Any) 
     assert "geheimhund" not in str(_model("so take geheimhund", "geheimhund", search))
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"note": f"see {MARKER}", "rows": RECORDS * 6, "password": MARKER},
+        f"see {MARKER}. " + "harvest 4711. " * 100_000 + f"password: {MARKER}",
+        {"note": f"see {MARKER}", "text": "Muster 7\n" * 150_000 + f"password: {MARKER}\n"},
+        [{"note": f"see {MARKER}"}, *RECORDS * 6, {"name": "password", "value": MARKER}],
+    ],
+    ids=["rows", "text", "text in a field", "list"],
+)
+def test_tel_20_far_more_is_looked_through_than_shown(value: Any) -> None:
+    """A credential named behind all that is shown is known in front, and later."""
+    search = Search()
+    found = _look({"config": {"input": {"q": "x"}}}, value, search)
+    assert (found.data_class, found.reason) == ("internal", "")
+    assert len(found.fields[RESULT]) <= LIMIT
+    assert "see (credential left out)" in found.fields[RESULT]
+    later = _model("harvest", f"so take {MARKER}", search)
+    assert "so take" in later.fields[OUTPUT] and MARKER not in str([found, later])
+
+
+@pytest.mark.parametrize(
+    "case", [c for c in CASES if c["expect"] == "gone"], ids=lambda case: str(case["name"])
+)
+def test_tel_20_a_text_is_cut_beside_credentials(
+    monkeypatch: pytest.MonkeyPatch, case: dict[str, Any]
+) -> None:
+    """Wherever in a long text a credential stands, no piece ends within it."""
+    longest = 4_000
+    monkeypatch.setattr(trace_content, "LONGEST", longest)
+    text = "".join(case["text"])
+    step = max(1, len(text) // 12)
+    for before in range(longest - len(text) - 20, longest + 10, step):
+        whole = "ab " * (before // 3) + "\n" + text + "\n" + "cd " * 900
+        search = Search()
+        content = answered({"text": whole}, search)
+        for word in case["secret"]:
+            assert not _holds(content, word), (before, search.doubt)
+
+
+def test_the_pieces_of_a_text_are_the_text() -> None:
+    for text in ("ab cd\n" * 5_000, "ab,cd;" * 5_000, "x" * 999 + " " + "y" * 999 + " "):
+        parts = list(trace_credentials.pieces(text, 1_000))
+        assert "".join(parts) == text
+        assert max(map(len, parts)) <= 1_000  # noqa: PLR2004
+    # Nowhere to cut, or a name everywhere.
+    assert list(trace_credentials.pieces("x" * 5_000, 1_000))[-1] == ""
+    assert list(trace_credentials.pieces("password x " * 5_000, 1_000))[-1] == ""
+
+
 def test_tel_20_a_long_file_does_not_hide_the_rest() -> None:
     files = {
-        "content_base64": "x" * 2 * trace_content.MOST,
-        "report": {"encoding": "base64", "content": "x" * 2 * trace_content.MOST},
+        "content_base64": "x" * trace_content.MOST,
+        "report": {"encoding": "base64", "content": "x" * trace_content.MOST},
     }
     found = _look({"config": {"input": {"q": "harvest"}}}, {**files, "name": "harvest"}, Search())
     for content in found.fields.values():

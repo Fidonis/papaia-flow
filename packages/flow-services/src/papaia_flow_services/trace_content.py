@@ -49,15 +49,17 @@ FILE = "(file left out)"
 SECRET = trace_credentials.LEFT_OUT
 DATA = "(embedded data left out)"
 SHORTENED = "… (shortened)"
-# Characters looked at of one field, and of one text in it: a longer one would hold
-# up the worker. A call with more than that shows nothing (``TooLongError``).
-MOST = 4 * LIMIT
+# Characters looked at of one call, far more than are shown. A call with more than that
+# shows nothing (``TooLongError``).
+MOST = 2_000_000
+# A longer text is looked through in pieces: one search of a text lets nothing else of
+# the worker run.
 LONGEST = 2 * LIMIT
 # The work for one call and for all calls of a run (``Search.count``). A call that
 # fills both of its fields with 200 known values stays below the first. The clock is
 # the last resort, for a form of text nobody thought of.
-WORK_CALL = 6_000_000
-WORK_RUN = 120_000_000
+WORK_CALL = 20_000_000
+WORK_RUN = 400_000_000
 LOOK_S = 5.0
 # What a value costs of the characters looked at, however short it is.
 EACH = 16
@@ -128,14 +130,13 @@ class _Limit:
 
     def took(self, work: int = 0) -> None:
         self.left -= max(EACH, work)
-        if self.left < 0 or work > LONGEST:
+        if self.left < 0:
             raise TooLongError
 
 
 @dataclass
 class _Trim(_Limit):
-    """Copies a value for the thread, unless it is more than that will look at. It
-    runs in the loop of the worker, so it does nothing but that."""
+    """Copies a value, unless it is more than will be looked at."""
 
     def value(self, value: Any, depth: int = 0, *, file: bool = False) -> Any:
         if isinstance(value, str):
@@ -183,13 +184,28 @@ class _Cleaner(_Limit):
         self.took(len(text))
         # A half character cannot be sent.
         text = text.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
+        if len(text) <= LONGEST:
+            return self._piece(text)
+        out: list[str] = []
+        for piece in trace_credentials.pieces(text, LONGEST):
+            if out and out[-1].rstrip().endswith((SECRET, DATA)):
+                break  # it may go on in this one
+            out.append(self._piece(piece) if piece else notice(None))
+            if out[-1] == notice(None):
+                break
+        else:
+            return "".join(out)
+        self.search.doubt = True
+        return notice(None)
+
+    def _piece(self, text: str) -> str:
         text = self.search.without(_ADDRESS.sub(DATA, text))
         return _ENCODED.sub(DATA, text)
 
     def _packed(self, text: str, depth: int) -> str | None:
         """A text that is JSON itself, cleaned as what it holds."""
         start = text[:200].lstrip()[:1]
-        if start not in ("{", "[", '"') or len(text) > LONGEST or depth >= PACKED:
+        if start not in ("{", "[", '"') or len(text) > MOST or depth >= PACKED:
             return None
         self.search.count(len(text))
         try:
@@ -458,6 +474,8 @@ class CallContent:
     known: frozenset[str] | None = None
     # False: too long to be looked at as a whole, so nothing of it is kept.
     whole: bool = True
+    # What it takes of ``MOST``, once it is trimmed.
+    size: int = 0
 
     @property
     def fields(self) -> tuple[str, ...]:
@@ -471,11 +489,13 @@ class CallContent:
         return replace(self, family=int(answer.get("family") or 0), known=known_values(known))
 
     def trimmed(self) -> CallContent:
-        """A copy for the thread, without its values if it is too long."""
+        """A copy, without its values if it is too long."""
+        trim = _Trim()  # one for both
         try:
-            return replace(self, given=_Trim().value(self.given), gave=_Trim().value(self.gave))
+            given, gave = trim.value(self.given), trim.value(self.gave)
         except TooLongError:
             return replace(self, given=None, gave=None, whole=False)
+        return replace(self, given=given, gave=gave, size=MOST - trim.left)
 
     def look(self, search: Search) -> Content | None:
         """The content of the span. ``search``: what is known of the credentials of

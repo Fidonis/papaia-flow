@@ -24,7 +24,7 @@ import json
 import math
 import re
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote, quote_plus, unquote_plus
@@ -40,6 +40,11 @@ BESIDE_MIN = 4
 KNOWN_MOST = 200
 # Counted for each text besides its characters.
 WORK_EACH = 16
+# Where a long text may be cut, how far on both sides no credential may be, and how often
+# another place is looked for.
+_BREAKS = "\n ,;"
+_NEAR = 1000
+_TRIES = 32
 # A name of a field in a list of pairs, and how the two parts are called.
 _NAME_MAX = 64
 # A longer value is remembered as a whole only.
@@ -338,6 +343,29 @@ def known_values(*sources: Any) -> frozenset[str]:
         elif isinstance(value, str) and len(value) >= KNOWN_MIN:
             found.add(value)
     return frozenset(found)
+
+
+def pieces(text: str, longest: int) -> Iterator[str]:
+    """``text`` in parts of at most ``longest`` characters. None ends within a word or near
+    what is taken for a credential; an empty one where that cannot be had."""
+    at = 0
+    while len(text) - at > longest:
+        end = at + longest
+        for _ in range(_TRIES):
+            found = max(text.rfind(c, end - _NEAR, end) for c in _BREAKS)
+            if found < 0:
+                found = end
+            else:
+                near = text[max(at, found + 1 - _NEAR) : found + 1 + _NEAR]
+                if _without(near, Search()) == near:
+                    break
+            end = found - _NEAR // 2
+        else:
+            yield ""
+            return
+        yield text[at : found + 1]
+        at = found + 1
+    yield text[at:]
 
 
 def _without(text: str, search: Search) -> str | None:

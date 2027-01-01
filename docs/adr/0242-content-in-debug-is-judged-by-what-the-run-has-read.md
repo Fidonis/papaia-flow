@@ -119,8 +119,10 @@ class of the workflow alone would show a confidential record of the ERP as `inte
 11. **Beside the steps.** A step reports its result first. Its span has ended by then and waits for
     one thread of the worker, which looks through the calls one after the other, in the order they
     ended: what was found in an earlier call of a run is known for the next. So neither a step nor a
-    heartbeat waits. At most 64 calls wait, each with at most 262,144 characters per field and
-    131,072 per text; a small value counts as 16. Without room, with more than that, over the
+    heartbeat waits. At most 64 calls wait, with 16 million characters together and 2 million
+    each; a small value counts as 16. A longer text than 131,072 characters is looked through in
+    pieces, which end at a space or a comma with no name of a credential near it, so that
+    the loop goes on meanwhile. Without room, with more than that, over the
     limit of work for one call or for all calls of a run, after an error and at the stop of the
     worker (half a second), the content is replaced and what follows in the run is not known. The
     work is counted in characters, so that a slow machine shows the same; a clock of 5 seconds per
@@ -158,7 +160,8 @@ Debug stays locked by `trace_debug.NOTICE_SHOWN` until the change that brings th
   not found.
 - A call with more than can be looked at shows nothing, and neither does what follows in the run:
   a credential named behind the limit may stand without its name before it. A table with more
-  than about 1,800 rows of four columns is such a call.
+  than about 13,000 rows of four columns is such a call, and so is a long text with the name of
+  a credential everywhere.
 - A value is known from the moment something named it. One that stood in an earlier call without
   a name was sent by then, and is taken out from the next call on.
 - A credential named only in the arguments of a call of a run that was not in debug, or of one

@@ -8,13 +8,13 @@ import time
 from typing import Any
 
 import pytest
-from test_trace_texts import LONG, MARKER, OPEN, RECORDS
+from test_trace_texts import ENDLESS, LONG, MARKER, OPEN, RECORDS
 from trace_contract_support import notice
 
 from papaia_flow_contract import tracing
 from papaia_flow_contract.trace_content import RESULT
 from papaia_flow_services import trace_preparation
-from papaia_flow_services.trace_content import CallContent, of_call
+from papaia_flow_services.trace_content import MOST, CallContent, of_call
 from papaia_flow_services.trace_credentials import Search
 from papaia_flow_services.trace_preparation import Preparation
 
@@ -212,3 +212,31 @@ def test_tel_07_no_text_holds_up_the_loop(value: Any) -> None:
     print(f"gap {longest * 1000:.0f} ms")  # noqa: T201 - a measurement
     assert len(sent) == 1
     assert longest < 0.5  # noqa: PLR2004
+
+
+@pytest.mark.parametrize(
+    "text", [v for v in ENDLESS if isinstance(v, str)] + ["harvest 4711.\n", '{"a": "b"}, ']
+)
+def test_tel_07_no_text_of_full_length_holds_up_the_loop(text: str) -> None:
+    whole = (text * (MOST // len(text) + 1))[: MOST - 1_000]
+    started = time.monotonic()
+    longest, sent = asyncio.run(_longest_gap([_call({"text": whole})]))
+    took = time.monotonic() - started
+    print(f"full gap {longest * 1000:.0f} ms took {took:.2f} s {text[:20]!r}")  # noqa: T201
+    assert len(sent) == 1
+    assert longest < 0.5  # noqa: PLR2004
+
+
+def test_what_waits_is_bounded_by_its_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(trace_preparation, "HELD_MOST", 100_000)
+
+    async def go() -> list[tracing.Span]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append, nothing_named)
+        for run in range(3):
+            work.add(_span(run), _call({"a": "harvest " * 8_000}))
+        await work.settle(30)
+        return sent
+
+    shown = ["harvest" in _result(span) for span in asyncio.run(go())]
+    assert len(shown) == 3 and not all(shown) and any(shown)  # noqa: PLR2004

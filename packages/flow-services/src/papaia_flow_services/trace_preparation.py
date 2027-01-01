@@ -23,13 +23,15 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from papaia_flow_contract.tracing import Span
-from papaia_flow_services.trace_content import CallContent, not_looked_through
+from papaia_flow_services.trace_content import MOST, CallContent, not_looked_through
 from papaia_flow_services.trace_credentials import Search
 
 log = logging.getLogger("papaia.flow.worker")
 
-# Calls that wait. Each holds at most twice ``trace_content.MOST`` characters.
+# Calls that wait, and the characters all of them may hold, those of small values counted
+# as in ``trace_content.EACH``.
 WAITING = 64
+HELD_MOST = 8 * MOST
 # Runs whose credentials a worker remembers, the latest.
 RUNS = 500
 # How long flow-control may take to say what the data of a run names.
@@ -51,13 +53,14 @@ class Preparation:
 
     send: Callable[[Span], None]
     ask: Callable[[int], Awaitable[Mapping[str, Any]]]
-    # Calls that ended just now, whole; and those cut to what will be looked at.
+    # Calls that ended just now, as they are; and copies of those that are not too long.
     _new: deque[_Job] = field(default_factory=deque)
     _jobs: deque[_Job] = field(default_factory=deque)
     _runs: dict[int, Search] = field(default_factory=dict)
     _trimming: asyncio.Task[None] | None = None
     _task: asyncio.Task[None] | None = None
     _thread: ThreadPoolExecutor | None = None
+    _copying: ThreadPoolExecutor | None = None
 
     def _search(self, job: _Job) -> Search:
         # Connected runs hand values to each other.
@@ -78,16 +81,23 @@ class Preparation:
             self._trimming = asyncio.ensure_future(self._trim())
 
     async def _trim(self) -> None:
-        """One call at a time, with a turn for everybody else before each."""
+        """One call at a time, in a thread that does nothing else, so that a large value
+        is let go soon and the loop does not copy it."""
+        if self._copying is None:
+            self._copying = ThreadPoolExecutor(1, thread_name_prefix="trace-copy")
+        loop = asyncio.get_running_loop()
         while self._new:
-            await asyncio.sleep(0)
-            job = self._new.popleft()
+            job = self._new[0]
+            call: CallContent | None = None
             try:
-                self._jobs.append(_Job(job.span, job.call.trimmed()))
+                call = await loop.run_in_executor(self._copying, job.call.trimmed)
             except Exception as exc:  # noqa: BLE001 - a trace never stops a worker
                 log.warning("content of a span not recorded: %s", type(exc).__name__)
+            self._new.popleft()
+            if call is None or call.size + sum(j.call.size for j in self._jobs) > HELD_MOST:
                 self._give_up(job)
                 continue
+            self._jobs.append(_Job(job.span, call))
             if self._task is None or self._task.done():
                 self._task = asyncio.ensure_future(self._work())
 
@@ -133,6 +143,7 @@ class Preparation:
         for waiting in (self._jobs, self._new):
             while waiting:
                 self._give_up(waiting.popleft())
-        if self._thread is not None:
-            self._thread.shutdown(wait=False, cancel_futures=True)
-            self._thread = None
+        for thread in (self._thread, self._copying):
+            if thread is not None:
+                thread.shutdown(wait=False, cancel_futures=True)
+        self._thread = self._copying = None
