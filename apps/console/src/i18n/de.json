@@ -1923,5 +1923,15 @@
   "requests.declined": "Anfrage „{title}“ abgelehnt.",
   "requests.linked": "Anfrage „{title}“ ist mit dem Ablauf verknüpft und erledigt.",
   "requests.failed": "Die Entscheidung wurde nicht gespeichert.",
-  "requests.open": "Anfragen"
+  "requests.open": "Anfragen",
+  "traces.title": "Telemetrie",
+  "traces.mode": "Modus",
+  "traces.mode.quality": "Qualität",
+  "traces.mode.off": "Aus",
+  "traces.about.quality": "Qualität: Von jedem Lauf werden Schritte, Modelle, Funktionen, Dauer, Textumfang und Ergebniscodes an die Telemetrie gesendet. Keine Inhalte und keine Personen.",
+  "traces.about.off": "Aus: Es wird nichts gesendet, auch nicht von Läufen, die schon laufen oder warten. Was schon gesendet wurde, bleibt dort. Wird wieder eingeschaltet, gilt das nur für neue Läufe. Abläufe, die auf einen Fehler oder ein Ereignis dieses Ablaufs hin starten, haben ihren eigenen Modus; an ihnen ist erkennbar, dass er lief.",
+  "traces.installationOff": "Für die ganze Installation ausgeschaltet.",
+  "traces.save": "Speichern",
+  "traces.saved": "Gespeichert.",
+  "traces.failed": "Der Modus wurde nicht gespeichert. Versuchen Sie es erneut."
 }

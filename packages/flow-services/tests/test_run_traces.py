@@ -15,7 +15,7 @@ import functools
 import inspect
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
-from trace_contract_support import Collector, conforming
+from trace_contract_support import Collector, conforming, quality
 
 from papaia_flow_contract import tracing
 from papaia_flow_contract.metrics import Registry as Metrics
@@ -38,13 +38,13 @@ from papaia_flow_engine.interface import RunEnding
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_providers import files
-from papaia_flow_sdk import TELEMETRY
 from papaia_flow_services import control, trace_codes
 from papaia_flow_services.access_store import AccessStore, migrate_access
 from papaia_flow_services.control import trace_runs
 from papaia_flow_services.language_model import Gateway
 from papaia_flow_services.observability import Telemetry
 from papaia_flow_services.run_traces import RunTraces
+from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.worker import ProviderCaller, RemoteWorker, StepResult, llm_executor
 
 MARKER = "ZEBRA-7731"
@@ -107,7 +107,9 @@ class Traced:
     tracers: list[tracing.Tracer]
 
     def tracer(self, service: str) -> tracing.Tracer:
-        exporter = tracing.OtlpExporter(self.collector.http, "https://collector:4318")
+        exporter = tracing.OtlpExporter(
+            self.collector.http, "https://collector:4318", modes=quality
+        )
         self.tracers.append(tracing.Tracer(service, exporter))
         return self.tracers[-1]
 
@@ -122,14 +124,31 @@ class Traced:
         return conforming(self.collector.bodies)
 
 
-def traced(r: Rig, *, private: bool = False) -> Traced:
+class Every(TraceModes):
+    """Every run may be traced; test_trace_modes.py has the modes (ADR 0240)."""
+
+    async def of(self, runs: Collection[int]) -> dict[int, str]:
+        return await quality(runs)
+
+    async def starts(self, _con: Any, _start: Any) -> bool:
+        return True
+
+    async def goes_on(self, _con: Any, _run_id: int) -> bool:
+        return True
+
+
+def traced(r: Rig, *, private: bool = False, modes: TraceModes | None = None) -> Traced:
     async def own(_folder: str) -> bool:
         return private
 
     out = Traced(r, Collector(), None, [])  # type: ignore[arg-type]
-    out.traces = RunTraces(out.tracer("flow-control"), r.env.layer, own, MODEL.__eq__)
+    modes = modes or Every(r.env.pool)
+    out.traces = RunTraces(out.tracer("flow-control"), r.env.layer, modes, own, MODEL.__eq__)
     r.protocol.traces = out.traces
-    r.env.layer.own_traces = True
+    r.env.layer.own_traces = modes
+    for tracer in out.tracers:
+        assert tracer.exporter is not None
+        tracer.exporter.modes = modes.of
     r.env.layer.on_finished = out.traces.finished
     return out
 
@@ -163,8 +182,7 @@ def models() -> dict[str, Any]:
     return {"llm": llm_executor(complete), "llm.tools": llm_executor(rounds)}
 
 
-async def _files(t: Traced, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(TELEMETRY, "tracer", t.tracer("flow-provider"))
+async def _files(t: Traced, tmp_path: Path) -> None:
     root = tmp_path / "share"
     root.mkdir()
     url = await t.r.provider("files", files.create_app(root))
@@ -189,14 +207,13 @@ def test_tel_02_tel_03_tel_06_a_run_is_one_trace_with_model_tokens_and_tools(
     dsn: str,  # noqa: F811
     tmp_path: Path,
     evaluator: Evaluator,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> None:
         # State steps keep their values in the schema of flow-api.
         await reset_api(dsn)
         async with rig(dsn, tmp_path, evaluator) as r:
             t = traced(r)
-            await _files(t, tmp_path, monkeypatch)
+            await _files(t, tmp_path)
             run_id = await r.start(FLOW, EVENT)
             worker = await t.worker(local=models())
             assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
@@ -230,7 +247,12 @@ def test_tel_02_tel_03_tel_06_a_run_is_one_trace_with_model_tokens_and_tools(
             assert [c["gen_ai.request.model"] for c in calls] == ["local-small"] * 3
             assert [c["gen_ai.usage.input_tokens"] for c in calls] == [100, 200, 300]
             assert [c["gen_ai.usage.output_tokens"] for c in calls] == [10, 20, 30]
-            assert all(int(s["endTimeUnixNano"]) > int(s["startTimeUnixNano"]) for s in spans)
+            took = [int(s["endTimeUnixNano"]) - int(s["startTimeUnixNano"]) for s in spans]
+            assert all(
+                # The times of a provider are in milliseconds (ADR 0240).
+                ns >= 0 if s["name"] == tracing.ACTION else ns > 0
+                for s, ns in zip(spans, took, strict=True)
+            )
             # Reading needs the artifact channel, which this provider has not:
             # the tool fails, the model goes on and the run succeeds.
             failed = [s for s in spans if s["attributes"]["papaia.outcome"] != "ok"]
@@ -524,14 +546,13 @@ def test_tel_06_names_given_by_one_person_alone_do_not_leave_flow(
     dsn: str,  # noqa: F811
     tmp_path: Path,
     evaluator: Evaluator,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> None:
         # State steps keep their values in the schema of flow-api.
         await reset_api(dsn)
         async with rig(dsn, tmp_path, evaluator) as r:
             t = traced(r, private=True)
-            await _files(t, tmp_path, monkeypatch)
+            await _files(t, tmp_path)
             run_id = await r.start(FLOW, EVENT)
             worker = await t.worker(local=models())
             assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
@@ -557,7 +578,7 @@ def test_tel_02_without_an_endpoint_a_claim_says_nothing_new(
             assert trace_runs(quiet, access, "dev", r.env.layer, r.protocol) is None
             assert r.protocol.traces is None
             assert r.env.layer.on_finished is None
-            assert r.env.layer.own_traces is False
+            assert r.env.layer.own_traces is None
             text = definition("- {id: say, type: notify@1, to: {groups: [r]}, text: x}")
             start = r.interp.run_start(r.interp.load(text), EVENT, trigger="manual")
             start = dataclasses.replace(start, traceparent=CALLER)
@@ -580,6 +601,7 @@ def test_tel_03_flow_control_traces_runs_with_an_endpoint(
     its next claim, and the trace of its event never leaves Flow."""
 
     async def body() -> None:
+        await reset_api(dsn)
         async with rig(dsn, tmp_path, evaluator) as r:
             con = await r.env.pool.acquire()
             try:
@@ -603,9 +625,12 @@ def test_tel_03_flow_control_traces_runs_with_an_endpoint(
             async def notify(_call: dict[str, Any]) -> StepResult:
                 return StepResult(Outcome.OK, {})
 
-            tel = Telemetry("flow-worker", Metrics(), tracing.Tracer("flow-worker", exporter))
+            sending = tracing.OtlpExporter(collector.http, "https://collector:4318")
+            tel = Telemetry("flow-worker", Metrics(), tracing.Tracer("flow-worker", sending))
             worker = await r.worker(local={"notify": notify}, telemetry=tel)
             assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            # The worker asks flow-control for the modes before it sends.
+            await tel.tracer.flush()
             stop = asyncio.Event()
             stop.set()
             await traces.collect()
@@ -617,7 +642,6 @@ def test_tel_03_flow_control_traces_runs_with_an_endpoint(
     run(body())
 
 
-@pytest.mark.parametrize("provider_on", [False, True])
 @pytest.mark.parametrize("worker_on", [False, True])
 @pytest.mark.parametrize("control_on", [False, True])
 def test_tel_06_the_trace_of_a_caller_stays_inside_whoever_exports(  # noqa: PLR0913, PLR0917
@@ -627,7 +651,6 @@ def test_tel_06_the_trace_of_a_caller_stays_inside_whoever_exports(  # noqa: PLR
     monkeypatch: pytest.MonkeyPatch,
     control_on: bool,
     worker_on: bool,
-    provider_on: bool,
 ) -> None:
     """The processes read the endpoint one by one, at a restart or when a file
     of the collector is repaired: only the run's own trace may leave, and each
@@ -635,14 +658,14 @@ def test_tel_06_the_trace_of_a_caller_stays_inside_whoever_exports(  # noqa: PLR
     headers: list[dict[bytes, bytes]] = []
 
     async def body() -> None:
+        await reset_api(dsn)
         async with rig(dsn, tmp_path, evaluator) as r:
             collector = Collector()
-            exporter = tracing.OtlpExporter(collector.http, "https://collector:4318")
 
             def tracer(service: str, on: bool) -> tracing.Tracer:
+                exporter = tracing.OtlpExporter(collector.http, "https://collector:4318")
                 return tracing.Tracer(service, exporter if on else None)
 
-            monkeypatch.setattr(TELEMETRY, "tracer", tracer("flow-provider", provider_on))
             root = tmp_path / "share"
             root.mkdir()
             app = files.create_app(root)
@@ -671,20 +694,20 @@ def test_tel_06_the_trace_of_a_caller_stays_inside_whoever_exports(  # noqa: PLR
             assert await r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
             if traces is not None:
                 await traces.collect()
-            await exporter.flush()
+            await telemetry.tracer.flush()
+            await tel.tracer.flush()
 
             assert CALLER.split("-")[1] not in collector.text
             spans = conforming(collector.bodies)
             expected = [
                 *(["flow.run"] if control_on else []),
                 *(["flow.step"] if control_on and worker_on else []),
-                *(["flow.provider.action"] if control_on and provider_on else []),
+                *(["flow.provider.action"] if control_on and worker_on else []),
             ]
             assert [s["name"] for s in spans] == expected
             known = {s["spanId"] for s in spans}
             assert all(s["parentSpanId"] in known for s in spans[1:])
             (sent,) = headers
-            assert (b"x-papaia-flow-own-trace" in sent) is control_on
             if not control_on and not worker_on:
                 # As before (ADR 0081): the provider gets the trace of the run.
                 assert CALLER.split("-")[1] in sent[b"traceparent"].decode()
@@ -778,6 +801,8 @@ class Control:
     async def post(self, path: str, body: dict[str, Any], limit_s: float = 10.0) -> Any:
         if path == "report":
             self.reports.append(body)
+        if path == "trace-modes":
+            return {"modes": {str(run): "quality" for run in body["runs"]}}
         return {"status": self.heartbeat} if path == "heartbeat" else None
 
 

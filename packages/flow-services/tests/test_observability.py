@@ -237,13 +237,9 @@ def test_every_process_has_the_freeze_gauge() -> None:
 
 def test_the_provider_host_serves_the_sdk_registry(tmp_path: Path) -> None:
     env = {"FLOW_METRICS_PORT": "9464", "FLOW_METRICS_TOKEN_FILE": str(_token(tmp_path))}
-    before = TELEMETRY.tracer
-    try:
-        tel = provider_telemetry(env)
-        assert tel.registry is TELEMETRY.registry
-        assert "flow_provider_actions_total" in tel.registry.metrics
-        assert "flow_freeze_seconds" in tel.registry.metrics
-        assert TELEMETRY.tracer is tel.tracer
-        assert tel.tracer.service == "flow-provider"  # whichever provider it is
-    finally:
-        TELEMETRY.tracer = before
+    # A provider sends no spans, also with an endpoint (ADR 0240).
+    tel = provider_telemetry({**env, tracing.ENV_ENDPOINT: "https://otel:4318"})
+    assert tel.tracer.exporter is None
+    assert tel.registry is TELEMETRY.registry
+    assert "flow_provider_actions_total" in tel.registry.metrics
+    assert "flow_freeze_seconds" in tel.registry.metrics

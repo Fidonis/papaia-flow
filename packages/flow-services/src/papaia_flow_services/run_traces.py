@@ -40,6 +40,7 @@ from papaia_flow_interpreter.planner import base_type
 from papaia_flow_interpreter.tool_rounds import calls_of
 from papaia_flow_services import trace_codes
 from papaia_flow_services.capability_approval import hashes
+from papaia_flow_services.trace_modes import TraceModes
 
 log = logging.getLogger("papaia.flow.traces")
 
@@ -111,6 +112,8 @@ def registered(target: Target | None, step_type: str) -> dict[str, str]:
 class RunTraces:
     tracer: tracing.Tracer
     layer: EndingLayer
+    # Which runs may leave something at the collector (ADR 0240).
+    modes: TraceModes
     # Whether at most one person reaches a folder (``AccessStore.unshared``).
     private: Callable[[str], Awaitable[bool]]
     # Whether the installation has a route for a model; a step may render the
@@ -183,7 +186,7 @@ class RunTraces:
         if ending is None or root is None:
             return
         start, end = _ns(ending.started_at), _ns(ending.finished_at)
-        span = tracing.Span(tracing.RUN, root, "", tracing.INTERNAL, start, end)
+        span = tracing.Span(tracing.RUN, root, "", tracing.INTERNAL, start, end, run=run_id)
         own = await self._own(ending.folder)
         span.set("flow.workflow", tracing.OTHER if own else ending.workflow)
         span.end(*trace_codes.of_run(ending))
@@ -202,6 +205,7 @@ class RunTraces:
             tracing.INTERNAL,
             done.start_ns,
             done.end_ns,
+            run=claim.run_id,
         )
         span.set("flow.workflow", names["workflow"])
         span.set("flow.step_id", names["step_id"])

@@ -16,6 +16,9 @@ superseded_by: null
 # ADR 0237: With a collector a run is one trace of its own, after the trace contract
 
 > Amends ADR 0081, decisions 1 and 5, and ADR 0098, decision 2.
+>
+> Amended by ADR 0240 on 2027-01-01: a run can be switched off, and the
+> worker sends the span of a provider's action, so providers hold no secret.
 
 ## Context
 
@@ -44,12 +47,9 @@ optional: an installation without it must behave as before.
    trace id that left Flow.
 3. **The trace of a caller or event never leaves Flow.** flow-control marks a
    claim whose trace is the run's own. A worker with an endpoint sends and
-   passes on no other trace. To a provider it marks the trace with the header
-   `x-papaia-flow-own-trace: 1`; without that header, also from an older
-   worker, a provider exports nothing. So the trace of a caller stays inside
-   while the endpoint is set for some processes only, as during a restart.
-   Without an
-   endpoint the header is not sent.
+   passes on no other trace. Providers send nothing (ADR 0240). So the trace of
+   a caller stays inside while the endpoint is set for some processes only, as
+   during a restart.
 4. **Spans.**
 
    | Span | Sent by | When |
@@ -58,7 +58,7 @@ optional: an installation without it must behave as before.
    | `flow.step` | worker, or flow-control for a step it executes itself | per attempt, also of a compensation |
    | `chat` | worker, below the step | per model call, so per round of `llm.tools@1` |
    | `execute_tool` | worker, below the step | per call of a tool a model asked for |
-   | `flow.provider.action` | provider | inside the provider |
+   | `flow.provider.action` | worker, as `flow-provider` (ADR 0240) | per call of a provider's action |
 
    A step that is itself the call of one action carries the `execute_tool`
    fields and has no span of that name. HTTP requests are no spans any more;
@@ -115,7 +115,7 @@ against both.
   correlation id (ADR 0132) still connects them inside Flow.
 - Flow keeps the trace id with the run, and the page of the run shows it to
   those who may open it. A trace is therefore pseudonymous, not anonymous.
-- flow-control, the worker and the providers share the one secret of Flow.
+- flow-control and the worker share the one secret of Flow.
   Whoever holds it can send any span of Flow. It serves the intake of traces
   only; ratings and deletions get secrets of their own.
 - **Backup and restore.** Migration `0026` of the engine only adds an empty
@@ -125,8 +125,7 @@ against both.
   same trace again, so a run that had ended meanwhile gets a second root span
   with the same id.
 - **Switching off.** A run that got a trace of its own keeps it after the
-  endpoint is removed: its page shows that one, and its steps pass it to the
-  providers. If it ends without an endpoint, its `flow.run` is never sent, and the
+  endpoint is removed, and its page shows that one. If it ends without an endpoint, its `flow.run` is never sent, and the
   trace at the collector stays without a root.
 - **Compensation.** flow-control gives no token for an `mcp@1` step of a
   compensation whose target is outside `allow`. The worker refused the call
@@ -135,9 +134,7 @@ against both.
   the one of the start, if the run has one.
 - Traces are no evidence. A process that dies loses the spans of its last
   seconds, and a worker that dies never sends the attempt it was in.
-- Not covered: providers on the back channel get no trace, so their action has
-  no span of its own (the step has). Approvals and waiting times are not
-  spans. A call the walk refuses before it is made (a tool that was not
+- Not covered: approvals and waiting times are not spans. A call the walk refuses before it is made (a tool that was not
   offered, arguments that do not fit, a call not approved) is none either.
 
 ## Alternatives considered

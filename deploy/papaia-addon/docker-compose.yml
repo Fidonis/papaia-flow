@@ -33,9 +33,10 @@ x-hardened: &hardened
 
 # Span export of a process (OP-29, ADR 0081): off until the operator names an
 # https collector; the CA file lies under $PAPAIA_CONFIG_DIR/certs (/certs).
-# flow-pki-init writes PAPAIA_FLOW_OTLP_SECRET into the directory of every
-# service that sends spans (x-otlp-sender, ADR 0237), and an empty file without
-# a secret; a file that is missing switches the export off.
+# Only flow-control and flow-worker send spans, also those of the actions of
+# providers (x-otlp-sender, ADR 0240). flow-pki-init writes
+# PAPAIA_FLOW_OTLP_SECRET into their directories, and an empty file without a
+# secret; a file that is missing switches the export off (ADR 0237).
 # The bundle brings no collector of its own (ADR 0098, CORE-P02).
 #
 # Suite PKI (ADR 0128, contract papaia.platform-pki/1): with PAPAIA_PKI_DIR set,
@@ -114,7 +115,7 @@ services:
 
   flow-pki-init:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     restart: "no"
     user: "0:0"
     # Writes keys and hands directories to uid 10001.
@@ -282,7 +283,7 @@ services:
 
   flow-control:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-control"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -585,7 +586,7 @@ services:
 
   flow-api:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-api"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -727,7 +728,7 @@ services:
 
   flow-ingress:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-ingress"]
     stop_grace_period: 30s  # not ready, then drain (ADR 0110)
     depends_on:
@@ -812,7 +813,7 @@ services:
   # Workers have no database connection (B-04).
   flow-worker:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-worker"]
     stop_grace_period: 15m  # drain (OP-20, GW-21)
     depends_on:
@@ -860,7 +861,7 @@ services:
 
   flow-poller:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-poller"]
     depends_on:
       flow-control:
@@ -889,13 +890,13 @@ services:
 
   provider-files:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -914,7 +915,6 @@ services:
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-files}}
       - flow-files:/data
-      - *local-ca
     networks:
       flow-p-files: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.21.21"}
     deploy:
@@ -926,13 +926,13 @@ services:
 
   provider-schedule:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -947,7 +947,6 @@ services:
       FLOW_SIGNING_SECRET: /run/flow/signing.secret
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-schedule}}
-      - *local-ca
     networks: [flow-p-schedule]
     deploy:
       resources: {limits: {memory: 128m}}
@@ -968,7 +967,7 @@ services:
   # doctor's probe; flow-api's way in is on that network already.
   flow-module-relay:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-module-relay"]
     depends_on:
       flow-pki-init:
@@ -1020,13 +1019,13 @@ services:
   # artifacts (a mail attachment) are fetched from flow-ingress (ADR 0096).
   provider-docs:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1057,13 +1056,13 @@ services:
   # the password is redeemed at flow-ingress.
   provider-mail:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1081,7 +1080,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-mail}}
-      - *local-ca
     networks:
       flow-p-mail: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.30.21"}
     deploy:
@@ -1099,13 +1097,13 @@ services:
   # the relay flow-notice-out and never through the proxy.
   provider-http:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1144,13 +1142,13 @@ services:
   # flow-egress and the exit of the platform (ADR 0131, ADR 0199).
   provider-soap:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1167,7 +1165,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-soap}}
-      - *local-ca
     networks:
       flow-p-soap: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.25.21"}
     deploy:
@@ -1184,13 +1181,13 @@ services:
   # the core's proxy ends TLS (ADR 0200).
   provider-webhook:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       FLOW_PROVIDER: webhook
@@ -1206,7 +1203,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-webhook}}
-      - *local-ca
     networks:
       flow-p-webhook: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.32.21"}
       flow-webhook-in: {}
@@ -1224,7 +1220,7 @@ services:
   # kritis, refused without it there. It holds no secret.
   flow-hook-relay:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-hook-relay"]
     depends_on:
       provider-webhook:
@@ -1252,13 +1248,13 @@ services:
   # flow-egress and the exit of the platform (ADR 0131, ADR 0199).
   provider-sql:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus on the provider's one network (ADR 0098).
@@ -1276,7 +1272,6 @@ services:
       NO_PROXY: flow-ingress
     volumes:
       - {type: volume, source: flow-pki, target: /run/flow, read_only: true, volume: {subpath: provider-sql}}
-      - *local-ca
     networks:
       flow-p-sql: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.27.21"}
     deploy:
@@ -1312,13 +1307,13 @@ services:
   provider-link:
     <<: *hardened
     profiles: [flow-link]
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-provider-host"]
     depends_on:
       flow-pki-init:
         condition: service_completed_successfully
     environment:
-      <<: [*otlp, *otlp-sender, *mode]
+      <<: *mode
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       FLOW_PROVIDER: link
@@ -1355,7 +1350,6 @@ services:
         read_only: true
       # The bundle of the suite PKI (certificates only), nothing else of it.
       - ${PAPAIA_PKI_DIR:-./pki}/ca-bundle.crt:/etc/papaia-flow/ca-bundle.crt:ro
-      - *local-ca
     networks:
       flow-p-link: {ipv4_address: "${PAPAIA_FLOW_SUBNET_BASE:-10.231}.61.21"}
     deploy:
@@ -1369,7 +1363,7 @@ services:
 
   flow-egress:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     command: ["flow-egress", "/etc/flow/egress.json", "/var/lib/flow/egress/targets.json"]
     environment:
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
@@ -1447,7 +1441,7 @@ services:
 
   flow-doctor:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     profiles: [actions]
     restart: "no"
     # The diagnosis of the bundle (FLO-44-A2): the catalog and the halt
@@ -1488,7 +1482,7 @@ services:
   # session. No depends_on: a stopped database stays stopped (FLO-20-A2).
   flow-smoke:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     profiles: [actions]
     restart: "no"
     user: "10002:10002"
@@ -1526,7 +1520,7 @@ services:
   # writes the public half to a directory of its own.
   flow-federation-key:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     profiles: [actions]
     restart: "no"
     depends_on:
@@ -1550,7 +1544,7 @@ services:
   # read by nobody: the command stops before it opens it.
   flow-provider-enrol:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     profiles: [actions]
     restart: "no"
     depends_on:
@@ -1603,7 +1597,7 @@ services:
   # of Flow starts. Not offered by `addon run`.
   flow-lifecycle:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     entrypoint: ["flow-lifecycle"]
     command: ["journal"]
     depends_on: *flow-ready
@@ -1653,7 +1647,7 @@ services:
   # writes the delegation key, which flow-control reads.
   flow-post-restore:
     <<: *hardened
-    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:573fe2382a3af66977ab807054e0940768e6f4e21335f6181c3818ad9036c1f6}
+    image: ${PAPAIA_FLOW_IMAGE:-ghcr.io/fidonis/papaia-flow:0.3.0@sha256:18f1c8cf8e5441df242699c67aba45d3e2eaff0c698d6ec52e1f02eafcdfd0b9}
     profiles: [actions]
     restart: "no"
     entrypoint: ["flow-lifecycle"]

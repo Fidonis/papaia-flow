@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 import pytest
 from tls_support import Pki
-from trace_contract_support import Collector, conforming
+from trace_contract_support import Collector, conforming, quality
 
 from papaia_flow_contract import tracing as t
 
@@ -67,7 +67,7 @@ def test_continue_or_start() -> None:
 
 
 def _tracer(collector: Collector, **kw: Any) -> t.Tracer:
-    exporter = t.OtlpExporter(collector.http, "https://otel.example.org:4318", **kw)
+    exporter = t.OtlpExporter(collector.http, "https://otel.example.org:4318", modes=quality, **kw)
     return t.Tracer("flow-worker", exporter)
 
 
@@ -194,6 +194,7 @@ def test_the_export_trusts_the_configured_ca_and_no_proxy(
         with tracer.span(t.STEP, PARENT):
             pass
         assert tracer.exporter is not None
+        tracer.exporter.modes = quality
         try:
             return await tracer.flush()
         finally:
@@ -252,6 +253,7 @@ def test_the_secret_signs_in_and_is_never_logged(
         }
         tracer = t.from_env(env, "flow-worker")
         assert tracer.exporter is not None
+        tracer.exporter.modes = quality
         with tracer.span(t.STEP, PARENT):
             pass
         assert await tracer.flush() == 0
@@ -349,7 +351,7 @@ def test_a_refused_batch_is_lost_and_the_next_one_is_sent(status: int) -> None:
     http = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda _request: httpx.Response(answers.pop(0)))
     )
-    tracer = t.Tracer("flow-worker", t.OtlpExporter(http, "https://otel:4318"))
+    tracer = t.Tracer("flow-worker", t.OtlpExporter(http, "https://otel:4318", modes=quality))
     for sent in (0, 1):
         with tracer.span(t.STEP, PARENT):
             pass
@@ -372,7 +374,7 @@ def test_an_unreachable_collector_loses_the_batch_but_not_the_process() -> None:
         raise httpx.ConnectError("down")
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(down))
-    tracer = t.Tracer("flow-api", t.OtlpExporter(http, "https://otel:4318"))
+    tracer = t.Tracer("flow-api", t.OtlpExporter(http, "https://otel:4318", modes=quality))
     with tracer.span(t.STEP, PARENT):
         pass
     assert asyncio.run(tracer.flush()) == 0

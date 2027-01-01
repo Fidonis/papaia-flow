@@ -163,4 +163,6 @@ target. The spec lists OpenTelemetry under Apache-2.0 as allowed (part 4,
 the collector, which flow-pki-init writes from `PAPAIA_FLOW_OTLP_SECRET`. An
 endpoint with a user, a query or a fragment is not used (ADR 0237). An
 endpoint, CA or secret file that is not usable switches the export off instead
-of refusing the start. Every provider reports as the service `flow-provider`.
+of refusing the start. Since ADR 0240 only flow-control and the workers send
+spans; providers get none of these settings. The worker reports the action of a
+provider as the service `flow-provider`.
