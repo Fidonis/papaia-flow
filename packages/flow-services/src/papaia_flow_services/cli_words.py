@@ -8,7 +8,7 @@ without control characters, so no text can hide a line or draw one of its own.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -168,9 +168,17 @@ _CLASSES = {
 }
 
 
-def say(lang: str, key: str, **values: object) -> str:
-    german, english = _TEXTS[key]
-    return (german if lang == "de" else english).format(**values)
+def speaker(texts: Mapping[str, tuple[str, str]]) -> Callable[..., str]:
+    """``say(lang, key, **values)`` over ``texts`` (German, English)."""
+
+    def spoken(lang: str, key: str, **values: object) -> str:
+        german, english = texts[key]
+        return (german if lang == "de" else english).format(**values)
+
+    return spoken
+
+
+say = speaker(_TEXTS)
 
 
 TEXT_MAX = 200

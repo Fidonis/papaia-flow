@@ -161,6 +161,7 @@ COMMAND_ID = re.compile(r"^[0-9a-f]{64}$")
 UNSTORED = frozenset(
     {
         "subject_export",
+        "subject_overview",
         "export_bundle",
         "redeem_trial_code",
         "end_trial",
@@ -220,6 +221,7 @@ GOVERNED: dict[str, tuple[str, str, Callable[[dict[str, Any]], object]]] = {
         lambda a: a["request"]["kind"],
     ),
     "subject_export": ("subject_request.exported", "subject_request", lambda a: a["request"]),
+    "subject_overview": ("subject_request.viewed", "subject_request", lambda a: a["request"]),
     # The request is chained by LlmControl.request with the evaluation id,
     # a judging request by LlmControl.judge.
     # A definition leaves the installation as a signed bundle (ADR 0114).
@@ -436,6 +438,7 @@ class LocalControl:
             "kill_switch": self.kill_switch,
             "subject_request": self.subject_request,
             "subject_export": self.subject_export,
+            "subject_overview": self.subject_overview,
             "signal": self.signal,
             "export_bundle": self.export_bundle,
             "propose_publisher": self.propose_publisher,
@@ -1729,7 +1732,11 @@ class LocalControl:
         if self.pseudonyms is None:
             raise _error("FLOW-SUBJECT-NOT-CONFIGURED")
         return subject_rights.SubjectRights(
-            self.pool, self.layer, self.pseudonyms, self.evidence_retention
+            self.pool,
+            self.layer,
+            self.pseudonyms,
+            self.evidence_retention,
+            self.me_periods.runs,
         )
 
     async def subject_request(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -1740,7 +1747,15 @@ class LocalControl:
 
     async def subject_export(self, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            return await self._subjects().export(int(args["request"]))
+            return await self._subjects().export(
+                int(args["request"]), before=args.get("before"), limit=int(args["limit"])
+            )
+        except subject_rights.SubjectRequestError as exc:
+            raise _error(exc.code, exc.detail) from exc
+
+    async def subject_overview(self, args: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return await self._subjects().overview(int(args["request"]), args.get("before"))
         except subject_rights.SubjectRequestError as exc:
             raise _error(exc.code, exc.detail) from exc
 

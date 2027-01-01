@@ -818,7 +818,12 @@ class ExecutionLayer(Protocol):
     # -- data-subject rights and retention (DS-09, DS-02; ADR 0087, 0088) ----------
 
     async def find_runs(
-        self, *, started_by: str | None = None, values: tuple[str, ...] = (), limit: int = 500
+        self,
+        *,
+        started_by: str | None = None,
+        values: tuple[str, ...] = (),
+        limit: int = 500,
+        before: int | None = None,
     ) -> list[RunSummary]: ...
 
     async def erase_run(self, run_id: int, *, actor: str, reason: str) -> bool: ...

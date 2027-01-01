@@ -72,6 +72,18 @@ def test_a_deletion_after_the_backup_stays_deleted_after_the_restore(
             configure(r)
             await r.apply(QUICK)
             about = await _finished(r, {"customer": {"mail": MARKER}})
+            names = (
+                "INSERT INTO flow_directory.persons (person_id, external_id, user_name, active,"
+                " source, display_name) VALUES ($1, $1, 'ada', false, 'idp', 'Ada Muster')"
+                " ON CONFLICT (person_id) DO UPDATE SET user_name = 'ada',"
+                " display_name = 'Ada Muster', forgotten_at = NULL"
+            )
+            draft = (
+                "INSERT INTO flow_api.draft_scratch (workflow, person, definition)"
+                " VALUES ('meter', $1, 'draft')"
+            )
+            await r.env.pool.execute(names, ADA)
+            await r.env.pool.execute(draft, ADA)
             # The backup is taken here: nothing of the journal applied yet.
             erased = await r.http.post(
                 "/api/v1/data-subjects/requests",
@@ -97,6 +109,9 @@ def test_a_deletion_after_the_backup_stays_deleted_after_the_restore(
             await restore_payload(r.env, about, {"customer": {"mail": MARKER}})
             await r.env.pool.execute("DELETE FROM flow_api.erasure_applied")
             assert (await r.env.layer.run(about)).input is not None
+            # So are the name in the directory and the unsaved draft.
+            await r.env.pool.execute(names, ADA)
+            await r.env.pool.execute(draft, ADA)
 
             recorder = erasure_journal.from_env(journal)
             assert recorder is not None
@@ -113,6 +128,12 @@ def test_a_deletion_after_the_backup_stays_deleted_after_the_restore(
             assert (done.applied, done.last_seq) == (2, 2)
             assert done.by_kind == {"erase": 1, "erase_subject": 1}
             assert (await r.env.layer.run(about)).input is None
+            known = await r.env.pool.fetchrow(
+                "SELECT * FROM flow_directory.persons WHERE person_id = $1", ADA
+            )
+            assert (known["user_name"], known["display_name"]) == (ADA, None)
+            assert known["forgotten_at"] is not None
+            assert not await r.env.pool.fetch("SELECT 1 FROM flow_api.draft_scratch")
             # Neither the payload nor a step of the run names the marker.
             dump = repr(await r.env.layer.run(about))
             assert MARKER not in dump

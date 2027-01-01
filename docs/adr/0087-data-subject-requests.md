@@ -172,3 +172,47 @@ and erasure are proposed to the suite in `docs/upstream/suite-p03-data-subject-r
   ADR 0069 (`person_id`), ADR 0088 (retention purge)
 - Review panel roadmap item 18; client decision C1
 - GDPR Art. 5, 12, 15, 17, 18, 24, 32
+
+## Amendment: commands for the officer, and names leave the directory
+
+1. **Commands.** `flow person export` and `flow person erase` use this interface;
+   section 1 is unchanged, only the designated officer may. Each files an
+   access request first. `GET /data-subjects/requests/{request}/overview`
+   answers from it, on every call and never stored: who the person is, counts
+   per kind, the runs by id, state entries by workflow and key, the periods, and
+   the folders in which nobody else who is active has the role owner. No
+   payload. Each call is on the chain as `subject_request.viewed`.
+2. **An erasure of a person** names the runs they started; a run of another
+   that holds an identifier is erased only when the officer names it, and so is
+   a state entry under another key. The command takes a number or a key only if
+   the search found it for this person, and shows all of them before it asks:
+   a mistyped one erases nothing. With
+   `skip_active` runs that have not ended are left out and named (`not_ended`)
+   instead of refusing the whole request.
+3. **Nothing is cut silently.** Runs come page by page (`next_before`). The
+   other parts of the export hold up to 10,000 rows, and `truncated` names a
+   longer one. The export also holds shares, rights of use, rights of service
+   accounts, workflows the person is the deputy of, unsaved drafts and the
+   entry of the directory.
+4. **Names leave the directory** (ADR 0061). The entry of a person was kept for
+   ever, with user name and display name, also after the account was deleted.
+   Now the reconciliation takes both, and the mail address, from a person the
+   identity provider no longer lists: in the round after the lock took effect,
+   so an account missing in one answer alone keeps its name. An answer
+   without any person is refused while the directory has active ones, and the
+   directory is reported as failing; before, it locked everyone. When more
+   accounts went within seven days than are active, the answer may be short:
+   they are locked as before, their names stay until the seven days are over,
+   and every round warns. The id stays with `active = false`:
+   without the entry a token that is still valid would meet an unknown person
+   instead of a locked one. A person listed again is named again.
+   An erasure does the same at once and marks the entry (`forgotten_at`): from
+   the lock of the account on, the reconciliation takes no name, address, group
+   or role from the source any more. While the account is active it does, since
+   the person works with Flow; the command says so. Approval evidence holds ids
+   and no names, and is pseudonymised as before. A replay of the erasure journal
+   forgets the names and the unsaved drafts again.
+5. **The last owner of a folder** is no reason to refuse an erasure. Rights are
+   records of the access control (section 7) and are not taken away by it, so
+   no rule about owners is broken, and a right under Art. 17 cannot wait for an
+   organisational task. The command warns before and names the folder after.

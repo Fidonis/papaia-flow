@@ -36,8 +36,9 @@ replaying):
 ``delegation:<uuid>``       ``revoke``       the delegation ends without material
                                              and the person's runs halt
 ``notifications``           ``erase_subject`` the deliveries to the person
-``person``                  ``erase_subject`` deliveries, address, preferences and
-                                             the rate bucket of the person
+``person``                  ``erase_subject`` deliveries, address, preferences, the
+                                             rate bucket and the unsaved drafts of the
+                                             person, and their names in the directory
 ==========================  ===============  =====================================
 
 Configuration of the journal service and of the action (all three or none):

@@ -46,12 +46,15 @@ from papaia_flow_engine.interface import (
     RunNotFoundError,
 )
 from papaia_flow_services import (
+    directory,
     erasure,
     erasure_journal,
     governance,
     limits,
     notifications,
+    person_data,
     person_settings,
+    retention,
 )
 from papaia_flow_services import evidence as evidence_lifecycle
 
@@ -61,6 +64,8 @@ RUNS_MAX = 500
 STATE_MAX = 100
 TEXT_MAX = 200
 LIST_MAX = 1000
+# Rows per part of the export for the officer; a longer part is named in it.
+EXPORT_MAX = 10_000
 EXPORT_FORMAT = "papaia-flow-subject-export/1"
 # Texts of the own rows the self-service export leaves out (ADR 0124): they
 # were written for a run or by others, under rights of that time, and may
@@ -120,6 +125,8 @@ class Request:
     identifiers: tuple[str, ...] = ()
     run_ids: tuple[int, ...] = ()
     state_entries: tuple[tuple[str, str], ...] = ()
+    # Erase what has ended and name the rest, instead of refusing all of it.
+    skip_active: bool = False
 
     @property
     def values(self) -> tuple[str, ...]:
@@ -173,6 +180,9 @@ def parse(body: Mapping[str, Any]) -> Request:
         entries.append(
             (_text(entry.get("workflow"), "workflow", True), _text(entry.get("key"), "key", True))
         )
+    skip = body.get("skip_active", False)
+    if not isinstance(skip, bool) or (skip and kind != "erasure"):
+        raise _invalid("skip_active is true or false, for an erasure")
     req = Request(
         kind,
         _text(body.get("reference"), "reference", True),
@@ -180,6 +190,7 @@ def parse(body: Mapping[str, Any]) -> Request:
         tuple(dict.fromkeys(identifiers)),
         tuple(dict.fromkeys(runs)),
         tuple(dict.fromkeys(entries)),
+        skip,
     )
     if kind == "access" and not req.values:
         raise _invalid("an access request names the person or an identifier")
@@ -211,6 +222,7 @@ class SubjectRights:
     evidence_retention: evidence_lifecycle.Retention = field(
         default_factory=evidence_lifecycle.Retention
     )
+    run_retention: retention.RunRetention = field(default_factory=retention.RunRetention)
 
     # -- requests -----------------------------------------------------------------------
 
@@ -230,9 +242,10 @@ class SubjectRights:
                 "result": result,
             }
         if req.kind == "erasure":
-            ids = await self._finished_with_descendants(req.run_ids)
+            ids, waiting = await self._ended(req)
             request_id = await self._record(req, actor, {})
             result = await self._erase(req, ids, request_id, actor)
+            result["not_ended"] = waiting
         else:
             on = req.kind == "restriction"
             await self._check_restrictable(req.run_ids, on)
@@ -272,13 +285,40 @@ class SubjectRights:
         except RunNotFoundError as exc:
             raise SubjectRequestError("FLOW-API-NOT-FOUND", f"run {run_id}") from exc
 
+    async def _ended(self, req: Request) -> tuple[list[int], list[int]]:
+        """The runs to erase, and with ``skip_active`` the named ones that
+        have not ended or whose chunk or subflow run has not."""
+        if not req.skip_active:
+            return await self._finished_with_descendants(req.run_ids), []
+        ids: list[int] = []
+        waiting: list[int] = []
+        for run_id in req.run_ids:
+            try:
+                ids += await self._finished_with_descendants((run_id,))
+            except SubjectRequestError as exc:
+                if exc.code == "FLOW-SUBJECT-RUN-ACTIVE":
+                    waiting.append(run_id)
+                elif exc.code != "FLOW-API-NOT-FOUND":
+                    raise
+                # Else gone since it was found, with its retention.
+        return list(dict.fromkeys(ids)), waiting
+
     async def _finished_with_descendants(self, run_ids: tuple[int, ...]) -> list[int]:
-        """The named runs and their chunk and subflow runs; all must have ended."""
+        """The named runs and their chunk and subflow runs; all must have
+        ended. A chunk or subflow run that is gone with its own retention is
+        passed over; a named run that is gone is not found."""
         seen: list[int] = []
+        ended: dict[int, bool] = {}
         todo = list(run_ids)
         while todo:
             run_id = todo.pop(0)
             if run_id in seen:
+                continue
+            try:
+                ended[run_id] = (await self._view(run_id)).finished
+            except SubjectRequestError:
+                if run_id in run_ids:
+                    raise
                 continue
             seen.append(run_id)
             rows = await self.pool.fetch(
@@ -289,7 +329,7 @@ class SubjectRights:
                 run_id,
             )
             todo.extend(int(r["child_run"]) for r in rows)
-        active = [r for r in seen if not (await self._view(r)).finished]
+        active = [r for r in seen if not ended[r]]
         if active:
             raise SubjectRequestError(
                 "FLOW-SUBJECT-RUN-ACTIVE", f"runs {active} have not ended", runs=active
@@ -353,7 +393,7 @@ class SubjectRights:
                     actor=actor,
                     detail={"request": request_id, "key_hash": key_hash(key)},
                 )
-        done, kept, buckets = 0, 0, 0
+        done, kept, buckets, drafts = 0, 0, 0, 0
         if req.person_id:
             async with self.pool.acquire() as con, con.transaction():
                 await erasure_journal.record(
@@ -363,6 +403,8 @@ class SubjectRights:
                     sub=req.person_id,
                     reason="art17",
                 )
+                drafts = await person_data.erase_drafts(con, req.person_id)
+                await directory.forget(con, req.person_id)
             # The bucket of the rate limit: when the person called last (ADR 0117).
             buckets = await limits.erase_person(self.pool, req.person_id)
             done, kept = await evidence_lifecycle.pseudonymise_person(
@@ -379,12 +421,61 @@ class SubjectRights:
             "evidence_pseudonymised": done,
             "evidence_within_duty": kept,
             "rate_limit_rows": buckets,
+            "drafts": drafts,
             "retained": RETAINED,
         }
 
-    # -- export (Art. 15) ---------------------------------------------------------------
+    # -- overview of a person -------------------------------------------------------------
 
-    async def export(self, request_id: int) -> dict[str, Any]:
+    async def overview(self, request_id: int, before: int | None = None) -> dict[str, Any]:
+        """What Flow holds for an access request, counted as it is now: who
+        the person is, the runs by id (page by page, ``next_before``), what an
+        erasure leaves and for how long. Built on every call, no payload."""
+        person, values, _row = await self._access_request(request_id)
+        found = await self.layer.find_runs(
+            started_by=person or None, values=values, limit=RUNS_MAX, before=before
+        )
+        out: dict[str, Any] = {
+            "request": request_id,
+            "runs": [
+                {
+                    "run_id": r.run_id,
+                    "workflow": r.workflow,
+                    "state": r.state,
+                    "finished": r.finished,
+                    # Else another person's run that names this one.
+                    "started": bool(person) and r.started_by == person,
+                }
+                for r in found
+            ],
+            "next_before": found[-1].run_id if len(found) >= RUNS_MAX else None,
+        }
+        if before is not None:
+            return out
+        if person:
+            out["person"] = await person_data.account(self.pool, person)
+            out["held"] = await person_data.counts(self.pool, person, self.pseudonyms.of(person))
+            out["sole_owner_of"] = await person_data.sole_owner_of(self.pool, person)
+        # Values kept between runs: by workflow and key, never the value.
+        entries = await self._state_entries(values, EXPORT_MAX + 1)
+        out["state_entries_cut"] = len(entries) > EXPORT_MAX
+        out["state_entries"] = [
+            # Under a value looked for, or under another key that holds it.
+            {"workflow": e["workflow"], "key": e["key"], "own": e["key"] in values}
+            for e in entries[:EXPORT_MAX]
+        ]
+        out["periods"] = {
+            "run_days": self.run_retention.succeeded_days,
+            "failed_run_days": self.run_retention.failed_days,
+            "run_record_days": self.run_retention.metadata_days,
+            "access_log_days": governance.ACCESS_KEEP_DAYS,
+            "evidence_years": self.evidence_retention.plain_years,
+            "request_years": REQUEST_YEARS,
+        }
+        return out
+
+    async def _access_request(self, request_id: int) -> tuple[str, tuple[str, ...], asyncpg.Record]:
+        """Person, search values and row of an access request."""
         row = await self.pool.fetchrow(
             "SELECT kind, reference, person_id, identifiers, requested_at"
             " FROM flow_api.subject_requests WHERE id = $1",
@@ -394,12 +485,27 @@ class SubjectRights:
             raise SubjectRequestError("FLOW-API-NOT-FOUND", f"request {request_id}")
         if row["kind"] != "access":
             raise SubjectRequestError("FLOW-API-CONFLICT", "only an access request has an export")
-        person, identifiers = str(row["person_id"]), tuple(row["identifiers"])
-        values = tuple(dict.fromkeys((*identifiers, *filter(None, [person]))))
+        person = str(row["person_id"])
+        values = tuple(dict.fromkeys((*row["identifiers"], *filter(None, [person]))))
+        return person, values, row
+
+    # -- export (Art. 15) ---------------------------------------------------------------
+
+    async def export(
+        self, request_id: int, *, before: int | None = None, limit: int = RUNS_MAX
+    ) -> dict[str, Any]:
+        """Everything Flow holds for an access request. Runs come page by page:
+        ``next_before`` names the next one, and a page after the first holds
+        runs only. ``truncated`` names every other part that is longer than
+        :data:`EXPORT_MAX` rows: nothing is cut without saying so."""
+        person, values, row = await self._access_request(request_id)
+        identifiers = tuple(row["identifiers"])
+        limit = max(1, min(limit, RUNS_MAX))
+        found = await self.layer.find_runs(
+            started_by=person or None, values=values, limit=limit, before=before
+        )
         runs = []
-        for summary in await self.layer.find_runs(
-            started_by=person or None, values=values, limit=RUNS_MAX
-        ):
+        for summary in found:
             try:
                 view = await self.layer.run(summary.run_id)
                 journal = await self.layer.journal(summary.run_id)
@@ -416,7 +522,12 @@ class SubjectRights:
             "person_id": person,
             "identifiers": list(identifiers),
             "runs": runs,
-            "state_entries": await self._state_entries(values),
+            "next_before": found[-1].run_id if len(found) >= limit else None,
+        }
+        if before is not None:
+            return out
+        out |= {
+            "state_entries": await self._state_entries(values, EXPORT_MAX + 1),
             # By the person (plain or pseudonymised) or by a business key (DS-09).
             "approval_evidence": await self._rows(
                 "SELECT seq, business_key, release_id, workflow, folder, environment, slot,"
@@ -426,11 +537,19 @@ class SubjectRights:
                 " ORDER BY seq LIMIT $3",
                 [person, self.pseudonyms.of(person)] if person else [],
                 list(identifiers),
-                LIST_MAX,
+                EXPORT_MAX + 1,
             ),
         }
         if person:
-            out |= await self._of_person(person)
+            out |= await self._of_person(person, most=EXPORT_MAX + 1)
+            out |= {
+                key: [_plain(r) for r in rows]
+                for key, rows in (await person_data.rows(self.pool, person, EXPORT_MAX + 1)).items()
+            }
+        # Every list was asked for one row more than it may show.
+        long = sorted(k for k, v in out.items() if isinstance(v, list) and len(v) > EXPORT_MAX)
+        out |= {k: out[k][:EXPORT_MAX] for k in long if k != "runs"}
+        out["truncated"] = [k for k in long if k != "runs"]
         out["retention"] = RETAINED
         return out
 
@@ -477,7 +596,7 @@ class SubjectRights:
     async def _rows(self, query: str, *args: Any) -> list[Any]:
         return [_plain(r) for r in await self.pool.fetch(query, *args)]
 
-    async def _state_entries(self, values: tuple[str, ...]) -> list[Any]:
+    async def _state_entries(self, values: tuple[str, ...], most: int) -> list[Any]:
         if not values:
             return []
         return await self._rows(
@@ -487,26 +606,28 @@ class SubjectRights:
             " flow_api.state_entries.value, '$.** ? (@ == $v)', jsonb_build_object('v', v.value)))"
             " ORDER BY workflow, key LIMIT $2",
             list(values),
-            LIST_MAX,
+            most,
         )
 
-    async def _chain_of(self, person: str) -> list[dict[str, Any]]:
+    async def _chain_of(self, person: str, most: int) -> list[dict[str, Any]]:
         """Governance entries naming ``person`` anywhere. The chain has no
         index by person: a full scan, for the officer's request only."""
         rows = await self.pool.fetch(
             "SELECT seq, body FROM flow_gov.chain WHERE jsonb_path_exists(body::jsonb,"
             " '$.** ? (@ == $v)', jsonb_build_object('v', $1::text)) ORDER BY seq LIMIT $2",
             person,
-            LIST_MAX,
+            most,
         )
         return [{"seq": r["seq"], **json.loads(r["body"])} for r in rows]
 
-    async def _of_person(self, person: str, *, chain: bool = True) -> dict[str, Any]:
+    async def _of_person(
+        self, person: str, *, chain: bool = True, most: int = LIST_MAX
+    ) -> dict[str, Any]:
         """The person's own rows; with ``chain`` also the governance entries
         naming them (the self-service export leaves them out, ADR 0124)."""
         out = {
             # JSON-ready like every other part: timestamps as text.
-            **_plain(await notifications.of_person(self.pool, person, LIST_MAX)),
+            **_plain(await notifications.of_person(self.pool, person, most)),
             "rate_limit": await limits.of_person(self.pool, person),
             # The group "Abläufe" of the personal area (ADR 0175).
             "workflow_settings": await person_settings.of_person(self.pool, person),
@@ -516,57 +637,57 @@ class SubjectRights:
                 " FROM flow_api.approval_tasks WHERE started_by = $1 OR $1 = ANY(persons)"
                 " ORDER BY id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
             "approval_votes": await self._rows(
                 "SELECT task_id, person, deputy, outcome, form, comment, decided_at"
                 " FROM flow_api.approval_votes WHERE person = $1 OR deputy = $1"
                 " ORDER BY task_id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
             "delegations": await self._rows(
                 "SELECT id, delegator, delegate, folder, environment, roles, reason, created_by,"
                 " created_at, valid_from, until, ended_at FROM flow_access.delegations"
                 " WHERE delegator = $1 OR delegate = $1 ORDER BY id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
             "handovers": await self._rows(
                 "SELECT id, run_id, from_person, to_person, reason, handed_by, handed_at"
                 " FROM flow_access.run_handovers"
                 " WHERE from_person = $1 OR to_person = $1 OR handed_by = $1 ORDER BY id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
             "bindings": await self._rows(
                 "SELECT id, folder, role, environment, created_at, revoked_at"
                 " FROM flow_access.bindings WHERE kind = 'person' AND subject = $1"
                 " ORDER BY id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
             "designations": await self._rows(
                 "SELECT id, kind, folder, created_at, revoked_at FROM flow_access.designations"
                 " WHERE person = $1 ORDER BY id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
             "access_log": await self._rows(
                 "SELECT at, workflow, run_id, step_id, attempt, run_mode, scope, decision,"
                 " outcome FROM flow_gov.access_log WHERE person = $1 ORDER BY id LIMIT $2",
                 self.pseudonyms.of(person),
-                LIST_MAX,
+                most,
             ),
             "requests": await self._rows(
                 "SELECT id, kind, reference, requested_at, done_at"
                 " FROM flow_api.subject_requests WHERE person_id = $1 ORDER BY id LIMIT $2",
                 person,
-                LIST_MAX,
+                most,
             ),
         }
         if chain:
-            out["governance"] = await self._chain_of(person)
+            out["governance"] = await self._chain_of(person, most)
         return out
 
 

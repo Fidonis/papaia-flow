@@ -130,6 +130,7 @@ from papaia_flow_services.directory import (
     SYNC_DEFAULT_S,
     Directory,
     DirectorySource,
+    NobodyListedError,
     Person,
     ScimKeys,
     listing_failure,
@@ -460,8 +461,12 @@ class ControlLoops:
                 else:
                     self.directory_report.failing(failure)
             else:
-                await self.directory.reconcile(listed)
-                self.directory_report.filled()
+                try:
+                    await self.directory.reconcile(listed)
+                except NobodyListedError as exc:
+                    self.directory_report.failing(listing_failure(exc, self.directory_reader))
+                else:
+                    self.directory_report.filled()
         return await self.directory.apply_locks()
 
     async def run(self, stop: asyncio.Event, tick_s: float = TICK_S) -> None:

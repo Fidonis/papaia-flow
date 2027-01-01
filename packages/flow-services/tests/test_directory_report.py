@@ -22,7 +22,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from papaia_flow_services import control, directory_report
-from papaia_flow_services.directory import KeycloakDirectory, Person
+from papaia_flow_services.directory import KeycloakDirectory, NobodyListedError, Person
 from papaia_flow_services.directory_report import DirectoryReport
 from papaia_flow_services.exchange import ExchangeError, KeycloakExchange, UnknownClientError
 
@@ -222,3 +222,19 @@ def test_without_a_path_only_the_log_is_used(tmp_path: Path) -> None:
     assert DirectoryReport.from_env({"FLOW_DIRECTORY_REPORT": " "}).path is None
     path = tmp_path / "d.json"
     assert DirectoryReport.from_env({"FLOW_DIRECTORY_REPORT": str(path)}).path == path
+
+
+def test_an_answer_without_persons_is_reported_as_failing(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """200 with an empty list while persons are recorded: a fault, not a fact."""
+
+    class Refusing(_Directory):
+        async def reconcile(self, listed: Any) -> Any:
+            raise NobodyListedError("nobody")
+
+    path = tmp_path / "directory.json"
+    loops = _loops(Refusing(), _reader(TOKEN), DirectoryReport(path))
+    _round(loops, 1e9)
+    assert _state(path) == "failing"
+    assert "no person listed" in caplog.text
