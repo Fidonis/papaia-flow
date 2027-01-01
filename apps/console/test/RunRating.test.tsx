@@ -2,6 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Fetch } from "../src/api";
 import { RunRating } from "../src/RunRating";
 
 afterEach(cleanup);
@@ -21,7 +22,7 @@ function api(start: Record<string, unknown> | null, refuse?: number) {
   });
 }
 
-async function shown(fetcher: ReturnType<typeof api>, lang: "de" | "en" = "de") {
+async function shown(fetcher: Fetch, lang: "de" | "en" = "de") {
   let out: ReturnType<typeof render> | undefined;
   await act(async () => {
     out = render(<RunRating lang={lang} runId={7} csrf="c" fetcher={fetcher} />);
@@ -34,6 +35,13 @@ const pressed = (name: string) => screen.getByRole("button", { name }).getAttrib
 describe("the rating of a run", () => {
   it.each([[{ rateable: false }], [null]])("TEL-11 is not there when the run cannot be rated: %o", async (answer) => {
     const { container } = await shown(api(answer));
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("TEL-11 is not there when the result is not the person's to judge (404)", async () => {
+    const fetcher = vi.fn(async () => Response.json({ code: "FLOW-API-NOT-FOUND" }, { status: 404 }));
+    const { container } = await shown(fetcher);
+    expect(fetcher).toHaveBeenCalledOnce();
     expect(container.innerHTML).toBe("");
   });
 

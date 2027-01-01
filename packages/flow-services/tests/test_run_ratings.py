@@ -21,9 +21,11 @@ from api_support import HELLO, ApiRig, api_rig, auth, reset_api
 from engine_support import dsn, require_dsn, run  # noqa: F401 - fixture
 from interpreter_support import definition
 from services_support import Rig, rig
+from test_emergency import BEA, SUE, post
 from test_run_traces import EVENT, PERSON, Traced, models, no_debug, traced
 from trace_contract_support import quality, violations
 
+from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_contract import tracing
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_services import erasure, platform_halt, run_ratings
@@ -609,6 +611,44 @@ def test_tel_11_who_sees_only_the_times_of_a_run_neither_reads_nor_changes_its_r
                 )
                 assert (await r.http.get(url + "/rating", headers=who)).status_code == 404
                 assert (await _rate(r, run_id, "down", role, sub=sub)).status_code == 404
+            kept = await r.env.rows("SELECT rating FROM flow_api.run_ratings")
+            assert [x["rating"] for x in kept] == ["up"]
+
+    run(body())
+
+
+@pytest.mark.parametrize("way", ["support view", "break-glass"])
+def test_tel_11_a_view_opened_for_help_is_not_enough_to_rate(
+    dsn: str,  # noqa: F811
+    way: str,
+) -> None:
+    """Both show the whole result for a limited time; neither reads nor
+    changes its rating."""
+
+    async def body() -> None:
+        async with rating_api(dsn) as (r, _, run_id):
+            assert (await _rate(r, run_id, "up", "flow-user")).status_code == 200
+            if way == "support view":
+                role, who = "flow-user", SUE
+                await r.api.access.bind(
+                    SubjectKind.PERSON, "P-sue", "/", FolderRole.SUPPORT, "dev", "rig"
+                )
+                opened = await post(
+                    r, f"/runs/{run_id}/support-view", {"reason": "ticket"}, role, **who
+                )
+            else:
+                role, who = "flow-breakglass", BEA
+                made = await post(r, "/breakglass", {"reason": "x", "minutes": 30}, role, **who)
+                assert made.status_code == 201, made.text
+                confirm = f"/breakglass/{made.json()['id']}/confirm"
+                opened = await post(r, confirm, {"reason": "ok"}, "flow-admin", sub="adm")
+            assert opened.status_code < 300, opened.text  # noqa: PLR2004
+            url = f"{PREFIX}/runs/{run_id}"
+            shown = await r.http.get(url, headers=auth(role, **who))
+            assert shown.json()["payload_view"] == "full"
+            asked = await r.http.get(url + "/rating", headers=auth(role, **who))
+            assert asked.status_code == 404
+            assert (await _rate(r, run_id, "down", role, **who)).status_code == 404
             kept = await r.env.rows("SELECT rating FROM flow_api.run_ratings")
             assert [x["rating"] for x in kept] == ["up"]
 
