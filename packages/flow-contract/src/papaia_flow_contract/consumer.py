@@ -38,6 +38,7 @@ the started run reaches its wait finds that run instead of starting another.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -46,7 +47,7 @@ from typing import Any, Protocol
 import asyncpg
 
 from papaia_flow_contract import tracing
-from papaia_flow_engine.interface import ConcurrencyLimitError, RunStart
+from papaia_flow_engine.interface import NOBODY_ENTERED, ConcurrencyLimitError, RunStart
 from papaia_flow_engine.run_identity import (
     OWNER_DELEGATION_MISSING,
     RunIdentity,
@@ -59,7 +60,13 @@ class Starter(Protocol):
     async def start(self, start: RunStart) -> int: ...
 
     async def deliver_signal(
-        self, name: str, correlation: str, payload: Any = None, workflow: str | None = None
+        self,
+        name: str,
+        correlation: str,
+        payload: Any = None,
+        workflow: str | None = None,
+        *,
+        told_at: dt.datetime | None = None,
     ) -> list[int]: ...
 
 
@@ -108,7 +115,7 @@ class Consumer:
         async with self.pool.acquire() as con, con.transaction():
             rows = await con.fetch(
                 "SELECT e.seq, e.envelope, s.id AS subscription, s.workflow, s.folder,"
-                " s.deployment_digest, s.overlap, s.active FROM flow_providers.events e"
+                " s.deployment_digest, s.overlap, s.active, s.provider FROM flow_providers.events e"
                 " JOIN flow_providers.subscriptions s ON s.id = e.subscription"
                 " WHERE NOT e.consumed ORDER BY e.seq LIMIT $1 FOR UPDATE OF e SKIP LOCKED",
                 limit,
@@ -159,7 +166,11 @@ class Consumer:
         if correlation is None:
             return "signal_failed", None, {"signal": name}
         woken = await self.starter.deliver_signal(
-            name, correlation, row["envelope"], workflow=row["workflow"]
+            name,
+            correlation,
+            row["envelope"],
+            workflow=row["workflow"],
+            told_at=_told_at(row),
         )
         if not woken and or_start:
             # No run waits: start one, or find the one started for this
@@ -223,12 +234,19 @@ class Consumer:
             run_mode="owner" if owner else "service",
             started_by=identity.subject if owner else "",
             identity=identity,
+            told_at=_told_at(row),
             **kw,  # type: ignore[arg-type]
         )
         try:
             return await self.starter.start(start)
         except ConcurrencyLimitError:
             return None
+
+
+def _told_at(row: asyncpg.Record) -> dt.datetime | None:
+    """Nobody enters anything into the event of a schedule. Who is behind any
+    other event is never told of debug by Flow (ADR 0246)."""
+    return NOBODY_ENTERED if row["provider"] == "schedule" else None
 
 
 def _traceparent(envelope: object) -> str | None:

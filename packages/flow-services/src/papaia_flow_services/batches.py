@@ -39,7 +39,12 @@ from typing import Any
 
 import asyncpg
 
-from papaia_flow_engine.interface import ExecutionLayer, InvalidTransitionError, RunStart
+from papaia_flow_engine.interface import (
+    NOBODY_ENTERED,
+    ExecutionLayer,
+    InvalidTransitionError,
+    RunStart,
+)
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_engine.run_identity import RunIdentity
 from papaia_flow_interpreter.executors import Call, Result
@@ -389,6 +394,8 @@ class Batches:
             run_mode=batch["run_mode"],
             start_key=f"batch:{batch['id']}:{chunk['n']}",
             above_run=batch["run_id"],
+            # What was entered counts at the run above (ADR 0246).
+            told_at=NOBODY_ENTERED,
             identity=identity,
         )
 
@@ -487,7 +494,9 @@ class Batches:
         answer = {"outcome": row["state"], "output": summary}
         woken = False
         if row["state"] != "cancelled":
-            woken = bool(await self.layer.deliver_signal(BATCH_SIGNAL, str(batch["id"]), answer))
+            woken = bool(await self.layer.deliver_signal(
+                    BATCH_SIGNAL, str(batch["id"]), answer, told_at=NOBODY_ENTERED
+                ))
         if woken or parent_finished:
             await con.execute(
                 "UPDATE flow_api.batches SET delivered_at = clock_timestamp() WHERE id = $1",

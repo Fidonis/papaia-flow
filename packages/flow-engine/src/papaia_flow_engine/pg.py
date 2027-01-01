@@ -32,6 +32,7 @@ from papaia_flow_engine.interface import (
     CONCURRENCY_LIMITS,
     DEFAULT_POOL,
     LEASE_S,
+    NOBODY_ENTERED,
     WORKER_CONCURRENCY,
     WORKFLOW_CONCURRENCY,
     AuditRow,
@@ -878,11 +879,12 @@ class PgExecutionLayer:
             " planned, input, concurrency_key, concurrency_max, admitted, trigger_event,"
             " started_by, run_mode, start_key, traceparent, live_key, retry_of, origin_run,"
             " plan_time, position, trigger_kind, identity_kind, subject, initiator_azp,"
-            " initiator_sub, correlation_id, own_trace, above_run)"
+            " initiator_sub, correlation_id, own_trace, above_run, told_at)"
             " VALUES ($1, $2, $3, $14::jsonb, CASE WHEN $4::float8 IS NULL THEN NULL"
             "  ELSE clock_timestamp() + make_interval(secs => $4::float8) END,"
             " true, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $18, $19,"
-            " $20, $21, $22, $23, $24, $25, $26, $27)"
+            " $20, $21, $22, $23, $24, $25, $26, $27, CASE WHEN $29::bigint IS NULL THEN $28"
+            "  ELSE (SELECT told_at FROM flow_exec.runs WHERE run_id = $29) END)"
             " RETURNING run_id",
             start.workflow,
             start.folder,
@@ -911,6 +913,8 @@ class PgExecutionLayer:
             start.correlation_id,
             _new_trace() if traced else None,
             start.above_run,
+            start.told_at,
+            start.data_of,
         )
         if seed is not None:
             # The records of the earlier attempt: succeeded, with the
@@ -1016,6 +1020,7 @@ class PgExecutionLayer:
                 live_key=live_key,
                 identity=_continued_identity(row, started_by),
                 above_run=row["above_run"],
+                data_of=run_id,
             )
             new_id, admitted = await self._create(con, continued, seed)
             await self._start_row(con, new_id, continued, RETRY_WAY)
@@ -1408,17 +1413,49 @@ class PgExecutionLayer:
 
     # -- operations on a run -----------------------------------------------------
 
+    async def entered(self, run_id: int, told_at: dt.datetime | None) -> None:
+        """Somebody is about to enter something into ``run_id``, told of every
+        release of debug up to ``told_at``; None: not told. It counts for the
+        runs above too, which get the result. Call it before the input is taken."""
+        async with self._tx() as con:
+            await self._entered(con, run_id, told_at)
+
+    @staticmethod
+    async def _entered(con: asyncpg.Connection, run_id: int, told_at: dt.datetime | None) -> None:
+        if told_at == NOBODY_ENTERED:
+            return
+        await con.execute(
+            "WITH RECURSIVE line AS ("
+            " SELECT run_id, above_run FROM flow_exec.runs WHERE run_id = $1"
+            " UNION ALL SELECT above.run_id, above.above_run FROM line"
+            "  JOIN flow_exec.runs above ON above.run_id = line.above_run"
+            "   AND above.run_id < line.run_id)"
+            " UPDATE flow_exec.runs r"
+            " SET told_at = CASE WHEN $2::timestamptz IS NOT NULL THEN least(r.told_at, $2) END"
+            " FROM line WHERE r.run_id = line.run_id AND r.told_at IS NOT NULL",
+            run_id,
+            told_at,
+        )
+
     async def signal(
-        self, run_id: int, kind: str, output: Any = None, position: int | None = None
+        self,
+        run_id: int,
+        kind: str,
+        output: Any = None,
+        position: int | None = None,
+        *,
+        told_at: dt.datetime | None = None,
     ) -> None:
         """Finish the wait; with ``position`` only the wait at that step (a
-        late decision never answers a later approval of the run, ADR 0077)."""
+        late decision never answers a later approval of the run, ADR 0077).
+        ``told_at``: as in :meth:`entered`; nothing given means not told."""
         async with self._tx() as con:
             run = await self._load(con, run_id)
             waits = run.state == "waiting" and run.wait_reason == kind
             waits = waits and (position is None or run.position == position)
             if not waits or kind not in ("approval", "signal"):
                 raise InvalidTransitionError(f"run {run_id} does not wait for {kind}")
+            await self._entered(con, run_id, told_at)
             await self._step_set(con, run, "output = $3", output)
             await self._step_done(con, run, "approve" if kind == "approval" else "signal")
 
@@ -1468,12 +1505,14 @@ class PgExecutionLayer:
         *,
         run_id: int | None = None,
         person: str | None = None,
+        told_at: dt.datetime | None = None,
     ) -> list[int]:
         """Wake exactly the runs waiting for ``name`` with this correlation
         (FA-35). With ``workflow`` only runs of that workflow: a signal from
         outside never wakes a run of another workflow (ADR 0095). With
         ``run_id`` and ``person`` only that run, and only if it is a run of
-        the person (ADR 0238)."""
+        the person (ADR 0238). ``told_at``: as in :meth:`entered`; a signal
+        nobody vouches for counts as entered without having been told."""
         async with self._tx() as con:
             rows = await con.fetch(
                 "SELECT r.run_id FROM flow_exec.queue q JOIN flow_exec.runs r USING (run_id)"
@@ -1496,6 +1535,7 @@ class PgExecutionLayer:
             woken = []
             for row in rows:
                 run = await self._load(con, row["run_id"])
+                await self._entered(con, run.run_id, told_at)
                 config = run.step.config
                 chosen = isinstance(config, dict) and isinstance(config.get("signals"), list)
                 # A choice names the signal that won; the step is done, so
@@ -1772,8 +1812,14 @@ class PgExecutionLayer:
         the mark ``identity_hold = 'restore'``. A running or waiting run
         pauses; a queued run or one waiting for a sign-in keeps its state
         and is not assigned. A run waiting for a review keeps its question.
-        Returns the halted runs per person; a second call halts none."""
+        Returns the halted runs per person; a second call halts none.
+
+        No run of the restore point leaves content any more: what somebody
+        entered since without having been told of debug is not known (ADR 0246)."""
         async with self._tx() as con:
+            await con.execute(
+                "UPDATE flow_exec.runs SET told_at = NULL WHERE told_at IS NOT NULL"
+            )
             rows = await con.fetch(
                 "SELECT r.run_id, r.subject FROM flow_exec.runs r JOIN flow_exec.queue q"
                 " USING (run_id) WHERE r.identity_kind = 'person' AND r.finished_at IS NULL"

@@ -639,6 +639,10 @@ class Planner(Protocol):
 ON_CONFLICT = ("queue", "reject", "cancel_oldest")
 
 
+# ``RunStart.told_at`` of a run nobody has entered anything into (ADR 0246).
+NOBODY_ENTERED = dt.datetime(9999, 1, 1, tzinfo=dt.UTC)
+
+
 @dataclass(frozen=True)
 class RunStart:
     workflow: str
@@ -674,6 +678,11 @@ class RunStart:
     # The run this one belongs to (ADR 0240): the parent of a subflow or the run
     # of a batch. Set by flow-control, never from an event; 0: not known.
     above_run: int | None = None
+    # Up to which moment the releases of debug were known to who entered the
+    # input (ADR 0246). Set by flow-control alone; None: not told, or not known.
+    told_at: dt.datetime | None = None
+    # The earlier run whose input this one starts with again: its state counts.
+    data_of: int | None = None
 
     def __post_init__(self) -> None:
         if self.identity is not None:
@@ -775,8 +784,16 @@ class ExecutionLayer(Protocol):
 
     async def stuck_counts(self) -> dict[str, int]: ...
 
+    async def entered(self, run_id: int, told_at: dt.datetime | None) -> None: ...
+
     async def signal(
-        self, run_id: int, kind: str, output: Any = None, position: int | None = None
+        self,
+        run_id: int,
+        kind: str,
+        output: Any = None,
+        position: int | None = None,
+        *,
+        told_at: dt.datetime | None = None,
     ) -> None: ...
 
     async def waits(self, reason: str, limit: int = 500) -> list[WaitView]: ...
@@ -792,6 +809,7 @@ class ExecutionLayer(Protocol):
         *,
         run_id: int | None = None,
         person: str | None = None,
+        told_at: dt.datetime | None = None,
     ) -> list[int]: ...
 
     async def signal_target(

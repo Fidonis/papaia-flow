@@ -34,7 +34,7 @@ from typing import Any
 
 import asyncpg
 
-from papaia_flow_engine.interface import ExecutionLayer, InvalidTransitionError
+from papaia_flow_engine.interface import NOBODY_ENTERED, ExecutionLayer, InvalidTransitionError
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_engine.run_identity import RunIdentityError
 from papaia_flow_interpreter.executors import Call, Result
@@ -108,7 +108,10 @@ class Subflows:
             # A run of Flow starts the child: it acts as the child's declared
             # account (FL-14, D-06).
             start = dataclasses.replace(
-                self.interpreter.run_start(child, event, trigger="event"), above_run=call.run_id
+                self.interpreter.run_start(child, event, trigger="event"),
+                above_run=call.run_id,
+                # What was entered counts at the run above (ADR 0246).
+                told_at=NOBODY_ENTERED,
             )
         except RunIdentityError as exc:
             return _refuse("subflow_identity", exc.text_en)
@@ -135,7 +138,9 @@ class Subflows:
                 await self._follow_parent(int(row["parent_run"]), child.run_id)
                 continue
             answer: dict[str, Any] = {"outcome": child.state, "output": child.output}
-            woken = await self.layer.deliver_signal(SUBFLOW_SIGNAL, str(child.run_id), answer)
+            woken = await self.layer.deliver_signal(
+                SUBFLOW_SIGNAL, str(child.run_id), answer, told_at=NOBODY_ENTERED
+            )
             parent = await self.layer.run(int(row["parent_run"]))
             if woken or parent.finished:
                 await self.pool.execute(
