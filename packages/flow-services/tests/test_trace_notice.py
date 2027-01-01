@@ -367,6 +367,35 @@ def test_tel_16_a_request_reaches_exactly_who_can_release_it(dsn: str) -> None: 
     run(body())
 
 
+def test_tel_16_who_stands_behind_a_deputy_is_not_told_of_their_request(
+    dsn: str,  # noqa: F811
+) -> None:
+    """Neither who named the deputy, nor an officer that person designated."""
+
+    async def body() -> None:
+        async with rigged(dsn, "on") as d:
+            r = d.r
+            for person in ("P-adm2", "P-adm3"):
+                await _person(r, person, "flow-admin")
+                await r.api.access.bind(
+                    SubjectKind.PERSON, person, "/demo", FolderRole.OWNER, "dev", "rig"
+                )
+            for person in ("P-dep", "P-own-dpo", "P-dpo"):
+                await _person(r, person, "flow-user")
+            await r.api.access.designate("dpo", "P-own-dpo", "/", actor="P-adm2")
+            await r.env.sql("DELETE FROM flow_api.workflow_deputies WHERE workflow = 'hello'")
+            await r.env.sql(
+                "INSERT INTO flow_api.workflow_deputies (workflow, deputy, set_by)"
+                " VALUES ('hello', 'P-dep', 'P-adm2')"
+            )
+            debug = d.control.trace_debug
+            number = (await debug.request("hello", "x", "P-dep", deputy=True))["id"]
+            await trace_notice.tell(debug, d.control.notifications, number)
+            assert await _notified(r) == {"P-adm3", "P-dpo"}
+
+    run(body())
+
+
 def test_tel_16_nobody_is_told_when_the_person_who_asks_releases_it_alone(
     dsn: str,  # noqa: F811
 ) -> None:
