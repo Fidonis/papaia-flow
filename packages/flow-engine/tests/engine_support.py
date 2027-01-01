@@ -8,6 +8,7 @@ fresh schema ``flow_exec``.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator, Coroutine, Iterator
 from contextlib import asynccontextmanager, contextmanager
@@ -108,6 +109,25 @@ class Env:
             above,
         )
         return run_id
+
+    async def ended_run(self, workflow: str, above: int | None) -> int:
+        """Like :meth:`bare_run`, of a run that succeeded."""
+        run_id: int = await self.val(
+            "INSERT INTO flow_exec.runs (workflow, folder, deployment_digest, steps, above_run,"
+            " state, input, finished_at) VALUES ($1, 'demo', 'sha256:' || repeat('0', 64), '[]',"
+            " $2, 'succeeded', '{}', clock_timestamp()) RETURNING run_id",
+            workflow,
+            above,
+        )
+        return run_id
+
+    async def run_row(self, run_id: int) -> dict[str, Any]:
+        """Every column of a run (for tests outside the engine package)."""
+        row = await self.val(
+            "SELECT to_jsonb(r)::text FROM flow_exec.runs r WHERE run_id = $1", run_id
+        )
+        found: dict[str, Any] = json.loads(row)
+        return found
 
     async def expire_lease(self, run_id: int) -> None:
         await self.sql(
