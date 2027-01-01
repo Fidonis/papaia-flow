@@ -64,8 +64,10 @@ platform (ADR 0151, ADR 0205).
 7. **A restore.** A restored database does not know what was ended or switched off
    after the backup. So a restore ends every request and release with the reason
    `restore` and switches the traces of the installation off. They send again once
-   an administrator sets *Einstellungen › Telemetrie* to `quality`. The message of
-   the action says so. Workflows that were switched off after the backup have to be
+   an administrator sets *Einstellungen › Telemetrie* to `quality`. `post-restore`
+   tells the person so in plain words. This holds only where an OTLP endpoint is
+   set or the backup holds a mode or a debug. Anywhere else nothing changes, and an
+   add-on that comes later begins with `quality`. Workflows that were switched off after the backup have to be
    switched off again before that.
 8. **Right at every moment.** The answer that lets spans leave (ADR 0240) checks
    the clock and the setting each time. flow-control writes down in every round

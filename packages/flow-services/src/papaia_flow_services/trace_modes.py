@@ -84,12 +84,28 @@ async def store(pool: asyncpg.Pool, scope: str, mode: str) -> bool:
     return True
 
 
-async def after_restore(pool: asyncpg.Pool, actor: str) -> int:
+@dataclass(frozen=True)
+class Restored:
+    """What a restore did to the traces: whether it switched them off, and how
+    many requests and releases of debug it ended."""
+
+    switched_off: bool = False
+    debug_ended: int = 0
+
+
+async def after_restore(pool: asyncpg.Pool, actor: str, *, collector: bool) -> Restored:
     """A restored database does not know what was switched off or ended since the
     backup. So everything is off until an administrator sets the installation
-    to ``quality`` again, and what was open of debug ends. Returns how much."""
+    to ``quality`` again, and what was open of debug ends. Only where traces can
+    leave (``collector``) or somebody set a mode or used debug before the
+    backup; anywhere else nothing changes."""
     async with pool.acquire() as con, con.transaction():
         await con.execute(trace_debug.LOCK)
+        if not collector and not await con.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM flow_api.trace_modes)"
+            " OR EXISTS (SELECT 1 FROM flow_api.trace_debug)"
+        ):
+            return Restored()
         ended = await trace_debug.end_open(con, "restore")
         await con.execute(
             "INSERT INTO flow_api.trace_modes (scope, mode) VALUES ($1, $2)"
@@ -106,7 +122,7 @@ async def after_restore(pool: asyncpg.Pool, actor: str) -> int:
             actor=actor,
             detail={"why": "restore"},
         )
-    return ended
+    return Restored(switched_off=True, debug_ended=ended)
 
 
 async def traced(

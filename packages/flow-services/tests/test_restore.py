@@ -46,7 +46,7 @@ def test_restore_holds_until_block_protocol_is_applied_and_released(  # noqa: PL
         async with api_rig(dsn) as r:
             access = r.api.access
             log = blocklog.BlockLog(tmp_path / "block" / "protocol.jsonl")
-            restore = blocklog.Restore(r.env.pool, r.env.layer, access, log)
+            restore = blocklog.Restore(r.env.pool, r.env.layer, access, log, collector=True)
             loops = ControlLoops(
                 r.env.layer,
                 r.registry,

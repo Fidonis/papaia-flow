@@ -39,8 +39,9 @@ must not contain.
 Release the hold with `flow-restore release` once the block protocol has been
 applied again.
 
-The traces Flow sends to a collector are off after a restore, and every debug of
-a workflow has ended (ADR 0241): the database does not know what was switched off
+With a collector of traces, or if the backup knows a mode or a debug of traces, the
+traces are off after a restore, and every debug of a workflow has ended (ADR 0241):
+the database does not know what was switched off
 since the backup. Switch off again the workflows that were switched off since
 then, and only after that set *Einstellungen › Telemetrie* to "Qualität".
 
@@ -72,8 +73,8 @@ the database.
   (`post-restore`). Die Telemetrie ist danach ausgeschaltet und jedes Debug
   beendet, weil die Datenbank nicht weiß, was seit der Sicherung ausgeschaltet
   wurde. Zuerst die Abläufe wieder ausschalten, die seitdem ausgeschaltet
-  wurden, dann unter „Einstellungen“ die Telemetrie auf „Qualität“ stellen. Ohne
-  Empfänger ist nichts zu tun. Schlägt ein Schritt fehl, bleibt Flow aus; der nächste
+  wurden, dann unter „Einstellungen“ die Telemetrie auf „Qualität“ stellen. Wurde
+  die Telemetrie nie genutzt, bleibt alles, wie es war. Schlägt ein Schritt fehl, bleibt Flow aus; der nächste
   Start wiederholt ihn.
 - **Ohne Löschjournal am Sicherungsziel** (Profil `lifecycle` des Kerns aus,
   Vorgabe) spielt Flow die lokale Kopie ein (Volume `papaia-erasure`). Ein

@@ -153,6 +153,8 @@ class Restore:
     layer: ExecutionLayer
     access: AccessStore
     log: BlockLog
+    # Traces can leave the installation (an OTLP endpoint is set).
+    collector: bool = False
 
     async def hold(self, reason: str) -> None:
         await self.pool.execute(
@@ -243,7 +245,7 @@ class Restore:
             return False
         # What was switched off or ended since the backup is not known (ADR 0241).
         # Before the hold: a start that breaks off after it does not come back here.
-        await trace_modes.after_restore(self.pool, RESTORE_ACTOR)
+        await trace_modes.after_restore(self.pool, RESTORE_ACTOR, collector=self.collector)
         await self.hold("restore_detected")
         failed = await self.reapply()
         if failed:

@@ -1654,6 +1654,9 @@ services:
     depends_on: *flow-ready
     environment:
       <<: [*db-limits, *mode]
+      # Whether traces can leave the installation: then a restore switches them
+      # off until an administrator confirms (ADR 0241). Nothing is sent here.
+      FLOW_OTEL_EXPORTER_OTLP_ENDPOINT: ${PAPAIA_FLOW_OTLP_ENDPOINT:-}
       FLOW_DSN: "postgresql://flow_owner@flow-db:5432/flow\
         ${PAPAIA_PKI_DIR:+?sslmode=verify-full&sslrootcert=/etc/papaia-flow/tls/ca.crt}"
       FLOW_DSN_PASSWORD_FILE: /run/flow/db.password

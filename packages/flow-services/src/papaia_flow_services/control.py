@@ -63,6 +63,7 @@ from papaia_flow_contract.migrate import migrate_contract
 from papaia_flow_contract.registry import Registry
 from papaia_flow_contract.roles import provision_ingress_role, provision_role
 from papaia_flow_contract.tls import MTLSProtocol, Revocations, server_context
+from papaia_flow_contract.tracing import ENV_ENDPOINT
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_engine.interface import ExecutionLayer, NotLeaderError
 from papaia_flow_engine.leadership import Leadership
@@ -1081,7 +1082,11 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         outbox=federation.outbox_from(env, pool, anchor_key, pseudonyms),
         access_log=protocol.access_log,
         restore=blocklog.Restore(
-            pool, layer, AccessStore(pool), blocklog.BlockLog(Path(env["FLOW_BLOCK_LOG"]))
+            pool,
+            layer,
+            AccessStore(pool),
+            blocklog.BlockLog(Path(env["FLOW_BLOCK_LOG"])),
+            collector=bool(env.get(ENV_ENDPOINT, "").strip()),
         ),
         releases=Releases(
             pool,

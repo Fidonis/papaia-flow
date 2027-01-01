@@ -30,7 +30,8 @@ as ``docker compose run --rm flow-lifecycle <action>`` with
     runs go on. Debug of traces that was open at the restore point ends, and the
     traces of the installation are off until an administrator switches them on
     again: what was ended or switched off since the backup is not known any
-    more (ADR 0241). Ending the offline
+    more (ADR 0241). Without a collector and without a mode or a debug in the
+    backup nothing of this happens. Ending the offline
     sessions at the identity provider and the realm's "not before" are the
     core's part of the step.
 
@@ -75,6 +76,7 @@ from papaia_kit.erasure import (
     replay,
 )
 
+from papaia_flow_contract.tracing import ENV_ENDPOINT
 from papaia_flow_engine.interface import ExecutionLayer
 from papaia_flow_services import (
     directory,
@@ -337,17 +339,33 @@ def new_delegation_key(path: Path) -> str:
     return run_delegation.Sealer(key).key_id
 
 
+# What a person reads after a restore that switched the traces off.
+TRACES_OFF = (
+    "The telemetry of papaia Flow is switched off after this restore, because the backup does"
+    " not know what was switched off since. First switch off again the workflows that were"
+    ' switched off after the backup, each on its page under "Telemetrie" (Telemetry). Then set'
+    ' "Einstellungen > Telemetrie" (Settings > Telemetry) in the console to "Qualität"'
+    " (Quality)."
+)
+
+
 @dataclass(frozen=True)
 class PostRestored:
     key_id: str | None
     delegations: int
     runs: int
-    debug_ended: int
+    traces: trace_modes.Restored
+
+    @property
+    def notice(self) -> str:
+        """What the person who restores has to do in the console; empty: nothing."""
+        return TRACES_OFF if self.traces.switched_off else ""
 
 
 async def post_restore(
-    pool: asyncpg.Pool, layer: ExecutionLayer, key_file: Path | None
+    pool: asyncpg.Pool, layer: ExecutionLayer, key_file: Path | None, *, collector: bool = False
 ) -> PostRestored:
+    """``collector``: an OTLP endpoint is set, so traces can leave."""
     key_id = None if key_file is None else new_delegation_key(key_file)
     async with pool.acquire() as con, con.transaction():
         ended = await con.fetch(
@@ -365,7 +383,7 @@ async def post_restore(
                 actor=ACTOR,
                 detail={"module": run_delegation.MODULE, "reason": "restore"},
             )
-    debug = await trace_modes.after_restore(pool, ACTOR)
+    traces = await trace_modes.after_restore(pool, ACTOR, collector=collector)
     halted = await layer.hold_after_restore()
     runs = sum(len(ids) for ids in halted.values())
     await governance.append(
@@ -378,10 +396,10 @@ async def post_restore(
             "delegations": len(ended),
             "runs": runs,
             "new_key": key_id is not None,
-            "debug_ended": debug,
+            **({"debug_ended": traces.debug_ended} if traces.switched_off else {}),
         },
     )
-    return PostRestored(key_id, len(ended), runs, debug)
+    return PostRestored(key_id, len(ended), runs, traces)
 
 
 async def release_granted(pool: asyncpg.Pool, layer: ExecutionLayer) -> int:
@@ -487,13 +505,17 @@ async def run_action(
                 "retention_erased": done.retention_erased,
             }
         key_file = env.get(run_delegation.KEY_ENV, "").strip()
-        restored = await post_restore(pool, layer, Path(key_file) if key_file else None)
-        return {
-            "delegations": restored.delegations,
-            "runs": restored.runs,
-            "debug_ended": restored.debug_ended,
-            "traces": "off until an administrator switches them on again",
-        }
+        restored = await post_restore(
+            pool,
+            layer,
+            Path(key_file) if key_file else None,
+            collector=bool(env.get(ENV_ENDPOINT, "").strip()),
+        )
+        counts = {"delegations": restored.delegations, "runs": restored.runs}
+        if restored.notice:
+            print(restored.notice)
+            counts["debug_ended"] = restored.traces.debug_ended
+        return counts
     finally:
         await pool.close()
         await leader.release()

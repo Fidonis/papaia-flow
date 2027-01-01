@@ -27,6 +27,7 @@ from papaia_flow_services.commands import LocalControl
 from papaia_flow_services.four_eyes import Setting
 from papaia_flow_services.trace_modes import (
     INSTALLATION,
+    Restored,
     TraceModes,
     after_restore,
     scope_of,
@@ -402,7 +403,8 @@ def test_tel_05_a_restore_ends_debug_and_switches_the_traces_off(
         async with rigged(dsn) as d:
             await d.started()
             run_id = await d.r.start()
-            assert await after_restore(d.r.env.pool, "restore") == 1
+            done = await after_restore(d.r.env.pool, "restore", collector=True)
+            assert done == Restored(switched_off=True, debug_ended=1)
             assert (await d.latest())["ended"] == "restore"
             last = (await d.chain())[-1]
             assert (last["action"], last["detail"]["why"]) == ("trace_debug.ended", "restore")
@@ -412,6 +414,43 @@ def test_tel_05_a_restore_ends_debug_and_switches_the_traces_off(
             await store(d.r.env.pool, INSTALLATION, tracing.QUALITY)
             assert await d.sent(new) is None
             assert (await d.sent(await d.r.start()) or {})["papaia.mode"] == "quality"
+
+    run(body())
+
+
+@pytest.mark.parametrize(
+    ("collector", "used", "off"),
+    [(True, None, True), (False, "mode", True), (False, "debug", True), (False, None, False)],
+)
+def test_tel_10_a_restore_changes_nothing_where_traces_were_never_used(
+    dsn: str,  # noqa: F811
+    collector: bool,
+    used: str | None,
+    off: bool,
+) -> None:
+    """With a collector, or with a mode or a debug in the backup, the traces are
+    off. Else a collector that comes later begins with quality."""
+
+    async def body() -> None:
+        async with rigged(dsn) as d:
+            pool = d.r.env.pool
+            if used == "mode":
+                await store(pool, scope_of("hello"), tracing.OFF)
+                await store(pool, scope_of("hello"), tracing.QUALITY)
+            if used == "debug":
+                await d.ask()
+            done = await after_restore(pool, "restore", collector=collector)
+            assert done.switched_off is off
+            sent = await d.sent(await d.r.start())
+            if off:
+                assert sent is None
+                return
+            assert (sent or {})["papaia.mode"] == "quality"
+            assert await d.r.env.rows("SELECT * FROM flow_api.trace_modes") == []
+            assert await d.r.env.val(
+                "SELECT count(*) FROM flow_gov.chain"
+                " WHERE body::jsonb ->> 'action' LIKE 'trace%'"
+            ) == 0
 
     run(body())
 

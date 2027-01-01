@@ -11,6 +11,7 @@ ends; a service-account run goes on. Needs ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import uuid
 from collections.abc import Iterator
@@ -222,7 +223,9 @@ def test_sa11_delegations_of_the_restore_point_hold_until_the_person_grants_agai
 
             assert (done.delegations, done.runs) == (1, 1)
             # TEL-05: debug ends, and the traces wait for an administrator (ADR 0241).
-            assert done.debug_ended == 1
+            assert done.traces == trace_modes.Restored(switched_off=True, debug_ended=1)
+            assert "Einstellungen > Telemetrie" in done.notice
+            assert dataclasses.replace(done, traces=trace_modes.Restored()).notice == ""
             assert await r.env.val("SELECT ended FROM flow_api.trace_debug") == "restore"
             assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
             assert done.key_id != SEALER.key_id
