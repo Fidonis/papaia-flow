@@ -689,6 +689,15 @@ def _subject_of(token: str) -> str:
     return str(claims.get("sub", ""))
 
 
+class ServiceEntries(Protocol):
+    """``provider`` to ``(audience, admitted callers)`` of the entries that
+    offer service identities only (:class:`platform_catalog.ServiceTargets`)."""
+
+    def get(self, provider: str) -> tuple[str, frozenset[str]] | None: ...
+
+    def admits(self, provider: str, account: str) -> bool: ...
+
+
 @dataclass
 class StepAuth:
     # provider -> audience; live in flow-control (ADR 0196).
@@ -704,6 +713,11 @@ class StepAuth:
     # Tokens of test runs from the silent sign-in (ADR 0179); None: a step of
     # a test run gets no token.
     trials: TrialCustody | None = None
+    # Entries that offer service identities only (ADR 0239): provider to
+    # (audience, callers the entry admits). Kept apart from ``resources``:
+    # a service run gets a token for them only as an admitted account, a
+    # person run and a test run none.
+    service_targets: ServiceEntries | None = None
 
     async def _delegated(self, run_id: int, audience: str) -> str:
         assert self.delegations is not None  # noqa: S101 - checked by the caller
@@ -752,6 +766,20 @@ class StepAuth:
             raise ExchangeError("refused", "run identity without a token source")
         return await exchange.for_service(identity, audience)
 
+    def _service_audience(self, provider: str, run_as: dict[str, Any]) -> str | None:
+        """The audience of a service-only entry for a service run whose account
+        the entry admits (ADR 0239); None for every other run and account."""
+        found = self.service_targets.get(provider) if self.service_targets is not None else None
+        account = run_as.get("identity")
+        if (
+            found is None
+            or run_as.get("mode") != "service"
+            or not isinstance(account, str)
+            or account not in found[1]
+        ):
+            return None
+        return found[0]
+
     async def for_step(  # noqa: PLR0913, PLR0911 - the facts of one call, one return per outcome
         self,
         *,
@@ -764,10 +792,17 @@ class StepAuth:
         scope: str,
         until: float,
         identity: tuple[str, str] | None = None,
+        service_entries: bool = False,
     ) -> StepCredentials:
         """``identity`` is ``(identity_kind, subject)`` of the run record; a
-        person step gets a token of that person only (FLO-27-A2)."""
+        person step gets a token of that person only (FLO-27-A2).
+        ``service_entries`` True includes the entries that offer service
+        identities only (ADR 0239). Only the claim of a step, after the link
+        gate ran, passes it; every other caller (a delivery, a compensation,
+        a caller that forgets it) gets no token for such an entry."""
         audience = self.resources.get(provider)
+        if audience is None and service_entries:
+            audience = self._service_audience(provider, run_as)
         if audience is None:
             return StepCredentials()
         if run_as.get("mode") != "service" and trust == "external":

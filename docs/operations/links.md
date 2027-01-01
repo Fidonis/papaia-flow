@@ -392,12 +392,32 @@ catalog address follows the file without a restart.
 - **As the person.** The call carries the person's token, exchanged for the
   audience of the entry while the pairing `flow-engine` → that audience is
   confirmed (ADR 0196), with the groups of the person. A step that acts as
-  a service identity, or an operation the entry offers to service
-  identities only, fails with `FLOW-LINK-PERSON-ONLY` before anything is
-  sent.
+  a service identity fails with `FLOW-LINK-PERSON-ONLY` before anything is
+  sent, except for the one case below.
+- **As a service account (ADR 0239).** An entry that offers service
+  identities only, names an audience and names the account of the run among
+  the callers it admits (`azp`, rendered by the core from the confirmed
+  pairings) is called with the client-credentials token of that account for
+  the audience, and never with the secret of a connection. The step must run
+  as `service` under that account. An entry that offers persons too stays
+  person-only, whoever it admits. A reading step of a test run never calls
+  such an action: the right of use of the account is no release. The
+  add-on sees the account, not the workflow; who may act as the account is
+  decided by the rights `use` and `assign` on it and by the release of the
+  workflow (ADR 0152), and an author may fill the slot `service_account` of
+  the own version while `approvals.four_eyes` is off (ADR 0205). Flow does
+  not enforce a second person here: set `approvals.four_eyes` on for an
+  installation that wants one. A change of a pinned `env.*` value needs only
+  the right `use` (an adoption), so name the variables that carry a mailbox
+  or a recipient under `governed` in the environment file, which makes a
+  change of them a release. The callers count while the catalog file is
+  readable and valid; a missing or invalid file gives no token. A link
+  declared by an add-on itself that names an audience for a service action
+  is no link (`link.invalid`, reason `run_token`).
 - **Idempotency.** The call carries `Idempotency-Key`, the step's declared
   key or `<run>:<step>:0`, the same in every attempt.
-- **Clear text.** An `http://` address never carries a person's token: in
+- **Clear text.** An `http://` address never carries the token of a person
+  or of a service account (ADR 0239): in
   the profile `standard` the core renders module addresses as `http://`, so
   such a step fails with a message starting `clear text:` until the module
   is reached over `https` (for example a TLS front with a certificate of

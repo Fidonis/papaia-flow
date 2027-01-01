@@ -34,3 +34,7 @@ CREATE TABLE flow_api.trace_debug (
 
 CREATE UNIQUE INDEX trace_debug_one_open ON flow_api.trace_debug (workflow) WHERE ended_at IS NULL;
 CREATE INDEX trace_debug_workflow ON flow_api.trace_debug (workflow, id);
+
+-- Who put the deputy in, once somebody else named the same person again: set_by
+-- and set_at say who did so last. NULL: nobody did, set_by is who put them in.
+ALTER TABLE flow_api.workflow_deputies ADD COLUMN appointed_by text;

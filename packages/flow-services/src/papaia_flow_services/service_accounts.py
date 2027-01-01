@@ -10,8 +10,10 @@ rights of its client at the IdP, so naming it is a right of its own:
   ``FLOW-SERVICE-ACCOUNT-NOT-ALLOWED``; the editor offers only the accounts
   of ``GET /service-accounts``.
 * ``assign``: a named person approves a release that names the account, in
-  the slot ``service_account``. The submitter and the authors never fill it
-  (SE-12), and such a release has no self approval, whatever its level.
+  the slot ``service_account``. While ``approvals.four_eyes`` is on the
+  submitter and the authors never fill it (SE-12); while it is off an author
+  may fill it for the own version (ADR 0205), flagged ``selbstfreigabe``.
+  Such a release has no self approval of its level, whatever its level.
 
 Rights are written by ``flow-admin`` like the rights of use of connections;
 each grant and revocation is an entry of the governance chain and so one
