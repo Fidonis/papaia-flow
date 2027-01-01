@@ -9675,6 +9675,166 @@
     "kind": "text"
   },
   {
+    "key": "console.debug.title",
+    "text": "Debug",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about",
+    "text": "The telemetry of new runs of this workflow is marked as debug. Content is not recorded yet. It ends after 7 days or earlier by hand and cannot be extended. A new version of the workflow does not end it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about.one",
+    "text": "One person from administration is enough to release it. The audit log says so.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about.two",
+    "text": "A second person from administration or data protection has to release it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state",
+    "text": "State",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.until",
+    "text": "On until {when}",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.open",
+    "text": "Waits for the release",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.declined",
+    "text": "Turned down or withdrawn",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.lapsed",
+    "text": "Lapsed: nobody decided for 7 days",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.hand",
+    "text": "Ended by hand",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.expired",
+    "text": "Ended when its time was over",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.four_eyes",
+    "text": "Ended: since the four-eyes principle was switched on, a second person is needed",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.unreadable",
+    "text": "Ended: the four-eyes setting could not be read, so a second person is needed",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.off",
+    "text": "Ended: the telemetry was switched off",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.off",
+    "text": "There is no debug in the mode “Off”.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.reason",
+    "text": "Reason",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.reasonHint",
+    "text": "Please do not name anybody.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.requestedBy",
+    "text": "Asked for",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.approvedBy",
+    "text": "Released",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.selfApproved",
+    "text": "{who}, released by the same person",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.erased",
+    "text": "erased person",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.ask",
+    "text": "Ask for the release",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.approve",
+    "text": "Release",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.decline",
+    "text": "Turn down",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.withdraw",
+    "text": "Withdraw",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.end",
+    "text": "End",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.failed",
+    "text": "That did not work. Try again.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.state.restore",
+    "text": "Ended: the database was restored",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.version",
+    "text": "Version",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.versionGoesOn",
+    "text": "Applies to {now} now, released with {then}",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.ending",
+    "text": "Ending, this takes about 5 seconds.",
+    "kind": "text"
+  },
+  {
+    "key": "console.traces.saving",
+    "text": "Saving, this takes about 5 seconds.",
+    "kind": "text"
+  },
+  {
     "key": "flow.overview_title",
     "text": "Overview",
     "kind": "title"

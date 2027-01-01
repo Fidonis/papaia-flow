@@ -27,8 +27,15 @@ from test_subject_rights import restore_payload
 
 from papaia_flow_engine.interface import ReviewDecision, StepPlan
 from papaia_flow_engine.retry import Outcome
-from papaia_flow_services import erasure_journal, stack_restore
+from papaia_flow_services import (
+    erasure_journal,
+    limits,
+    stack_restore,
+    trace_debug,
+    trace_modes,
+)
 from papaia_flow_services.erasure_copy import LocalCopy
+from papaia_flow_services.responsibility import Deputies
 from papaia_flow_services.retention import RunPurge
 from papaia_flow_services.run_delegation import DelegationError, DelegationVault, Sealer
 
@@ -194,6 +201,90 @@ def test_a_journal_with_a_gap_keeps_flow_down(
     run(body())
 
 
+def test_tel_05_post_restore_ends_debug_and_says_that_the_traces_are_off(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+) -> None:
+    """ADR 0241: what was switched off since the backup is not known."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, _store, _clock):
+            unused = await stack_restore.post_restore(r.env.pool, r.env.layer, None)
+            assert (unused.traces, unused.notice) == (trace_modes.Restored(), "")
+            await r.env.sql(
+                "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by, requested_at)"
+                " VALUES ('hello', 'x', 'P-a', clock_timestamp())"
+            )
+            done = await stack_restore.post_restore(r.env.pool, r.env.layer, None)
+            assert done.traces == trace_modes.Restored(switched_off=True, debug_ended=1)
+            assert "Einstellungen > Telemetrie" in done.notice
+            assert await r.env.val("SELECT ended FROM flow_api.trace_debug") == "restore"
+            assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
+
+    run(body())
+
+
+@pytest.mark.parametrize("used", [False, True])
+@pytest.mark.parametrize("collector", [False, True])
+def test_post_restore_leaves_ended_runs_as_they_are(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    collector: bool,
+    used: bool,
+) -> None:
+    """The database refuses a change of an ended run (``FX001``): a backup with
+    ended, restricted, erased and open runs is restored all the same, with and
+    without a collector, and with and without modes and debug in it."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, _store, _clock):
+            env, layer = r.env, r.env.layer
+            why = {"actor": "P-dpo", "reason": "DSAR-1"}
+            top = await env.ended_run("top", None)
+            ended = [top, await env.ended_run("low", top), await env.ended_run("old", 0)]
+            for above in (None, top, 0):
+                restricted = await env.ended_run("low", above)
+                await layer.restrict_run(restricted, True, **why)
+                erased = await env.ended_run("low", above)
+                assert await layer.erase_run(erased, **why)
+                ended += [restricted, erased]
+            waiting = await _person_run(
+                env, ANNA, StepPlan("read", wait="timer", wait_seconds=600), StepPlan("write")
+            )
+            assert await layer.claim("w", 1) == []  # the wait begins
+            service = await layer.enqueue(plan(StepPlan("a")))
+            if used:
+                await env.sql(
+                    "INSERT INTO flow_api.trace_modes (scope, mode) VALUES"
+                    " ('installation', 'quality')"
+                )
+                await env.sql(
+                    "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by,"
+                    " requested_at, ended, ended_at) VALUES"
+                    " ('low', 'x', 'P-a', clock_timestamp(), 'declined', clock_timestamp()),"
+                    " ('low', 'x', 'P-a', clock_timestamp(), NULL, NULL)"
+                )
+            kept = {i: await env.run_row(i) for i in (*ended, service)}
+            above_waiting = await env.above_run(waiting)
+
+            # Twice: a restore that was interrupted runs its actions again.
+            for debug in (int(used), 0):
+                done = await stack_restore.post_restore(env.pool, layer, None, collector=collector)
+                off = collector or used
+                assert done.traces == trace_modes.Restored(off, debug if off else 0)
+                assert bool(done.notice) is off
+                assert {i: await env.run_row(i) for i in kept} == kept
+            view = await layer.run(waiting)
+            assert (view.state, view.error_class) == ("paused", "identity_revoked")
+            assert await env.above_run(waiting) == above_waiting
+            # An ended run below another one is restricted and erased as before.
+            await layer.restrict_run(ended[1], True, **why)
+            assert await layer.erase_run(ended[1], **why)
+            assert await env.above_run(ended[1]) == top
+
+    run(body())
+
+
 def test_sa11_delegations_of_the_restore_point_hold_until_the_person_grants_again(
     dsn: str,  # noqa: F811
     journal: dict[str, str],
@@ -348,6 +439,45 @@ async def _journaled(pool: Any, journal: dict[str, str], ident: int) -> int:
         return await recorder.record(
             con, Kind.ERASE, object_ref=f"run:{ident}", sub=ADA, reason="art17"
         )
+
+
+def test_who_named_a_deputy_is_forgotten_again_and_nothing_else_of_them(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+) -> None:
+    """ADR 0241: a person the backup knows only because they named a deputy. The
+    replay lets debug forget them; what it did not touch before debug stays."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, _store, _clock):
+            pool = r.env.pool
+            deputies = Deputies(pool)
+            await deputies.set("hello", "P-dep", actor=ADA)
+            (bucket, *_) = limits.person_buckets(ADA)
+            await pool.execute(
+                "INSERT INTO flow_api.rate_buckets (subject, tokens) VALUES ($1, 1)", bucket
+            )
+            recorder = erasure_journal.from_env(journal)
+            assert recorder is not None
+            async with pool.acquire() as con, con.transaction():
+                await recorder.record(
+                    con,
+                    Kind.ERASE_SUBJECT,
+                    object_ref=erasure_journal.PERSON,
+                    sub=ADA,
+                    reason="art17",
+                )
+            await pool.execute("DELETE FROM flow_api.erasure_applied")  # the backup
+
+            assert (await _replay(r.env, journal)).applied == 1
+
+            assert await trace_debug.appointer(pool, "hello", "P-dep") is None
+            await deputies.set("hello", "P-dep", actor=BERT)
+            (row,) = await pool.fetch("SELECT * FROM flow_api.workflow_deputies")
+            assert ADA not in row.values()
+            assert await pool.fetchval("SELECT count(*) FROM flow_api.rate_buckets") == 1
+
+    run(body())
 
 
 def test_without_a_target_the_local_copy_is_applied_again(

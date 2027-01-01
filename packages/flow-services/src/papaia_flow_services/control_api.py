@@ -1274,7 +1274,9 @@ class WorkerProtocol:
         if not isinstance(runs, list) or not all(isinstance(r, int) for r in runs):
             raise ProtocolError(400, "invalid_runs")
         modes = {} if self.traces is None else await self.traces.modes.of(runs)
-        return JSONResponse({"modes": {str(run): mode for run, mode in modes.items()}})
+        return JSONResponse(
+            {"modes": {str(run): dataclasses.asdict(mode) for run, mode in modes.items()}}
+        )
 
     async def _compensation_step(self, proof: str, claim: Any, outputs: list[Any]) -> Response:
         renderer = CompensationRenderer(self.layer, self.interpreter)

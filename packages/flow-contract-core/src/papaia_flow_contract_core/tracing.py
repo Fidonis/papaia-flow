@@ -78,6 +78,9 @@ SCOPE = "papaia-flow"
 # without content.
 OFF, QUALITY = "off", "quality"
 MODES = frozenset({OFF, QUALITY})
+# A release for a limited time on top of ``quality`` (ADR 0241). Flow knows only
+# the one for everybody, up to the class ``internal``.
+DEBUG, DEBUG_SCOPE, DEBUG_MAX_CLASS = "debug", "central", "internal"
 
 # Attributes that carry a code, with their longest length.
 CODES: Mapping[str, int] = {
@@ -131,6 +134,9 @@ EXPORT_INTERVAL_S = 2.0
 MAX_QUEUE = 2048
 # How long asking for the modes and sending a batch may take together.
 SEND_S = 5.0
+# How long a process that ends may still work for its traces, all in all: it
+# holds up nobody, and flow-control keeps the leadership until it has ended.
+END_S = 3.0
 # The collector bounds the parts of a request; 256 spans stay well below.
 MAX_BATCH = 256
 
@@ -237,6 +243,25 @@ def usable_endpoint(env: Mapping[str, str]) -> bool:
         return False
 
 
+@dataclass(frozen=True)
+class Mode:
+    """What a run may leave now: ``quality``, and with ``debug_until`` (Unix
+    seconds) the release of debug it belongs to."""
+
+    debug_until: int | None = None
+
+    @property
+    def fields(self) -> dict[str, str | int]:
+        if self.debug_until is None:
+            return {"papaia.mode": QUALITY}
+        return {
+            "papaia.mode": DEBUG,
+            "papaia.debug.scope": DEBUG_SCOPE,
+            "papaia.debug.expires_at": self.debug_until,
+            "papaia.debug.max_class": DEBUG_MAX_CLASS,
+        }
+
+
 @dataclass
 class Span:
     name: str
@@ -271,9 +296,9 @@ class Span:
         self.outcome = outcome
         self.error_type = "" if outcome == OK else code(error_type, CODES["error.type"])
 
-    def otlp(self, mode: str = QUALITY) -> dict[str, Any]:
+    def otlp(self, mode: Mode) -> dict[str, Any]:
         """As it is sent. ``mode`` is that of its run at this moment."""
-        values = {**self.attributes, "papaia.mode": mode, "papaia.outcome": self.outcome}
+        values = {**self.attributes, **mode.fields, "papaia.outcome": self.outcome}
         if self.error_type:
             values["error.type"] = self.error_type
         out: dict[str, Any] = {
@@ -319,7 +344,7 @@ def _check_endpoint(endpoint: str) -> str:
 
 # The mode of each run that may leave something now; a run that is missing
 # leaves nothing.
-Modes = Callable[[Collection[int]], Awaitable[Mapping[int, str]]]
+Modes = Callable[[Collection[int]], Awaitable[Mapping[int, Mode]]]
 
 
 @dataclass
@@ -373,8 +398,8 @@ class OtlpExporter:
             return f"failed: modes of the runs not known ({type(exc).__name__})", 0
         by_service: dict[str, list[dict[str, Any]]] = {}
         for service, span in batch:
-            mode = modes.get(span.run, OFF)
-            if mode != OFF:
+            mode = modes.get(span.run)
+            if mode is not None:
                 by_service.setdefault(service, []).append(span.otlp(mode))
         if not by_service:
             return "", 0
@@ -396,6 +421,25 @@ class OtlpExporter:
         if r.status_code >= 300:  # noqa: PLR2004
             return f"refused: {r.status_code}", 0
         return "", sum(len(spans) for spans in by_service.values())
+
+
+async def until_ended(stop: asyncio.Event, work: Awaitable[None]) -> None:
+    """Runs ``work``, and once ``stop`` is set at most :data:`END_S` longer,
+    whatever it waits for. What is left then is lost."""
+
+    async def watch() -> None:
+        await stop.wait()
+        limit.reschedule(asyncio.get_running_loop().time() + END_S)
+
+    try:
+        async with asyncio.timeout(None) as limit:
+            watching = asyncio.create_task(watch())
+            try:
+                await work
+            finally:
+                watching.cancel()
+    except TimeoutError:
+        log.warning("spans not sent before the end")
 
 
 @dataclass
@@ -450,11 +494,19 @@ class Tracer:
         return await self.exporter.flush()
 
     async def run(self, stop: asyncio.Event, every_s: float = EXPORT_INTERVAL_S) -> None:
-        """Exports in the background until ``stop``; a last flush at the end."""
-        while not stop.is_set():
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), every_s)
-            await self.flush()
+        """Exports in the background until ``stop``; a last flush at the end,
+        also of a full queue no longer than :data:`END_S`."""
+
+        async def work() -> None:
+            # At least once, also when the process ends before this begins.
+            while True:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), every_s)
+                await self.flush()
+                if stop.is_set():
+                    return
+
+        await until_ended(stop, work())
 
 
 class _NoExportError(Exception):

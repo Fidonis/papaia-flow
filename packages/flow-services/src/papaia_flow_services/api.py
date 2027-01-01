@@ -125,6 +125,7 @@ from papaia_flow_services import (
     state_store,
     subject_rights,
     submission_preview,
+    trace_debug,
     trace_modes,
     trial,
     workflow_events,
@@ -1969,6 +1970,7 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **authoring.HANDLERS,
     **workflow_settings.HANDLERS,
     **trace_modes.HANDLERS,
+    **trace_debug.HANDLERS,
     **api_limits.HANDLERS,
     **channels.HANDLERS,
     **me_settings.HANDLERS,
@@ -1991,6 +1993,7 @@ OPERATIONS += tuple(Op(**spec) for spec in trial.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in figures.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in workflow_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trace_modes.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in trace_debug.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in api_limits.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in channels.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in me_settings.OPERATIONS)

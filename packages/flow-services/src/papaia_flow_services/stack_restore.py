@@ -27,7 +27,11 @@ as ``docker compose run --rm flow-lifecycle <action>`` with
     a new delegation, their runs continue and can be decided (the grant
     calls :meth:`release_after_restore`; :func:`release_granted` in the
     control loop catches a release the grant could not make). Service-account
-    runs go on. Ending the offline
+    runs go on. Debug of traces that was open at the restore point ends, and the
+    traces of the installation are off until an administrator switches them on
+    again: what was ended or switched off since the backup is not known any
+    more (ADR 0241). Without a collector and without a mode or a debug in the
+    backup nothing of this happens. Ending the offline
     sessions at the identity provider and the realm's "not before" are the
     core's part of the step.
 
@@ -72,6 +76,7 @@ from papaia_kit.erasure import (
     replay,
 )
 
+from papaia_flow_contract.tracing import ENV_ENDPOINT
 from papaia_flow_engine.interface import ExecutionLayer
 from papaia_flow_services import (
     directory,
@@ -88,6 +93,8 @@ from papaia_flow_services import (
     run_delegation,
     secret_files,
     subject_rights,
+    trace_debug,
+    trace_modes,
     workflow_requests,
 )
 
@@ -159,6 +166,14 @@ _PERSONS = (
     " UNION SELECT person_id FROM flow_directory.persons"
     " UNION SELECT requested_by FROM flow_api.workflow_requests"
 )
+# Whom debug of traces knows (ADR 0241). Apart from the others: somebody who only
+# named a deputy is no reason to erase anything else again.
+_DEBUG_PERSONS = (
+    "SELECT person AS p FROM flow_api.trace_debug,"
+    "  unnest(ARRAY[requested_by, approved_by, ended_by, appointed_by]) person"
+    "  WHERE person IS NOT NULL"
+    " UNION SELECT coalesce(appointed_by, set_by) FROM flow_api.workflow_deputies"
+)
 _RECIPIENTS = "SELECT DISTINCT person_id AS p FROM flow_api.notification_deliveries"
 
 
@@ -192,6 +207,10 @@ class Replay:
                         await person_data.erase_drafts(con, person)
                         await directory.forget(con, person)
                         await workflow_requests.erase_person(con, person)
+                if what != erasure_journal.NOTIFICATIONS:
+                    for person in await _persons(con, _DEBUG_PERSONS):
+                        if self.key.matches(person, entry.subject_ref):
+                            await trace_debug.erase_person(con, person)
 
     async def _revoke(self, delegation_id: uuid.UUID, entry: JournalEntry) -> None:
         reason = entry.reason if entry.reason in run_delegation.REASONS else "person"
@@ -329,16 +348,33 @@ def new_delegation_key(path: Path) -> str:
     return run_delegation.Sealer(key).key_id
 
 
+# What a person reads after a restore that switched the traces off.
+TRACES_OFF = (
+    "The telemetry of papaia Flow is switched off after this restore, because the backup does"
+    " not know what was switched off since. First switch off again the workflows that were"
+    ' switched off after the backup, each on its page under "Telemetrie" (Telemetry). Then set'
+    ' "Einstellungen > Telemetrie" (Settings > Telemetry) in the console to "Qualität"'
+    " (Quality)."
+)
+
+
 @dataclass(frozen=True)
 class PostRestored:
     key_id: str | None
     delegations: int
     runs: int
+    traces: trace_modes.Restored
+
+    @property
+    def notice(self) -> str:
+        """What the person who restores has to do in the console; empty: nothing."""
+        return TRACES_OFF if self.traces.switched_off else ""
 
 
 async def post_restore(
-    pool: asyncpg.Pool, layer: ExecutionLayer, key_file: Path | None
+    pool: asyncpg.Pool, layer: ExecutionLayer, key_file: Path | None, *, collector: bool = False
 ) -> PostRestored:
+    """``collector``: an OTLP endpoint is set, so traces can leave."""
     key_id = None if key_file is None else new_delegation_key(key_file)
     async with pool.acquire() as con, con.transaction():
         ended = await con.fetch(
@@ -356,6 +392,7 @@ async def post_restore(
                 actor=ACTOR,
                 detail={"module": run_delegation.MODULE, "reason": "restore"},
             )
+    traces = await trace_modes.after_restore(pool, ACTOR, collector=collector)
     halted = await layer.hold_after_restore()
     runs = sum(len(ids) for ids in halted.values())
     await governance.append(
@@ -364,9 +401,14 @@ async def post_restore(
         object_kind="installation",
         object_id=erasure_journal.MODULE,
         actor=ACTOR,
-        detail={"delegations": len(ended), "runs": runs, "new_key": key_id is not None},
+        detail={
+            "delegations": len(ended),
+            "runs": runs,
+            "new_key": key_id is not None,
+            **({"debug_ended": traces.debug_ended} if traces.switched_off else {}),
+        },
     )
-    return PostRestored(key_id, len(ended), runs)
+    return PostRestored(key_id, len(ended), runs, traces)
 
 
 async def release_granted(pool: asyncpg.Pool, layer: ExecutionLayer) -> int:
@@ -472,8 +514,17 @@ async def run_action(
                 "retention_erased": done.retention_erased,
             }
         key_file = env.get(run_delegation.KEY_ENV, "").strip()
-        restored = await post_restore(pool, layer, Path(key_file) if key_file else None)
-        return {"delegations": restored.delegations, "runs": restored.runs}
+        restored = await post_restore(
+            pool,
+            layer,
+            Path(key_file) if key_file else None,
+            collector=bool(env.get(ENV_ENDPOINT, "").strip()),
+        )
+        counts = {"delegations": restored.delegations, "runs": restored.runs}
+        if restored.notice:
+            print(restored.notice)
+            counts["debug_ended"] = restored.traces.debug_ended
+        return counts
     finally:
         await pool.close()
         await leader.release()

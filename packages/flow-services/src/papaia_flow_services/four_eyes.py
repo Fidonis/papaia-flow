@@ -23,7 +23,7 @@ itself, the confirmation of a break-glass activation (ADR 0205).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 
 import asyncpg
@@ -59,9 +59,20 @@ class Setting:
     # The release at install ("Freigabe bei Installation", FL-20) of this
     # installation; recorded beside the setting for the settings page only.
     release_at_install: bool = False
+    # Whether the platform catalog can be read right now. ``catalog`` goes on
+    # with the last valid state when it cannot; None: nothing to read.
+    readable: Callable[[], bool] | None = None
 
     def on(self) -> bool:
         return self.kritis or (self.catalog is not None and bool(self.catalog()))
+
+    def against_one(self) -> str:
+        """Why one person is not enough for a decision that lasts, such as a
+        release of debug (ADR 0241): ``four_eyes``, or ``unreadable`` while nobody
+        can say; empty when one person is."""
+        if self.on():
+            return "four_eyes"
+        return "unreadable" if self.readable is not None and not self.readable() else ""
 
 
 @dataclass(frozen=True)
@@ -97,10 +108,17 @@ def _value(on: bool) -> str:
     return ON if on else OFF
 
 
-async def record(pool: asyncpg.Pool, *, on: bool, release_at_install: bool = False) -> bool:
+async def record(
+    pool: asyncpg.Pool,
+    *,
+    on: bool,
+    release_at_install: bool = False,
+    switched_on: Callable[[asyncpg.Connection], Awaitable[None]] | None = None,
+) -> bool:
     """flow-control: record the values in force; True when one changed. Each
     change is a chain entry with both values: ``four_eyes.followed`` for the
-    setting, ``release_at_install.followed`` for the release at install."""
+    setting, ``release_at_install.followed`` for the release at install.
+    ``switched_on`` runs in the same transaction when the setting became on."""
     new, install = _value(on), _value(release_at_install)
     async with pool.acquire() as con, con.transaction():
         row = await con.fetchrow(
@@ -131,6 +149,8 @@ async def record(pool: asyncpg.Pool, *, on: bool, release_at_install: bool = Fal
                     actor="flow-control",
                     detail={"old": was or "none", "new": now},
                 )
+        if switched_on is not None and new == ON and old != ON:
+            await switched_on(con)
     return True
 
 

@@ -1833,5 +1833,40 @@
   "text": "Über diese Anfrage ist bereits entschieden.",
   "cause": "Die Anfrage ist abgelehnt oder mit einem Ablauf verknüpft, oder sie wurde schon angenommen.",
   "next": "Die Liste der Anfragen neu laden und den aktuellen Stand prüfen."
+ },
+ "FLOW-TRACE-DEBUG-CLOSED": {
+  "text": "Über dieses Debug ist bereits entschieden.",
+  "cause": "Die Anfrage wurde schon freigegeben, abgelehnt oder ist verfallen, oder das Debug ist beendet.",
+  "next": "Die Seite des Ablaufs neu laden und den aktuellen Stand prüfen."
+ },
+ "FLOW-TRACE-DEBUG-OFF": {
+  "text": "Im Modus „Aus“ gibt es kein Debug.",
+  "cause": "Die Telemetrie dieses Ablaufs oder der ganzen Installation ist ausgeschaltet.",
+  "next": "Zuerst die Telemetrie auf „Qualität“ stellen lassen."
+ },
+ "FLOW-TRACE-DEBUG-PENDING": {
+  "text": "Für diesen Ablauf gibt es schon ein Debug oder eine Anfrage dafür.",
+  "cause": "Je Ablauf gibt es höchstens eine offene Anfrage oder ein laufendes Debug.",
+  "next": "Die Seite des Ablaufs neu laden. Das Vorhandene zuerst beenden oder zurückziehen."
+ },
+ "FLOW-TRACE-DEBUG-SAME-PERSON": {
+  "text": "Wer Debug beantragt, kann es bei eingeschaltetem Vier-Augen-Prinzip nicht selbst freigeben.",
+  "cause": "Das Vier-Augen-Prinzip ist an (Profil kritis oder Einstellung der Installation), oder die Einstellung ist gerade nicht lesbar.",
+  "next": "Eine andere Person aus der Verwaltung oder dem Datenschutz um die Freigabe bitten."
+ },
+ "FLOW-TRACE-DEBUG-ALONE": {
+  "text": "Ohne zweite Person kann nur die Verwaltung Debug freigeben.",
+  "cause": "Sie haben das Debug selbst beantragt und sind im Ordner des Ablaufs nicht Administrator.",
+  "next": "Eine andere Person aus der Verwaltung oder dem Datenschutz um die Freigabe bitten."
+ },
+ "FLOW-TRACE-DEBUG-DESIGNATION": {
+  "text": "Diese Anfrage können Sie nicht als Datenschutzbeauftragter freigeben.",
+  "cause": "Ihre Benennung ist jünger als die Anfrage oder stammt von der Person, die das Debug beantragt oder die beantragende Stellvertretung eingetragen hat. Beim Vier-Augen-Prinzip muss die zweite Person unabhängig sein.",
+  "next": "Eine Person aus der Verwaltung um die Freigabe bitten, oder einen Datenschutzbeauftragten, den jemand anderes schon vor der Anfrage benannt hat."
+ },
+ "FLOW-TRACE-DEBUG-APPOINTED": {
+  "text": "Diese Anfrage können Sie nicht freigeben.",
+  "cause": "Sie haben die Person, die das Debug beantragt hat, selbst als Stellvertretung des Ablaufs eingetragen. Beim Vier-Augen-Prinzip muss die zweite Person unabhängig sein.",
+  "next": "Eine andere Person aus der Verwaltung oder dem Datenschutz um die Freigabe bitten."
  }
 }

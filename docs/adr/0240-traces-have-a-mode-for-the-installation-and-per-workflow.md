@@ -54,6 +54,7 @@ off while its action ran.
    run above with each run it starts that way (`runs.above_run`, migration `0027`
    of the engine), and a run continued at its failed step takes it over. If it is
    not known, as for runs from before the migration, nothing is sent.
+   A failed subflow that a person starts anew from the beginning is a run of its own.
 6. **What only follows a run has a mode of its own.** The workflow of an error path
    (`on_failure`) and one started by an event of a run (`emit`) are runs of their
    own workflow. If that one is traced, its trace can tell that the workflow that is
@@ -73,7 +74,9 @@ off while its action ran.
 9. **The worker sends the span of a provider's action.** A provider no longer
    sends and gets no setting of the collector: no endpoint, no CA, no secret. The
    worker sends `flow.provider.action`, still as the service `flow-provider`, for
-   every action a provider was called for, also over the back channel.
+   every action of a provider whose call came to an end, also over the back channel.
+   A call the worker breaks off (a halt, its deadline, a lost lease) gives no such
+   span; its step says what happened.
 10. **Nothing in that span is a word of the provider.** Workflow, provider and action
    come from flow-control. The outcome comes from the answer, and its error class
    only if the contract names it, else `other`. The SDK answers a call that carries
@@ -85,10 +88,15 @@ off while its action ran.
 ## Consequences
 
 - What was sent before the switch stays at the collector.
+- After a restore the installation is off until an administrator switches it on
+  again (ADR 0241).
 - A provider with an older SDK, or one of somebody else, has its span with the times
   of the worker. Without the settings of the collector it sends nothing itself.
 - A provider on the back channel has a span too, with the times of the worker.
 - While flow-control does not answer, workers drop their spans.
+- A process that ends sends for at most 3 seconds more, also with a full queue and a
+  collector that is slow or silent. The rest is lost. So flow-control gives up the
+  leadership in time.
 - Migration `0060` of flow-api adds one empty table. A backup taken after it goes
   back into this release or a later one. So does migration `0027` of the engine,
   which adds a column.
@@ -111,4 +119,4 @@ off while its action ran.
 ## References
 
 - ADR 0044, ADR 0064, ADR 0078, ADR 0117, ADR 0237
-- OP-29; TEL-04, TEL-10
+- OP-29; TEL-04, TEL-07, TEL-10
