@@ -17,7 +17,7 @@ import asyncio
 import contextlib
 import logging
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
@@ -34,6 +34,8 @@ WAITING = 64
 HELD_MOST = 8 * MOST
 # Runs whose credentials a worker remembers, the latest.
 RUNS = 500
+# Runs of which is remembered what they are connected with.
+CONNECTED = 20 * RUNS
 # How long flow-control may take to say what the data of a run names.
 ASK_S = 5.0
 # How long the stop of a worker waits for what is left, before its last spans go.
@@ -57,6 +59,8 @@ class Preparation:
     _new: deque[_Job] = field(default_factory=deque)
     _jobs: deque[_Job] = field(default_factory=deque)
     _runs: dict[int, Search] = field(default_factory=dict)
+    # The oldest of the runs each run is connected with, once flow-control has said so.
+    _oldest: dict[int, int] = field(default_factory=dict)
     _trimming: asyncio.Task[None] | None = None
     _task: asyncio.Task[None] | None = None
     _thread: ThreadPoolExecutor | None = None
@@ -64,12 +68,24 @@ class Preparation:
 
     def _search(self, job: _Job) -> Search:
         # Connected runs hand values to each other.
-        run = job.call.family or job.span.run
+        run = self._oldest.get(job.span.run, job.span.run)
         search = self._runs.pop(run, None) or Search()
         self._runs[run] = search
         while len(self._runs) > RUNS:
             self._runs.pop(next(iter(self._runs)))
         return search
+
+    def _connect(self, runs: Collection[int]) -> None:
+        """Puts together what was found in runs before it was known that they belong
+        together: an earlier question may have had no answer."""
+        oldest = min(runs, default=0)
+        for run in runs:
+            before = self._oldest.pop(run, run)
+            self._oldest[run] = oldest
+            if before != oldest and (found := self._runs.pop(before, None)) is not None:
+                self._runs.setdefault(oldest, Search()).join(found)
+        while len(self._oldest) > CONNECTED:
+            self._oldest.pop(next(iter(self._oldest)))
 
     def add(self, span: Span, call: CallContent) -> None:
         """A span that has ended. Nothing waits for it."""
@@ -102,14 +118,16 @@ class Preparation:
                 self._task = asyncio.ensure_future(self._work())
 
     def _give_up(self, job: _Job) -> None:
-        self._search(job).doubt = True
+        self._search(job).lost = True
         job.span.content = not_looked_through(job.call)
         self.send(job.span)
 
     async def _told(self, job: _Job) -> CallContent:
         """The call with what flow-control knows; without an answer nothing of it shows."""
         try:
-            return job.call.told(await self.ask(job.span.run))
+            answer = await self.ask(job.span.run)
+            self._connect(answer.get("runs") or ())
+            return job.call.told(answer)
         except Exception as exc:  # noqa: BLE001 - a trace never stops a worker
             log.warning("credentials of a run not asked for: %s", type(exc).__name__)
             return job.call

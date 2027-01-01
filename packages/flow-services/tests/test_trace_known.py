@@ -64,23 +64,23 @@ async def _values(known: Known, run_id: int = 1) -> list[str] | None:
 
 
 @pytest.mark.parametrize(
-    ("near", "family"),
+    ("near", "asked"),
     [
         ({3: {"retry": 2}, 2: {"retry": 1}}, 1),
         ({3: {"above": 2}, 2: {"above": 1, "below": [3]}, 1: {"below": [2]}}, 1),
         ({3: {"below": [4]}, 4: {"above": 3}}, 3),
     ],
 )
-def test_tel_20_connected_runs_count_as_one(runs: Runs, near: dict[int, Any], family: int) -> None:
+def test_tel_20_connected_runs_count_as_one(runs: Runs, near: dict[int, Any], asked: int) -> None:
     runs.near = near
     runs.given = {n: {-1: {}, 0: {"password": f"geheimhund{n}"}} for n in (1, 2, 3, 4)}
-    members = {1: {1, 2, 3}, 3: {3, 4}}[family]
+    members = {1: [1, 2, 3], 3: [3, 4]}[asked]
 
     async def body() -> None:
         known = Known(None)  # type: ignore[arg-type]
         known.handed(3, WORKER, {}, model=False)
         found = await known.of(3, WORKER)
-        assert found == {"family": family, "known": [f"geheimhund{n}" for n in sorted(members)]}
+        assert found == {"runs": members, "known": [f"geheimhund{n}" for n in members]}
 
     asyncio.run(body())
 

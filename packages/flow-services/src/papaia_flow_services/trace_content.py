@@ -316,7 +316,7 @@ class _Cleaner(_Limit):
         return FILE
 
     def taken(self, item: Any) -> str:
-        self.search.learn(item)
+        self.search.take(item)
         return SECRET
 
     @staticmethod
@@ -468,9 +468,8 @@ class CallContent:
     # alone, such as the token of its step.
     settings: frozenset[str]
     alone: frozenset[str]
-    # What flow-control says of the run (``trace_known``): its family, and the credentials
-    # named in what that took in. None: not said.
-    family: int = 0
+    # The credentials named in what the run and those connected to it took in, from
+    # flow-control (``trace_known``). None: not said.
     known: frozenset[str] | None = None
     # False: too long to be looked at as a whole, so nothing of it is kept.
     whole: bool = True
@@ -486,7 +485,7 @@ class CallContent:
         known = answer.get("known")
         if not isinstance(known, list):
             return self
-        return replace(self, family=int(answer.get("family") or 0), known=known_values(known))
+        return replace(self, known=known_values(known))
 
     def trimmed(self) -> CallContent:
         """A copy, without its values if it is too long."""
@@ -504,7 +503,7 @@ class CallContent:
         Where a credential could not be taken out of a text, what came out of that
         call and everything after it has no known class: it may repeat it."""
         search.learn(*self.settings, *(self.known or ()))
-        in_doubt = search.doubt or self.known is None
+        in_doubt = search.doubt or search.lost or self.known is None
         search.limit = min(search.work + WORK_CALL, WORK_RUN)
         search.until = time.monotonic() + LOOK_S
         try:

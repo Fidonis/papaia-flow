@@ -60,7 +60,7 @@ def test_tel_20_what_was_found_first_is_known_afterwards() -> None:
 
 def test_tel_20_connected_runs_share_what_was_found() -> None:
     async def ask(run: int) -> dict[str, Any]:
-        return {"family": 1 if run < 3 else run, "known": []}  # noqa: PLR2004
+        return {"runs": [1, 2] if run < 3 else [run], "known": []}  # noqa: PLR2004
 
     async def go() -> list[tracing.Span]:
         sent: list[tracing.Span] = []
@@ -74,6 +74,84 @@ def test_tel_20_connected_runs_share_what_was_found() -> None:
     _, below, other = asyncio.run(go())
     assert "below" in _result(below) and MARKER not in _result(below)
     assert MARKER in _result(other)
+
+
+@pytest.mark.parametrize("known_by", ["setting", "token", "name", "not clear"])
+@pytest.mark.parametrize("how", ["error", "nothing", "no room"])
+@pytest.mark.parametrize(("first", "second"), [(7, 7), (7, 3), (3, 7)])
+def test_tel_20_a_question_without_an_answer_loses_nothing(
+    monkeypatch: pytest.MonkeyPatch, known_by: str, how: str, first: int, second: int
+) -> None:
+    """The first call of a run, of a subflow or of the run a later one continues: what it
+    brought is known as soon as flow-control names the connected runs."""
+    word = "moorhuhnpfad"
+    brought: dict[str, dict[str, Any]] = {
+        "setting": {"settings": {"user": word}},
+        "token": {"given_with": (word,)},
+        "name": {},
+        "not clear": {},
+    }
+    output = {
+        "setting": {"text": "harvest"},
+        "token": {"text": word},
+        "name": {"password": word},
+        "not clear": {"text": f"Passwort:\n\n{word}"},
+    }[known_by]
+    asked = 0
+
+    async def ask(_run: int) -> dict[str, Any]:
+        nonlocal asked
+        asked += 1
+        if asked == 1 and how == "error":
+            raise TimeoutError
+        return {} if asked == 1 and how == "nothing" else {"runs": [3, 7], "known": []}
+
+    async def go() -> list[tracing.Span]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append, ask)
+        with monkeypatch.context() as full:
+            if how == "no room":
+                full.setattr(trace_preparation, "WAITING", 0)
+            work.add(_span(first), _call(output, **brought[known_by]))
+            await work.settle(30)
+        for run in (second, first):
+            work.add(_span(run), _call({"text": f"harvest {word}"}))
+        await work.settle(30)
+        return sent
+
+    spans = asyncio.run(go())
+    assert len(spans) == 3  # noqa: PLR2004
+    assert word not in str([_result(span) for span in spans])
+    # What was not looked through at all, or not clear, leaves the rest unknown.
+    shown = how != "no room" and known_by != "not clear"
+    assert all(("harvest" in _result(span)) == shown for span in spans[1:])
+
+
+def test_tel_20_a_call_without_room_counts_while_another_is_looked_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    look = CallContent.look
+
+    def slow(self: CallContent, search: Search) -> Any:
+        time.sleep(0.1)
+        return look(self, search)
+
+    monkeypatch.setattr(CallContent, "look", slow)
+
+    async def go() -> list[tracing.Span]:
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append, nothing_named)
+        work.add(_span(), _call({"a": "harvest"}))
+        await asyncio.sleep(0.05)
+        monkeypatch.setattr(trace_preparation, "WAITING", 0)
+        work.add(_span(), _call({"password": MARKER}))
+        monkeypatch.setattr(trace_preparation, "WAITING", 64)
+        await work.settle(30)
+        work.add(_span(), _call({"a": "harvest"}))
+        await work.settle(30)
+        return sent
+
+    assert _result(asyncio.run(go())[-1]) == notice(None)
 
 
 @pytest.mark.parametrize("how", ["error", "nothing", "late"])

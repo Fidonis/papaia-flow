@@ -108,6 +108,10 @@ class of the workflow alone would show a confidential record of the ERP as `inte
    worker it handed a step of that run to, and only while the run is in debug with content. The
    values stand in the memory of both processes alone, in flow-control for at most 200 runs and
    30 seconds after the end of a run. Without debug nothing is read, kept or asked.
+   Of a value that is taken out the first word that is none of an ordinary sentence is also
+   looked for alone, because the line may go on after it. What a worker found in a run counts for
+   all runs flow-control names as connected, also if an earlier question had no answer. After a call
+   without room or too long, nothing of these runs shows.
    What a file holds or what stands beside it is not shown, but learnt from in the same way.
 10. **Asked again right before each request.** The answer of ADR 0240 that lets spans leave also
    says whether their content may: the release stands by its real end, four eyes are not
@@ -157,7 +161,8 @@ Debug stays locked by `trace_debug.NOTICE_SHOWN` until the change that brings th
   words, another credential, such as a token, that looks like an ordinary word and follows its
   name without a sign, and one that was changed, such as spelled backwards or cut in pieces.
   `credential_cases.json` holds the words and, for each kind of value, the places where it is
-  not found.
+  not found. Other ways to say a password in a sentence may exist. A field with a clear name does
+  not depend on any of this.
 - A call with more than can be looked at shows nothing, and neither does what follows in the run:
   a credential named behind the limit may stand without its name before it. A table with more
   than about 13,000 rows of four columns is such a call, and so is a long text with the name of

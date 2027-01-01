@@ -1303,6 +1303,42 @@ def test_tel_20_what_started_the_run_names_a_credential(
     run(body())
 
 
+@pytest.mark.parametrize(
+    "said", [{"password": WORD, "text": WORD}, {"note": f"Passwort {WORD}", "text": WORD}]
+)
+def test_tel_20_a_signal_names_a_credential(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    said: dict[str, Any],
+) -> None:
+    """No call brought it, so no worker has seen where it was named."""
+    text = definition(
+        """
+- {id: reply, type: wait_signal@1, signal: answered, correlation: "x1", timeout: 1h}
+- {id: ship, type: erp/ship@1, connection: c1, input: {text: "harvest ${steps.reply.output.text}"}}
+"""
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            run_id = await d.r.start(text, event("x"))
+            worker = await d.worker()
+            woken: list[int] = []
+            for _ in range(20):
+                await worker.round()
+                await worker.idle()
+                if woken := await d.r.env.layer.deliver_signal("answered", "x1", said):
+                    break
+            assert woken == [run_id]
+            assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            assert worker.caller.got == [{"text": f"harvest {WORD}"}]  # type: ignore[attr-defined]
+            await _carried(d, 1)
+
+    run(body())
+
+
 def test_tel_20_a_name_in_the_arguments_counts_at_every_worker(
     dsn: str,  # noqa: F811
     tmp_path: Path,

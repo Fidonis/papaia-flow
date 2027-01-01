@@ -89,7 +89,7 @@ class Known:
         self._runs.clear()
 
     async def of(self, run_id: int, worker: str) -> dict[str, Any] | None:
-        """``family``: the number the connected runs share, and ``known``: the values; None
+        """``runs``: those connected with it and itself, and ``known``: the values; None
         for not known, and for a worker that was handed no step of the run."""
         run = self._runs.get(run_id)
         if run is None or worker not in run.workers:
@@ -109,8 +109,7 @@ class Known:
             if number in family:
                 continue
             use = await used(self.pool, number)
-            # 0: below a run that is not known.
-            if use is None or use.above_run == 0 or len(family) >= RUNS_MAX:
+            if use is None or len(family) >= RUNS_MAX:
                 return None
             run = family[number] = self._run(number)
             given = await brought(self.pool, number, run.places)
@@ -119,6 +118,7 @@ class Known:
             if given:
                 run.places |= given.keys()
                 self._learn(run, functools.partial(learn_texts, list(given.values())))
+            # Below a run that is not known, ``above_run`` is 0, and no run has that number.
             near = (use.retry_of, use.above_run, *(step.child for step in use.steps))
             todo += [other for other in near if other is not None]
         # After all that was handed in before.
@@ -127,8 +127,7 @@ class Known:
         for number, run in family.items():
             if not run.workers:  # not in debug itself: nobody says when it ends
                 asyncio.get_running_loop().call_later(AFTER_S, self._forget, number)
-        # The oldest run of a family has the lowest number.
-        return None if known is None else {"family": min(family), "known": known}
+        return None if known is None else {"runs": sorted(family), "known": known}
 
     def _run(self, run_id: int) -> _Run:
         run = self._runs.pop(run_id, None) or _Run()
