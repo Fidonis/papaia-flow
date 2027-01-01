@@ -52,7 +52,16 @@ _LEARNT_MAX = 1000
 # Words looked at for the first that is none of an ordinary sentence.
 _FIRST = 20
 _APART = re.compile(r"[\s;,<>&\"']+")
-_SCHEMES = frozenset({"basic", "bearer", "digest", "negotiate", "token"})
+_SCHEMES = frozenset({"basic", "bearer", "digest", "negotiate", "token", "apikey", "api-key"})
+# The parts of a cookie or of the answer to a challenge, and those that are no credential.
+_SETTING = re.compile(r"(?:^|[;,\s])\s{0,8}([\w.$-]{1,80})=\"?([^;,\"\s]++)")
+_ORDINARY_WORDS = (
+    "path domain expires max-age samesite priority version lang language locale theme secure "
+    "httponly partitioned username realm uri algorithm qop nc signedheaders"
+)
+_ORDINARY = frozenset(_ORDINARY_WORDS.split())
+# What names the token that follows.
+_HEADER = re.compile(r"auth(?:ori[sz]ation)?[\"']?\s{0,8}[:=]\s{0,8}[\"']?\Z", re.IGNORECASE)
 _PAIR_NAMES = frozenset({"name", "key", "field", "header", "id", "parameter", "feld"})
 _PAIR_VALUES = frozenset({"value", "val", "content", "data", "text", "wert", "inhalt"})
 
@@ -226,14 +235,16 @@ class Search:
     def take(self, value: Any) -> None:
         """Learns what stood behind the name of a credential. The line may go on after
         it, so the first word that is none of an ordinary sentence counts alone too."""
-        text = value[:_LEARNT_MAX] if isinstance(value, str) else ""
-        for part in _APART.split(text)[:_FIRST]:
-            word = part.strip(_AROUND + "`*|")
-            if not any(c.isalnum() for c in word) or word.lower() in FOLLOWERS | _SCHEMES:
-                continue
-            if len(word) >= KNOWN_MIN:
-                self.known.add(word)
-            break
+        text = value if isinstance(value, str) else ""
+        said = [p.strip(_AROUND + "`*|") for p in _APART.split(text[:_LEARNT_MAX])[:_FIRST]]
+        said = [word for word in said if any(c.isalnum() for c in word)]
+        unusual = [word for word in said if word.lower() not in FOLLOWERS | _SCHEMES]
+        # ``ApiKey 48291375``: of two words the first may name the kind.
+        words = unusual if len(said) == 2 else unusual[:1]  # noqa: PLR2004
+        for found in _SETTING.finditer(text):
+            if found[1].lower() not in _ORDINARY:
+                words.append(found[2].rstrip("="))
+        self.known |= {word for word in words if len(word) >= KNOWN_MIN}
         self.learn(value)
 
     def join(self, other: Search) -> None:
@@ -436,7 +447,11 @@ def _without_tokens(text: str, search: Search) -> str:
         if found[0].startswith("-----"):
             end = _KEY_END.search(text, at)
             at = len(text) if end is None else end.end()
-        search.learn(text[found.start() : at])
+        token = text[found.start() : at]
+        # ``basic knowledge`` goes here, but is no credential to look for later.
+        named = _HEADER.search(text, max(0, found.start() - 40), found.start()) is not None
+        sure = named or token[:6].lower() == "digest" or token.split()[-1].isdigit()
+        (search.take if sure else search.learn)(token)
     return "".join([*out, text[at:]])
 
 

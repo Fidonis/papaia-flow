@@ -795,7 +795,7 @@ def test_tel_20_neither_connection_nor_token_is_part_of_the_content(
                         handed.append(str(step))
                 return answer
 
-            worker.control.post = claim  # type: ignore[method-assign]
+            worker.control.post = claim  # type: ignore[method-assign, assignment]
             run_id = await d.r.start(definition(ONE), event("harvest"))
             assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
             assert "ZEBRA-setting" in handed[0]
@@ -949,7 +949,7 @@ def test_tel_05_an_answer_from_old_data_has_at_least_its_class(
 ) -> None:
     def refuse_model() -> Model:
         model = Model()
-        model._take = lambda _request: httpx.Response(400, json={})  # type: ignore[method-assign]
+        model._take = lambda _request: httpx.Response(400, json={})  # type: ignore[method-assign, assignment]
         return model
 
     async def body(data_class: str) -> None:
@@ -1450,7 +1450,7 @@ def test_tel_07_without_content_a_claim_is_as_before(
                     traces.extend(step.get("trace") for step in answer["claims"])
                 return answer
 
-            worker.control.post = claim  # type: ignore[method-assign]
+            worker.control.post = claim  # type: ignore[method-assign, assignment]
             run_id = await d.r.start(CARRIED, event("x"))
             assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
             assert len(traces) == 3  # noqa: PLR2004
@@ -1503,7 +1503,7 @@ def test_tel_20_the_values_go_to_the_worker_that_prepares_the_run_alone(
                     answers.append(answer)
                 return answer
 
-            worker.control.post = noted  # type: ignore[method-assign]
+            worker.control.post = noted  # type: ignore[method-assign, assignment]
             run_id = await d.r.start(CARRIED, event("x"))
             assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
             await worker._contents.settle(30)
@@ -1564,7 +1564,7 @@ def test_tel_07_no_step_waits_for_what_flow_control_looks_through(
                     claims.append(time.monotonic() - started)
                 return answer
 
-            worker.control.post = timed  # type: ignore[method-assign]
+            worker.control.post = timed  # type: ignore[method-assign, assignment]
             run_id = await d.r.start(CARRIED, event("x"))
             assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
             assert max(claims) < 0.9  # noqa: PLR2004

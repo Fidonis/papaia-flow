@@ -191,6 +191,38 @@ def test_tel_20_the_word_itself_is_known_later(case: dict[str, Any]) -> None:
             assert word not in str(found), where
 
 
+@pytest.mark.parametrize("case", LIST["unharmed"], ids=lambda case: str(case["name"]))
+def test_what_stands_beside_a_credential_stays_later(case: dict[str, Any]) -> None:
+    search, again = Search(), "".join(case["again"])
+    _model("".join(case["text"]), "harvest", search)
+    (message,) = json.loads(_model(again, "harvest", search).fields[INPUT])
+    assert message["parts"][0]["content"] == again
+
+
+def test_tel_20_the_word_behind_an_unknown_kind_is_known_later() -> None:
+    search = Search()
+    _model("Authorization: Hausmarke sonnenblume", "harvest", search)
+    assert "sonnenblume" not in str(_model("so take sonnenblume", "harvest", search))
+
+
+def test_tel_20_a_cookie_with_very_many_values_leaves_the_rest_unknown() -> None:
+    search = Search()
+    text = "Cookie: " + "; ".join(f"c{n}=nordwind{n}" for n in range(300))
+    _model(text, "harvest", search)
+    assert set(_model("nordwind299", "harvest", search).fields.values()) == {notice(None)}
+    search = Search()
+    _model("Cookie: sid=" + "nordwind" * 2_000, "harvest", search)
+    assert "nordwind" not in str(_model("so " + "nordwind" * 2_000, "harvest", search))
+
+
+def test_ordinary_words_of_a_header_stay() -> None:
+    search = Search()
+    _model("It needs basic knowledge.", "harvest", search)
+    plain({"cookie": "lang=german; theme=darkness; Path=/harvest"}, search)
+    later = _model("german knowledge of darkness in /harvest", "harvest", search)
+    assert trace_credentials.LEFT_OUT not in later.fields[INPUT]
+
+
 def test_tel_20_a_field_with_more_than_the_password() -> None:
     search = Search()
     plain({"password": "sonnenblume bitte aendern"}, search)
