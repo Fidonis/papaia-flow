@@ -69,6 +69,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import ssl
@@ -88,6 +89,9 @@ from papaia_flow_sdk import ActionFailure, provider_app
 from papaia_flow_sdk.artifacts import Fetcher
 
 ANSWER_MAX_BYTES = 1024 * 1024
+log = logging.getLogger("flow.link-bridge")
+# The correlation id in the line of a direct call is cut here.
+CORRELATION_MAX = 128
 QUERY_METHODS = ("GET", "DELETE")
 _HTTP_CLASS = {
     401: "auth",
@@ -230,14 +234,16 @@ def _rest_address(
     servers: Mapping[str, str],
     *,
     every: bool,
-) -> str:
-    """The base address of a REST action: the declared one, else the one the
-    operator names for its server, else the one flow-control handed over
-    from the platform catalog (ADR 0227)."""
+) -> tuple[str, bool]:
+    """The base address of a REST action and whether it is the one of the
+    platform catalog: the declared one, else the one the operator names for
+    its server, else the one flow-control handed over from the platform
+    catalog (ADR 0227). Only the last is a catalog address (ADR 0198)."""
     if action.get("base_url"):
-        return str(action["base_url"])
+        return str(action["base_url"]), False
     server = str(action["server"])
-    url = servers.get(server) or call.get("address")
+    named = servers.get(server)
+    url = named or call.get("address")
     if not isinstance(url, str) or not url.strip():
         raise ActionFailure("permanent", f"no address for {server}; nothing was sent")
     url = url.strip().rstrip("/")
@@ -263,7 +269,49 @@ def _rest_address(
             + (" nor anything under the profile kritis" if every else "")
             + "; nothing was sent",
         )
-    return url
+    return url, not named
+
+
+async def _direct(  # noqa: PLR0913, PLR0917 - the parts of one call
+    http: httpx.AsyncClient,
+    action: Mapping[str, Any],
+    body: Any,
+    bearer: str,
+    call: Mapping[str, Any],
+    base: str,
+    path: str,
+) -> Any:
+    """:func:`_rest` at an address of the catalog that is called without the
+    proxy of the environment. The proxy wrote one line per connection; the
+    bridge writes that line here: target name and port, correlation id, byte
+    counts and outcome, never a token and never a body (ADR 0198,
+    amendment)."""
+    parts = urlsplit(base)
+    stats: dict[str, Any] = {}
+    outcome = "ok"
+    try:
+        return await _rest(http, action, body, bearer, call, base=base, path=path, stats=stats)
+    except ActionFailure as exc:
+        outcome = exc.error_class
+        raise
+    except Exception:
+        outcome = "error"
+        raise
+    finally:
+        log.info(
+            json.dumps(
+                {
+                    "event": "link_direct",
+                    "target": f"{(parts.hostname or '').lower()}:{parts.port or 443}",
+                    "correlation": str(call.get("execution_id", ""))[:CORRELATION_MAX],
+                    "outcome": outcome,
+                    "status": stats.get("status"),
+                    "sent": stats.get("sent", 0),
+                    "received": stats.get("received", 0),
+                },
+                separators=(",", ":"),
+            )
+        )
 
 
 def _route(action: Mapping[str, Any], data: Any, run: Mapping[str, Any]) -> tuple[str, Any]:
@@ -285,6 +333,7 @@ async def _rest(  # noqa: PLR0912, PLR0913 - one branch per answer, the parts of
     *,
     base: str | None = None,
     path: str | None = None,
+    stats: dict[str, Any] | None = None,
 ) -> Any:
     method = str(action["method"])
     base = base if base is not None else str(action["base_url"])
@@ -305,6 +354,8 @@ async def _rest(  # noqa: PLR0912, PLR0913 - one branch per answer, the parts of
     }
     if "content" in request:
         headers["Content-Type"] = "application/json"
+        if stats is not None:
+            stats["sent"] = len(request["content"])
     try:
         # The address is the declared one, whatever the input holds.
         status, content, encoding = await _answer(
@@ -319,6 +370,9 @@ async def _rest(  # noqa: PLR0912, PLR0913 - one branch per answer, the parts of
         raise ActionFailure("retryable", "not connected", nothing_sent=True) from exc
     except httpx.HTTPError as exc:
         raise ActionFailure(lost, type(exc).__name__) from exc
+    if stats is not None:
+        stats["status"] = status
+        stats["received"] = 0 if content is None else len(content)
     if status in _HTTP_CLASS:
         raise ActionFailure(_HTTP_CLASS[status], f"the application answered {status}")
     if status >= 500:  # noqa: PLR2004
@@ -347,12 +401,20 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
     context: ContextVerifier | None = None,
     context_mode: str = "enforce",
     platform: httpx.AsyncClient | None = None,
+    direct: httpx.AsyncClient | None = None,
+    direct_peer: str = "",
     artifacts: Fetcher | None = None,
 ) -> Starlette:
     """The bridge of the link ``addon`` for its approved ``declaration``.
     ``servers`` maps the name of each declared tool server to its address.
     ``platform`` is the client for addresses inside the installation, which
     trusts the platform CA and nothing else; None: they get no call.
+    ``direct`` is the same client without the proxy of the environment; only
+    an address of the platform catalog that flow-control hands over with the
+    call, whose host is exactly ``direct_peer`` (the one service of the
+    add-on this bridge serves), is called with it (ADR 0198, amendment), and
+    one line says so per call. Any other address, and every address while
+    ``direct_peer`` is empty, keeps ``platform``.
     ``artifacts`` is the way to the files of the run (ADR 0228); None: a call
     that names one is refused."""
     errors = link.declaration_errors(declaration) or link.problems(addon, declaration)
@@ -382,9 +444,10 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
     # Calls with files are made one at a time: each holds its content.
     turn = asyncio.Lock()
 
-    def client(url: str) -> httpx.AsyncClient:
+    def client(url: str, *, catalog: bool = False) -> httpx.AsyncClient:
         """The client for ``url``: inside the installation the one of the
-        platform CA, which must exist before anything is sent."""
+        platform CA, which must exist before anything is sent. An address of
+        the catalog is called direct when the bridge has that client."""
         if not inside(url):
             return http
         if platform is None:
@@ -393,6 +456,8 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
                 f"tls: no platform CA to check {_host(url)} ({PLATFORM_CA_SETTING});"
                 " nothing was sent",
             )
+        if catalog and direct is not None and direct_peer and _host(url) == direct_peer:
+            return direct
         return platform
 
     def handler(action: Mapping[str, Any]) -> Any:
@@ -409,19 +474,22 @@ def create_app(  # noqa: PLR0913 - the settings of one bridge
                 return await files.send(tool, artifacts, turn, call)
             data, filled = _run_fields(action, data)
             files = _checked(action, data)
-            base = _rest_address(action, call, servers, every=every)
+            base, from_catalog = _rest_address(action, call, servers, every=every)
             # Refuses a file in the path: the reference is no segment.
             _route(action, files.data, filled)
             if files.fields and action["method"] in QUERY_METHODS:
                 raise ActionFailure(
                     "invalid_input", f"{files.fields[0].name}: a query takes no file"
                 )
-            through = client(base)
+            through = client(base, catalog=from_catalog)
+            is_direct = direct is not None and through is direct
             bearer = _bearer(action, call)
 
             async def rest(complete: Any) -> Any:
                 path, body = _route(action, complete, filled)
-                return await _rest(through, action, body, bearer, call, base=base, path=path)
+                if not is_direct:
+                    return await _rest(through, action, body, bearer, call, base=base, path=path)
+                return await _direct(through, action, body, bearer, call, base, path)
 
             return await files.send(rest, artifacts, turn, call)
 
