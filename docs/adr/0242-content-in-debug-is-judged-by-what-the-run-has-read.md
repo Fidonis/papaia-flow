@@ -161,8 +161,9 @@ Debug stays locked by `trace_debug.NOTICE_SHOWN` until the change that brings th
   words, another credential, such as a token, that looks like an ordinary word and follows its
   name without a sign, and one that was changed, such as spelled backwards or cut in pieces.
   `credential_cases.json` holds the words and, for each kind of value, the places where it is
-  not found. Other ways to say a password in a sentence may exist. A field with a clear name does
-  not depend on any of this.
+  not found. Other ways to say a password in a sentence may exist. In a list of names, such as
+  `fields` or `required`, a word after the name of a password counts as the next name. A field
+  with a clear name does not depend on any of this.
 - A call with more than can be looked at shows nothing, and neither does what follows in the run:
   a credential named behind the limit may stand without its name before it. A table with more
   than about 13,000 rows of four columns is such a call, and so is a long text with the name of

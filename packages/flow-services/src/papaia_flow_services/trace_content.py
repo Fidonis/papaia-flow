@@ -68,7 +68,11 @@ DEPTH = 64
 # How often JSON may be packed into a text of JSON and is still looked into.
 PACKED = 16
 
-_COLUMNS = frozenset({"columns", "header", "headers", "fields", "spalten"})
+_COLUMNS = frozenset({"columns", "cols", "fields", "spalten"})
+# Names of columns beside rows; alone they can be a list of names and values.
+_HEADERS = frozenset({"header", "headers"})
+# Lists of names, in which a name is not followed by its value.
+_NAMES = _COLUMNS | {"required", "optional", "keys", "names", "properties", "attributes"}
 _FILE_KEY = re.compile(r"base64|^attachments?$|^anh[aä]nge?$", re.IGNORECASE)
 _ADDRESS = re.compile(
     r"(?<!\w)data:[\w.+*-]{0,80}(?:/[\w.+*-]{0,80})?(?:;[^,;\s\"'<>]{0,80}){0,8},"
@@ -256,13 +260,36 @@ class _Cleaner(_Limit):
         """The places of credentials in the rows of ``{"columns": …, "rows": …}``,
         also of ``{"schema": {"columns": …}, "rows": …}``; None without columns."""
         for key, item in value.items():
-            if str(key).lower() in _COLUMNS and isinstance(item, list):
+            if isinstance(item, list) and str(key).lower() in _COLUMNS | _HEADERS:
                 return trace_credentials.columns(item)
         if not within:
             return None
         below = [self._table(v, within - 1) for v in value.values() if isinstance(v, Mapping)]
         found = [places for places in below if places is not None]
         return frozenset().union(*found) if found else None
+
+    @staticmethod
+    def _heads(name: str, value: Mapping[Any, Any]) -> bool:
+        """Whether the list under ``name`` holds names alone."""
+        low = name.lower()
+        return low in _NAMES or (
+            low in _HEADERS
+            and any(isinstance(v, list) and v and isinstance(v[0], list) for v in value.values())
+        )
+
+    def _names_alone(self, item: list[Any], depth: int) -> list[Any]:
+        """Names, which are not the values of the names before them, unless one clearly
+        is a value."""
+        out: list[Any] = []
+        before = ""
+        for column in item:
+            if before and trace_credentials.is_clearly_a_value(column, before):
+                out.append(self.taken(column))
+                before = ""
+                continue
+            out.append(self.value(column, depth))
+            before = column if trace_credentials.names_the_next(column) else ""
+        return out
 
     def _mapping(self, value: Mapping[Any, Any], depth: int) -> Any:
         around, own = self._places, self._table(value)
@@ -277,7 +304,6 @@ class _Cleaner(_Limit):
             return self._file(value, depth)
         secret = trace_credentials.pair(value)
         pair = trace_credentials.is_pair(value)
-        places = self._places
         self.took()
         out: dict[str, Any] = {}
         for key, item in value.items():
@@ -288,9 +314,8 @@ class _Cleaner(_Limit):
                 out[self.name(name)] = self._file(item, depth + 1)
             elif name in secret or self._secret(name, item, pair=pair):
                 out[self.name(name)] = self.taken(item)
-            elif places and name.lower() in _COLUMNS and isinstance(item, list):
-                # Names, and not the values that follow names.
-                out[self.name(name)] = [self.value(column, depth + 2) for column in item]
+            elif isinstance(item, list) and self._heads(name, value):
+                out[self.name(name)] = self._names_alone(item, depth + 2)
             else:
                 out[self.name(name)] = self.value(item, depth + 1)
         return out
