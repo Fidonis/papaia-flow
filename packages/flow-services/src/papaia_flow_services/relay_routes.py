@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from papaia_flow_services import names
 
@@ -59,7 +60,7 @@ class RelayRoute:
 
 _ALL = frozenset({STUDIO, ASSISTANT, ME})
 _STARTERS = frozenset({STUDIO, ASSISTANT})
-# A client that starts runs and calls no other route (ADR 0232).
+# A client that starts runs without a person present (ADR 0232).
 _RUN_STARTERS = _STARTERS | {MESSENGER}
 _STUDIO = frozenset({STUDIO})
 
@@ -90,7 +91,7 @@ ROUTES: tuple[RelayRoute, ...] = (
     ),
     RelayRoute("GET", "/workflows/{name}/input-schema", _STARTERS),
     RelayRoute("POST", "/runs", _RUN_STARTERS),
-    RelayRoute("POST", "/workflows/{name}/signals", _STUDIO),
+    RelayRoute("POST", "/workflows/{name}/signals", _STUDIO | {MESSENGER}),
     RelayRoute("GET", "/runs/{run_id}", _STARTERS),
     # Which workflows use an app or an operation of the catalog (ADR 0234).
     RelayRoute("GET", "/studio-apps/{app}/workflows", _STUDIO),
@@ -101,6 +102,42 @@ ROUTES: tuple[RelayRoute, ...] = (
     RelayRoute("GET", "/workflow-requests/{request}", _STUDIO),
     MCP_USE,
 )
+
+
+@dataclass(frozen=True)
+class SignalRule:
+    """What a client may send on the signals route (ADR 0238). flow-api
+    checks it, whichever way the call came; the relay reads no body. The
+    defaults are the rule of every client without an entry of its own."""
+
+    names: frozenset[str] | None = None  # None: every signal name
+    run_id_required: bool = False
+    payload: bool = True
+
+    def refusal(self, signal: str, body: Mapping[str, Any]) -> str | None:
+        """Why the client may not send ``signal`` with ``body``, or None.
+        Names the rule and never what was sent."""
+        if self.names is not None and signal not in self.names:
+            return "this client sends only: " + ", ".join(sorted(self.names))
+        if self.run_id_required and "run_id" not in body:
+            return "this client has to name the run (run_id)"
+        # An empty list, a zero or null would reach the run as its output.
+        if not self.payload and body.get("payload", {}) != {}:
+            return "this client sends no payload"
+        return None
+
+
+SIGNAL_RULES: Mapping[str, SignalRule] = {
+    MESSENGER: SignalRule(
+        names=frozenset({"messenger_answer"}), run_id_required=True, payload=False
+    ),
+}
+
+
+def signal_rule(client: str) -> SignalRule:
+    """The rule of the client ``azp`` on the signals route."""
+    return SIGNAL_RULES.get(client, SignalRule())
+
 
 # Path parameters: what each may look like; anything else is not forwarded.
 PARAMETERS: Mapping[str, re.Pattern[str]] = {

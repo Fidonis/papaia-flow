@@ -374,6 +374,17 @@ class RunView:
 
 
 @dataclass(frozen=True)
+class SignalTarget:
+    """The run a signal that names a run is for (ADR 0238): the unfinished
+    run itself or the one that continues it. ``waiting``: it waits for the
+    signal now, so the signal wakes it."""
+
+    run_id: int
+    folder: str
+    waiting: bool
+
+
+@dataclass(frozen=True)
 class RunSummary:
     """One line of a run listing (FA-19, ``GET /runs``)."""
 
@@ -745,8 +756,19 @@ class ExecutionLayer(Protocol):
     async def set_wait_due(self, run_id: int, position: int, due_at: dt.datetime) -> bool: ...
 
     async def deliver_signal(
-        self, name: str, correlation: str, payload: Any = None, workflow: str | None = None
+        self,
+        name: str,
+        correlation: str,
+        payload: Any = None,
+        workflow: str | None = None,
+        *,
+        run_id: int | None = None,
+        person: str | None = None,
     ) -> list[int]: ...
+
+    async def signal_target(
+        self, run_id: int, name: str, correlation: str, *, workflow: str, person: str
+    ) -> SignalTarget | None: ...
 
     async def cancel(
         self, run_id: int, actor: str | None = None, reason: str | None = None

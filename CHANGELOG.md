@@ -12,6 +12,13 @@ file mirrors the published releases.
 
 ### Added
 
+- A signal can name the run it is for: `run_id` on
+  `POST /api/v1/workflows/{name}/signals` wakes only that run of the caller, or
+  the run that continues it, and the answer says `delivered`, `gone` or, as
+  `409 FLOW-SIGNAL-NOT-WAITING-YET`, that the run does not wait yet; the same
+  idempotency key may then be used again. `papaia-messenger-gate` may call the
+  route through the relay, with one signal name, a named run and no payload
+  (ADR 0238, addendum to ADR 0232).
 - `flow person export` and `flow person erase`: the data protection officer gives
   out or erases what Flow holds about a person. `erase` shows what it found, asks
   for the person, and says at the end what is left to do, what stays and for how
