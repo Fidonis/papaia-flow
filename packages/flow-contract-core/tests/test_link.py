@@ -200,5 +200,9 @@ def test_clear_text_addresses_are_named() -> None:
     assert link.clear_text(clear) == ["find-customer"]
     assert link.problems("crm-standin", clear) == ["base_url of find-customer is clear text"]
     clear["actions"][1]["identity"] = "service"
+    # A service action that names an audience carries a run token (ADR 0239),
+    # an action that keeps a connection secret does not.
+    assert link.clear_text(clear) == ["find-customer"]
+    del clear["actions"][1]["audience"]
     assert link.clear_text(clear) == []
     assert link.clear_text(clear, every=True) == ["find-customer"]

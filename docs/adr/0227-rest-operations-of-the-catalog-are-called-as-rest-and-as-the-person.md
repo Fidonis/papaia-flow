@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0227: REST operations of the catalog are called as REST and as the person
 
+> Amended by ADR 0239 on 2027-01-01: point 6 admits a service account for an
+> entry that offers service identities only, under conditions that ADR
+> names.
+
 > Takes up the first open point of ADR 0136 (executing a derived action:
 > REST route from the catalog) and amends rule 7 there. Amends ADR 0196
 > point 5 for REST operations only. ADR 0115 (link bridge), ADR 0157

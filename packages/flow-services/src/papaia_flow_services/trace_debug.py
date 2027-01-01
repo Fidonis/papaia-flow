@@ -323,11 +323,12 @@ class TraceDebug:
 async def appointer(
     con: asyncpg.Connection | asyncpg.Pool, workflow: str, person: str
 ) -> str | None:
-    """Who made ``person`` the deputy of ``workflow``; None when they are not, or
-    when they named themselves, which makes nobody responsible."""
+    """Who made ``person`` the deputy of ``workflow``, also if somebody named them
+    once more since; None when they are not the deputy, or when they named
+    themselves, which makes nobody responsible."""
     found: str | None = await con.fetchval(
-        "SELECT set_by FROM flow_api.workflow_deputies"
-        " WHERE workflow = $1 AND deputy = $2 AND set_by <> $2",
+        "SELECT coalesce(appointed_by, set_by) FROM flow_api.workflow_deputies"
+        " WHERE workflow = $1 AND deputy = $2 AND coalesce(appointed_by, set_by) <> $2",
         workflow,
         person,
     )
@@ -382,12 +383,14 @@ async def of_person(pool: asyncpg.Pool, person: str, limit: int) -> list[dict[st
 
 async def erase_person(con: asyncpg.Connection, person: str) -> None:
     """Erasure (Art. 17) in the caller's transaction: the person and the reason
-    they wrote go. A request of theirs that waits is withdrawn, which the chain
-    says without naming them; a release goes on until its end."""
+    they wrote go. A request that waits is withdrawn if it is theirs or the one of
+    a deputy they named, because nobody could tell an independent second person any
+    more; the chain says so without naming them. A release goes on until its end."""
     await con.execute(LOCK)
     withdrawn = await con.fetch(
         "UPDATE flow_api.trace_debug SET ended = 'declined', ended_at = clock_timestamp()"
-        " WHERE requested_by = $1 AND ended_at IS NULL AND approved_at IS NULL"
+        " WHERE $1 IN (requested_by, appointed_by) AND ended_at IS NULL"
+        " AND approved_at IS NULL"
         " RETURNING workflow",
         person,
     )
@@ -399,6 +402,13 @@ async def erase_person(con: asyncpg.Connection, person: str) -> None:
         " requested_by = nullif(requested_by, $1), approved_by = nullif(approved_by, $1),"
         " ended_by = nullif(ended_by, $1), appointed_by = nullif(appointed_by, $1)"
         " WHERE $1 IN (requested_by, approved_by, ended_by, appointed_by)",
+        person,
+    )
+    # Nobody knows any more who put the deputy in: as if they did it themselves.
+    # Also when set_by is who did, or naming the deputy once more would keep them.
+    await con.execute(
+        "UPDATE flow_api.workflow_deputies SET appointed_by = deputy"
+        " WHERE coalesce(appointed_by, set_by) = $1",
         person,
     )
 

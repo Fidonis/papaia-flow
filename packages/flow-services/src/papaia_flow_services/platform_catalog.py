@@ -41,7 +41,10 @@ Which links get a run token (ADR 0196) follows the confirmed pairings the
 core renders as ``azp`` of an entry: an entry that serves persons and names
 Flow's exchanging client there is a target with its audience
 (:func:`run_token_targets`, :class:`RunTokenTargets`). An add-on cannot
-declare ``azp``; what is not paired gets no target.
+declare ``azp``; what is not paired gets no target. An entry that offers
+service identities only is no such target: a service account named among its
+callers gets its own token for the entry's audience (:func:`service_targets`,
+ADR 0239).
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ from pathlib import Path
 from typing import Any
 
 from papaia_kit import catalog as kit
+from papaia_kit import names as kit_names
 
 from papaia_flow_contract import link, spec
 from papaia_flow_services import links, names
@@ -136,6 +140,12 @@ def _authored(schema: Any) -> tuple[Any, list[str]]:
     return out, ["data_class"]
 
 
+def _rest_only(entry: kit.Entry) -> bool:
+    """Whether every operation of ``entry`` is a REST operation."""
+    operations = entry.data.get("operations", ())
+    return bool(operations) and all(op.get("via") == "rest" for op in operations)
+
+
 def _action(name: str, entry: kit.Entry, operation: Mapping[str, Any]) -> dict[str, Any] | None:
     capability = capability_name(str(operation["name"]))
     if capability is None:
@@ -169,7 +179,14 @@ def _action(name: str, entry: kit.Entry, operation: Mapping[str, Any]) -> dict[s
         out["input_schema"], fields = _authored(out["input_schema"])
         if fields:
             out["run_fields"] = fields
-    if person and "audience" in entry.data:
+    if "audience" in entry.data and (person or _rest_only(entry)):
+        # A person's action names it for the run token of the person; an
+        # entry that offers service identities and declares REST operations
+        # only names it for the token of the run's service account (ADR
+        # 0239; one call of such a bridge is checked against one audience,
+        # so an entry that also declares tool calls keeps its secret). The
+        # callers the entry admits are read from the catalog at the call and
+        # are no part of the declaration (:class:`ServiceTargets`).
         out["audience"] = str(entry.data["audience"])
     if "timeout" in operation:
         out["timeout"] = str(operation["timeout"])
@@ -290,6 +307,54 @@ def run_token_targets(
     }
 
 
+def _audience_is_its_own(data: Mapping[str, Any], audience: str) -> bool:
+    """Whether the entry may name ``audience``: one the naming register of the
+    platform kit lists is named only by the modules it lists for it, so an
+    entry cannot take the audience of another module (ADR 0239). An audience
+    the register does not know (an add-on of another catalog) is the entry's
+    own as long as no other entry of the catalog names it."""
+    declarers = kit_names.declarers(audience, "audience")
+    return declarers is None or str(data.get("provider", "")) in declarers
+
+
+def service_targets(
+    catalog: kit.Catalog, *, own_audiences: tuple[str, ...] = names.AUDIENCES
+) -> dict[str, tuple[str, frozenset[str]]]:
+    """The entries whose REST operations a service account may call with its
+    own run token (ADR 0239), by the provider name of the link: the audience
+    and the callers (``azp``) the entry admits. An entry counts when it
+    offers exactly the identity ``service`` (an entry that also offers
+    ``person`` is a person's entry, ADR 0227), names an audience that is not
+    Flow's own, that no other entry of the catalog names and that the naming
+    register does not list for another module, and declares REST operations
+    only. Ids that share a
+    link name give none, as they give no link."""
+    named: Counter[str] = Counter()
+    audiences = Counter(
+        e.data.get("audience") for e in catalog.entries.values() if "audience" in e.data
+    )
+    found: dict[str, tuple[str, frozenset[str]]] = {}
+    for entry_id in sorted(catalog.entries):
+        name = link_name(entry_id)
+        if name is None:
+            continue
+        named[name] += 1
+        data = catalog.entries[entry_id].data
+        audience = data.get("audience")
+        callers = data.get("azp", ())
+        if (
+            isinstance(audience, str)
+            and audience not in own_audiences
+            and audiences[audience] == 1
+            and _audience_is_its_own(data, audience)
+            and tuple(data.get("identity", ())) == ("service",)
+            and isinstance(callers, (list, tuple))
+            and _rest_only(catalog.entries[entry_id])
+        ):
+            found[name] = (audience, frozenset(str(c) for c in callers))
+    return {link.provider_id(n): target for n, target in found.items() if named[n] == 1}
+
+
 def addresses(
     catalog: kit.Catalog, *, own_audiences: tuple[str, ...] = names.AUDIENCES
 ) -> dict[str, str]:
@@ -404,6 +469,37 @@ class LinkAddresses:
         if catalog is not None and catalog.digest != self._digest:
             self._digest, self._found = catalog.digest, addresses(catalog)
         return self._found.get(provider)
+
+
+class ServiceTargets:
+    """The service-only entries of the platform catalog as flow-control
+    reads them now (ADR 0239): ``provider`` to ``(audience, admitted callers)``,
+    read anew whenever the file changed; a file that is missing or not valid
+    gives no target at all."""
+
+    def __init__(self, source: PlatformCatalog) -> None:
+        self.source = source
+        self._digest = ""
+        self._found: dict[str, tuple[str, frozenset[str]]] = {}
+
+    def get(self, provider: str) -> tuple[str, frozenset[str]] | None:
+        """The target of ``provider``. Fail closed (ADR 0239): unlike the other
+        readings of the catalog, a file that cannot be read or is not valid
+        gives no target at the next call, so a caller the core withdrew never
+        keeps a token because the file went bad or away."""
+        catalog = self.source.reader.refresh()
+        if catalog is None or self.source.reader.status.error is not None:
+            self._digest, self._found = "", {}
+            return None
+        if catalog.digest != self._digest:
+            self._digest, self._found = catalog.digest, service_targets(catalog)
+        return self._found.get(provider)
+
+    def admits(self, provider: str, account: str) -> bool:
+        """Whether the entry of ``provider`` names ``account`` among the
+        callers it admits."""
+        found = self.get(provider)
+        return found is not None and bool(account) and account in found[1]
 
 
 def from_env(env: Mapping[str, str]) -> PlatformCatalog | None:

@@ -15,6 +15,10 @@ superseded_by: null
 
 # ADR 0209: The add-on declares svc-flow-events for runs no person starts
 
+> Amended by ADR 0239 on 2027-01-01: a second account may name an audience of
+> a module that admits it (first open point); `svc-flow-events` stays without
+> one.
+
 > Follows ADR 0169 and ADR 0207: without a declared account the add-on
 > received webhooks, but no workflow could run on them.
 

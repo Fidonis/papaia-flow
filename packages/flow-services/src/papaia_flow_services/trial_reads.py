@@ -568,6 +568,20 @@ class TrialReads:
             except ApiError as exc:
                 self._finish(read, _failed(exc.detail, exc.code))
                 continue
+            if self.link_refusal is not None:
+                # Asked again: what the link allows may have changed since the
+                # read was queued, and a run token of a service account is
+                # never handed to a test run (ADR 0239).
+                refused = await self.link_refusal(
+                    read.provider,
+                    read.action,
+                    read.data_class,
+                    "caller" if read.identity[0] == "person" else "service",
+                    resource=read.provider in self.auth.resources,
+                )
+                if refused:
+                    self._finish(read, _failed(refused, READ_REFUSED))
+                    continue
             now = self.clock()
             lease_until = min(now + self.lease_s, read.deadline)
             credentials = await self.auth.for_trial(

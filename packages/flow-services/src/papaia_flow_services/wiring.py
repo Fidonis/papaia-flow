@@ -283,6 +283,18 @@ def run_token_targets(env: Mapping[str, str]) -> Mapping[str, str]:
     return platform_catalog.RunTokenTargets(configured, source, client)
 
 
+def service_targets(env: Mapping[str, str]) -> platform_catalog.ServiceTargets | None:
+    """The entries of the platform catalog that offer service identities only
+    (ADR 0239): their REST operations get a token of the run's own service
+    account when the entry admits it. None without a catalog or with
+    ``FLOW_OIDC_TOKEN_EXCHANGE=off`` (no token exchange, no client credentials
+    of a run either)."""
+    if (env.get(TOKEN_EXCHANGE_ENV, "").strip() or "on") != "on":
+        return None
+    source = platform_catalog.from_env(env)
+    return None if source is None else platform_catalog.ServiceTargets(source)
+
+
 def step_auth(env: dict[str, str], vault: SubjectVault | None) -> StepAuth:
     """Per-step tokens and context assertions (ADR 0056).
 
@@ -298,7 +310,9 @@ def step_auth(env: dict[str, str], vault: SubjectVault | None) -> StepAuth:
             env["FLOW_CONTEXT_ISSUER"],
             env.get("FLOW_TENANT", "default"),
         )
-    return StepAuth(resources, step_tokens(env), assertions, vault)
+    return StepAuth(
+        resources, step_tokens(env), assertions, vault, service_targets=service_targets(env)
+    )
 
 
 TOKEN_EXCHANGE_ENV = "FLOW_OIDC_TOKEN_EXCHANGE"  # noqa: S105 - the name of a setting

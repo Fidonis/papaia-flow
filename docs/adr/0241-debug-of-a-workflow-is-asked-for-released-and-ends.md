@@ -54,11 +54,15 @@ platform (ADR 0151, ADR 0205).
    account after asking and have two names in the audit. The same holds the other
    way round: who named the deputy that asks does not release the request.
    flow-control keeps that name with the request, so it also counts when the deputy
-   is another one by then. Naming the same deputy once more does not change who
-   named them, and a deputy who named themselves cannot ask. Nor does a designation
-   count that was made by who named the asking deputy. flow-control checks all
-   this in the transaction of the release. The owner needs no such rule: it is who
-   saved the first version, and Flow does not hand that over.
+   is another one by then. Naming the same deputy once more does not hide who put
+   them in: `set_by` is who did it last, as before, and
+   `workflow_deputies.appointed_by` keeps who did it first. Of a deputy named
+   before the migration Flow knows only who did it last. If the person who named
+   them is erased, the deputy counts as named by themselves. A deputy who named
+   themselves cannot ask. Nor does a designation count that was made by who named
+   the asking deputy. flow-control checks all this in the transaction of the
+   release. The owner needs no such rule: it is who saved the first version, and
+   Flow does not hand that over.
 5. **Not readable means a second person.** The setting goes on with the last
    valid state of the platform catalog while the file cannot be read. For
    debug that is not enough: `Setting.against_one` asks for a second person
@@ -93,9 +97,14 @@ platform (ADR 0151, ADR 0205).
 11. **Traces of the decision.** `trace_debug.requested`, `trace_debug.approved`,
    `trace_debug.continued`, `trace_debug.ended` and `trace_debug.lapsed` in the
    governance chain, without the reason. The answer to a change does not repeat the
-   reason or a name, because it is kept for a day under its idempotency key. Flow forgets the reason 90 days after the end. Erasing a person
-   removes them and the reason they wrote, and withdraws a request of theirs
-   that waits; the export of a person names what they asked for and decided.
+   reason or a name, because it is kept for a day under its idempotency key. Flow
+   forgets the reason 90 days after the end. The export of a person names what they
+   asked for and decided.
+12. **Erasing a person** removes them and the reason they wrote. A request that
+   waits is withdrawn if it is theirs or the one of a deputy they named: without
+   the name nobody could tell whether the second person is independent. A release
+   goes on until its end: it was checked when it was given, and it ends within 7
+   days or by hand.
 
 ## Consequences
 
