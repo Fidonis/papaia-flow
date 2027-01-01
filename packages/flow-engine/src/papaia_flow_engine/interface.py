@@ -225,6 +225,7 @@ class Claim:
     deadline: dt.datetime
     plan: StepPlan | None = None  # what the worker executes (type, rendered config)
     traceparent: str | None = None  # trace of the run (OP-29, ADR 0081)
+    own_trace: str | None = None  # the trace that leaves Flow (ADR 0237)
     # First attempt of a run continued at its failed step (ADR 0116).
     origin_run: int | None = None
 
@@ -347,6 +348,9 @@ class RunView:
     # W3C traceparent of the start (OP-29, ADR 0081); None for runs started
     # before it was kept.
     traceparent: str | None = None
+    # The trace of the run that leaves Flow (ADR 0237); None without an OTLP
+    # endpoint.
+    own_trace: str | None = None
     # Recovery (ADR 0116): the run this one continues and the first attempt
     # of the chain; why the run failed or timed out; the watchdog flag.
     retry_of: int | None = None
@@ -382,6 +386,27 @@ class SignalTarget:
     run_id: int
     folder: str
     waiting: bool
+
+
+@dataclass(frozen=True)
+class RunEnding:
+    """How a finished run ended, for its trace (ADR 0237): names, times and
+    codes, nothing of its payload."""
+
+    workflow: str
+    folder: str
+    state: str
+    own_trace: str | None
+    started_at: dt.datetime
+    finished_at: dt.datetime
+    # The run failed on its way; False for one that was cancelled.
+    failed: bool
+    error_class: str | None
+    error_code: str | None
+    # The class the failed step itself reported, more exact than its outcome.
+    step_class: str | None
+    # A step with tools ended because its token budget was used up.
+    budget: bool = False
 
 
 @dataclass(frozen=True)

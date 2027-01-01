@@ -20,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from test_metrics import parse
+from trace_contract_support import Collector
 
 from papaia_flow_contract import tracing
 from papaia_flow_contract.metrics import Registry
@@ -82,7 +83,9 @@ def _app(seen: list[tracing.TraceContext | None]) -> Starlette:
 
 
 def test_http_requests_are_counted_by_code_class_and_traced() -> None:
-    tel = Telemetry("flow-api", Registry(), tracing.Tracer("flow-api"))
+    collector = Collector()
+    exporter = tracing.OtlpExporter(collector.http, "https://otel:4318")
+    tel = Telemetry("flow-api", Registry(), tracing.Tracer("flow-api", exporter))
     seen: list[tracing.TraceContext | None] = []
     app = HttpTelemetry(_app(seen), tel)
 
@@ -92,8 +95,10 @@ def test_http_requests_are_counted_by_code_class_and_traced() -> None:
             await c.get("/ok", headers={"traceparent": PARENT})
             await c.get("/ok", headers={"traceparent": "garbage"})
             await c.get("/boom")
+        await tel.tracer.flush()
 
     asyncio.run(go())
+    assert collector.bodies == []  # the use of pages is no trace (ADR 0237)
     samples = parse(asyncio.run(tel.registry.render()))
     assert samples['flow_http_requests_total{code_class="2xx",service="flow-api"}'] == 2  # noqa: PLR2004
     assert samples['flow_http_requests_total{code_class="5xx",service="flow-api"}'] == 1
@@ -234,10 +239,11 @@ def test_the_provider_host_serves_the_sdk_registry(tmp_path: Path) -> None:
     env = {"FLOW_METRICS_PORT": "9464", "FLOW_METRICS_TOKEN_FILE": str(_token(tmp_path))}
     before = TELEMETRY.tracer
     try:
-        tel = provider_telemetry(env, "files")
+        tel = provider_telemetry(env)
         assert tel.registry is TELEMETRY.registry
         assert "flow_provider_actions_total" in tel.registry.metrics
         assert "flow_freeze_seconds" in tel.registry.metrics
         assert TELEMETRY.tracer is tel.tracer
+        assert tel.tracer.service == "flow-provider"  # whichever provider it is
     finally:
         TELEMETRY.tracer = before

@@ -18,6 +18,12 @@ All notable changes to the papaia Flow add-on bundle.
 
 ### Changed
 
+- The traces Flow sends to `PAPAIA_FLOW_OTLP_ENDPOINT` are other ones (ADR
+  0237): one trace per run with its steps, model and tool calls; every provider
+  is the service `flow-provider`; HTTP requests, run numbers and folders are no
+  longer sent. New: `PAPAIA_FLOW_OTLP_SECRET` for a collector that asks for a
+  sign-in. An endpoint with a user, a query or a fragment, and a CA or secret file
+  that is not usable, only switch the export off.
 - `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file
   of the run while it hands it to an action (ADR 0228).
 

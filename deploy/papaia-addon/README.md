@@ -270,7 +270,20 @@ bounds what it takes (ADR 0098). flow-egress is not scraped.
 Every process and provider exports spans over OTLP/HTTP when
 `PAPAIA_FLOW_OTLP_ENDPOINT` names an `https` collector; empty keeps it off
 (OP-29). `PAPAIA_FLOW_OTLP_CA` names its CA file under `/certs`
-(`$PAPAIA_CONFIG_DIR/certs`). The bundle brings no collector: the
+(`$PAPAIA_CONFIG_DIR/certs`). A collector that asks for a sign-in gets HTTP
+Basic with the user `flow` and the secret `PAPAIA_FLOW_OTLP_SECRET` (32 to 128
+characters `A-Z a-z 0-9 _ -`). flow-pki-init writes it as a file for
+flow-control, flow-worker and the providers that run actions, and for no other
+container. An address with a user, a secret, a query or a fragment is not used,
+because addresses are logged. A new secret takes effect with the next start.
+If the address, the CA file or the secret file is not usable, Flow starts and sends
+nothing; the log says so once (`span export is off`).
+
+With an endpoint a run is one trace of its own (ADR 0237): `flow.run`, its steps, the calls of models and
+tools and the actions of providers, with durations, tokens, outcomes and
+codes. No content, no person and no run number is sent. Workflow, steps and tools
+in a folder at most one person reaches are sent as `other`. A collector that is
+away, refuses or is full loses spans; no step waits for it. The bundle brings no collector: the
 processes live on internal networks, and a collector has to join their
 metrics networks (`flow-m-*`) and the provider networks as flow-prometheus
 does. The core is asked to provide it (CORE-P02, ADR 0098).

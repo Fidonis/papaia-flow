@@ -555,6 +555,21 @@ class AccessStore:
         reaching = {(r["kind"], r["subject"]) for r in rows if within(folder, r["folder"])}
         return len(reaching) == 1 and next(iter(reaching))[0] == "person"
 
+    async def unshared(self, folder: str, environment: str) -> bool:
+        """At most one person and no group reaches ``folder``, apart from the
+        bindings on ``/``. Unlike :meth:`private` this also holds for a folder
+        nobody is bound to (any more): its names were not approved by a
+        second person either (ADR 0237)."""
+        rows = await self.pool.fetch(
+            "SELECT kind, subject, folder FROM flow_access.bindings"
+            " WHERE environment = $1 AND revoked_at IS NULL AND folder <> '/'",
+            environment,
+        )
+        reaching = {(r["kind"], r["subject"]) for r in rows if within(folder, r["folder"])}
+        # A service account reads the names but approves none.
+        people = [kind for kind, _ in reaching if kind != "service"]
+        return people in ([], ["person"])
+
     async def bootstrap(self, person_id: str, *, actor: str) -> None:
         """Bind the first administrator as ``owner`` of ``/`` in every
         environment; only while no binding exists at all."""

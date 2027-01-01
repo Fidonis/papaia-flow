@@ -362,10 +362,12 @@ def stream_client(env: dict[str, str], limits: httpx.Limits | None = None) -> ht
     )
 
 
-def provider_telemetry(env: dict[str, str], name: str) -> Telemetry:
-    """The telemetry of the hosted provider: the SDK's registry, served
-    at ``/metrics`` (OP-27, OP-87), and the tracer from the environment."""
-    telemetry = Telemetry.from_env(env, f"provider-{name}", TELEMETRY.registry)
+def provider_telemetry(env: dict[str, str]) -> Telemetry:
+    """The telemetry of a hosted provider: the SDK's registry, served
+    at ``/metrics`` (OP-27, OP-87), and the tracer from the environment.
+    Every provider is the service ``flow-provider``; which one it is stands
+    in ``flow.provider`` of its spans (ADR 0237)."""
+    telemetry = Telemetry.from_env(env, "flow-provider", TELEMETRY.registry)
     TELEMETRY.tracer = telemetry.tracer
     return telemetry
 
@@ -458,7 +460,7 @@ async def run_stream(env: dict[str, str]) -> None:  # pragma: no cover - process
     loop.add_signal_handler(signal.SIGTERM, stop.set)
     loop.add_signal_handler(signal.SIGINT, stop.set)
     name = env.get("FLOW_PROVIDER", "schedule")
-    telemetry = provider_telemetry(env, name)
+    telemetry = provider_telemetry(env)
     async with (
         stream_client(env) as http,
         stream_client(env, WAITS_LIMITS) as waits,
@@ -507,5 +509,5 @@ def main() -> None:  # pragma: no cover - process entry point
     if name in STREAM:
         asyncio.run(run_stream(env))
         return
-    telemetry = provider_telemetry(env, name)
+    telemetry = provider_telemetry(env)
     asyncio.run(serve_action(action_listener(env, app_for(name, env)), telemetry))

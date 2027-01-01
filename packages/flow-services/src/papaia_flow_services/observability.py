@@ -16,11 +16,13 @@ its environment:
 ``FLOW_OTEL_EXPORTER_OTLP_ENDPOINT``
     ``https`` endpoint of an OpenTelemetry collector; unset: spans stay in
     the process (OP-29: off by default). The trace context is passed on
-    either way.
+    either way. ``FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE`` holds the secret of
+    Flow at the collector (ADR 0237).
 
 :class:`HttpTelemetry` counts the requests of an ASGI app by status class
-(the SLI "accepted without 5xx" of OP-76) and opens one server span per
-request, continuing a valid ``traceparent`` of the caller.
+(the SLI "accepted without 5xx" of OP-76) and gives each request a trace
+context, continuing a valid ``traceparent`` of the caller. Requests are no
+spans: a trace shows the steps of a run, not the use of pages (ADR 0237).
 """
 
 from __future__ import annotations
@@ -183,7 +185,7 @@ def _code_class(status: int) -> str:
 
 
 class HttpTelemetry:
-    """ASGI middleware: requests by status class, duration, one server span."""
+    """ASGI middleware: requests by status class and their duration."""
 
     def __init__(self, app: ASGIApp, telemetry: Telemetry) -> None:
         self.app = app
@@ -241,7 +243,6 @@ class HttpTelemetry:
             return
         headers = dict(scope.get("headers") or [])
         given = headers.get(tracing.HEADER.encode(), b"").decode("latin-1")
-        parent = tracing.TraceContext.parse(given)
         status = 500
         started = time.monotonic()
 
@@ -251,19 +252,16 @@ class HttpTelemetry:
                 status = int(message["status"])
             await send(message)
 
-        attributes = {"http.request.method": str(scope.get("method", "GET"))}
-        with self.telemetry.tracer.span("flow.http", parent, tracing.SERVER, attributes) as span:
-            token = tracing.use(span.context)
-            try:
-                await self.app(scope, receive, capture)
-            finally:
-                tracing.reset(token)
-                span.set("http.response.status_code", status)
-                service = self.telemetry.service
-                took = time.monotonic() - started
-                self.requests.inc(service=service, code_class=_code_class(status))
-                self.seconds.observe(took, service=service)
-                code = str(status) if 100 <= status < 600 else "other"  # noqa: PLR2004
-                self.responses.inc(service=service, code=code)
-                if status < 400:  # noqa: PLR2004
-                    self.success.observe(took, service=service)
+        token = tracing.use(tracing.TraceContext.continue_or_start(given))
+        try:
+            await self.app(scope, receive, capture)
+        finally:
+            tracing.reset(token)
+            service = self.telemetry.service
+            took = time.monotonic() - started
+            self.requests.inc(service=service, code_class=_code_class(status))
+            self.seconds.observe(took, service=service)
+            code = str(status) if 100 <= status < 600 else "other"  # noqa: PLR2004
+            self.responses.inc(service=service, code=code)
+            if status < 400:  # noqa: PLR2004
+                self.success.observe(took, service=service)

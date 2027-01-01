@@ -153,3 +153,10 @@ network.
   - The runbooks are in English only.
 - The SLO targets are rules, not measurements. None of the thresholds has
   been measured against a running installation.
+
+## Addendum 1 (2027-01-01): a trace of its own with a collector
+
+With an OTLP endpoint a run has a trace of its own, and only that one leaves Flow
+(ADR 0237). HTTP requests are no spans any more, and the spans and their fields
+follow the trace contract. Without an endpoint decision 5 holds as it is, and so
+do the metrics.

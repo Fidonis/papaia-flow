@@ -603,7 +603,7 @@ def _step_details(step: StepView) -> dict[str, Any]:
 
 def details(view: RunView) -> dict[str, Any]:
     """The "Technische Angaben" of ``view`` (see the module text)."""
-    trace = _TRACEPARENT.fullmatch(view.traceparent or "")
+    trace = _TRACEPARENT.fullmatch(view.own_trace or view.traceparent or "")
     correlation = view.correlation_id or ""
     return {
         "run_id": view.run_id,

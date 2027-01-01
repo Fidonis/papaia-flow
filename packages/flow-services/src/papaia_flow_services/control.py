@@ -54,6 +54,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from papaia_flow_access.model import definition_folder
 from papaia_flow_contract.actions import PgActions
 from papaia_flow_contract.admin import Catalog
 from papaia_flow_contract.consumer import Admit, Consumer, Signal
@@ -161,6 +162,7 @@ from papaia_flow_services.releases import (
     escalation_days,
 )
 from papaia_flow_services.run_delegation import Revocation, RunDelegations, migrate_delegations
+from papaia_flow_services.run_traces import RunTraces
 from papaia_flow_services.secret_refs import SecretReferences
 from papaia_flow_services.secret_store import ListedSecrets, migrate_secrets
 from papaia_flow_services.siem import SiemExporter, sinks_from_env
@@ -646,6 +648,31 @@ async def publish_egress_loop(
             log.warning("egress targets not published: %s", type(exc).__name__)
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), every_s)
+
+
+def trace_runs(
+    telemetry: Telemetry,
+    access: AccessStore,
+    environment: str,
+    layer: PgExecutionLayer,
+    protocol: WorkerProtocol,
+) -> RunTraces | None:
+    """The traces of the runs (ADR 0237), only with an OTLP endpoint: without
+    one no run gets a trace of its own and everything is as before."""
+    if telemetry.tracer.exporter is None:
+        return None
+
+    async def private(folder: str) -> bool:
+        return await access.unshared(definition_folder(folder), environment)
+
+    def routed(model: str) -> bool:
+        return protocol.llm is not None and protocol.llm.routes.route(model) is not None
+
+    traces = RunTraces(telemetry.tracer, layer, private, routed)
+    protocol.traces = traces
+    layer.own_traces = True
+    layer.on_finished = traces.finished
+    return traces
 
 
 async def serve(env: dict[str, str]) -> None:  # pragma: no cover - entry point
@@ -1138,6 +1165,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     if loops.watchdog is not None:
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
+    traces = trace_runs(telemetry, AccessStore(pool), environment.name, layer, protocol)
+    if traces is not None:
+        serving.append(asyncio.create_task(traces.run(stop)))
     if audit_ingest is not None:
         # The one delivery loop of the audit outbox: in order, a row is
         # deleted only after the audit of the platform acknowledged it.

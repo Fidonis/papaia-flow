@@ -12,6 +12,20 @@ file mirrors the published releases.
 
 ### Added
 
+- With an OTLP endpoint set, a run is one trace: Flow sends the run, its steps, its
+  model and tool calls and the actions of its providers with model, tokens,
+  duration, outcome and error code, after the trace contract of the telemetry
+  add-on (ADR 0237). **Breaking for a collector that reads the spans today:** the
+  run has a random trace of its own instead of the one of its caller or event;
+  HTTP requests, run numbers and folders are no longer sent; fields have other
+  names. Names from a folder at most one person reaches are sent as `other`.
+  `FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE` holds the secret for a collector that
+  asks for a sign-in. An endpoint with a user, a query or a fragment, and a CA or
+  secret file that is not usable, only switch the export off; the log says so
+  once. Without an endpoint no run changes.
+- In a compensation flow-control gives no token any more for an `mcp@1` step
+  whose target is outside `allow`; the worker refused the call before as well.
+  This holds with and without an endpoint.
 - A signal can name the run it is for: `run_id` on
   `POST /api/v1/workflows/{name}/signals` wakes only that run of the caller, or
   the run that continues it, and the answer says `delivered`, `gone` or, as

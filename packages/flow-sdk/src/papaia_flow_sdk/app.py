@@ -26,7 +26,6 @@ The SDK depends only on the contract documents (AR-51).
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import datetime as dt
 import json
 import logging
@@ -228,22 +227,25 @@ def _failed(error_class: str, message: str = "") -> dict[str, Any]:
     return {"status": "failed", "error": error}
 
 
-async def _traced(
+async def _traced(  # noqa: PLR0913 - the facts of one call
     tel: ProviderTelemetry,
+    *,
+    provider: str,
     name: str,
     traceparent: str | None,
     work: Awaitable[Any],
     remaining: float,
+    own: bool,
 ) -> tuple[dict[str, Any], bool]:
     """Run one action within its deadline, as a span that continues the
     worker's ``traceparent``, and count its outcome (OP-29, ADR 0081). Neither
-    the span nor the counter carries input or output. Returns the answer and
+    the span nor the counter carries input or output. The span is exported only
+    if the worker marked the trace as the run's ``own`` (ADR 0237). Returns the answer and
     whether it is kept for the idempotency key."""
     keep = True
     parent = tracing.TraceContext.parse(traceparent)
-    with tel.tracer.span("flow.provider.action", parent, tracing.SERVER) as span:
-        with contextlib.suppress(tracing.AttributeRefusedError):
-            span.set("flow.action", name)
+    attributes = {"flow.provider": provider, "flow.action": name}
+    with tel.tracer.span(tracing.ACTION, parent, tracing.SERVER, attributes, export=own) as span:
         try:
             answer = {"status": "succeeded", "output": await asyncio.wait_for(work, remaining)}
         except ActionFailure as exc:
@@ -254,7 +256,8 @@ async def _traced(
         except TimeoutError:
             answer = _failed("unknown_outcome", "deadline passed during the call")
         outcome = answer["error"]["class"] if "error" in answer else "succeeded"
-        span.set("flow.outcome", outcome)
+        known = outcome if outcome in tracing.ERROR_CLASSES else tracing.OTHER
+        span.end(tracing.outcome_of(outcome), known)
     tel.action(name, outcome)
     return answer, keep
 
@@ -444,10 +447,12 @@ def provider_app(  # noqa: PLR0915 - one closure per route
             else:
                 answer, keep = await _traced(
                     telemetry or TELEMETRY,
-                    name,
-                    request.headers.get(tracing.HEADER),
-                    actions[name](call.get("input"), call),
-                    remaining,
+                    provider=str(manifest["metadata"]["name"]),
+                    name=name,
+                    traceparent=request.headers.get(tracing.HEADER),
+                    work=actions[name](call.get("input"), call),
+                    remaining=remaining,
+                    own=request.headers.get(tracing.OWN_HEADER) == tracing.OWN,
                 )
         answer = _scrub({**answer, "execution_id": execution_id}, secret_values)
         executions[execution_id] = _Execution(answer, scoped)

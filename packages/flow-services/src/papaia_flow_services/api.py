@@ -4702,6 +4702,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
             kind = "support" if support else "breakglass"
             await self.emergency.viewed(kind, run_id=view.run_id, person=person, actor=person)
         out = plain(view)
+        own_trace = out.pop("own_trace")
+        if own_trace is not None:
+            # The trace a collector knows the run by (ADR 0237).
+            out["traceparent"] = own_trace
         key = run_key(view.deployment_digest, view.started_at)
         out["version"] = (
             await self.versions.of_runs([(view.deployment_digest, view.started_at)])

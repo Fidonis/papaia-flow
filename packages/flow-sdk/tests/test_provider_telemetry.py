@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import json
 from typing import Any
 
 import httpx
 import pytest
+from trace_contract_support import Collector, conforming
 
 from papaia_flow_contract_core import tracing
 from papaia_flow_contract_core.metrics import Registry
@@ -31,18 +31,6 @@ TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"
 PARENT = f"00-{TRACE}-00f067aa0ba902b7-01"
 
 
-class Collector:
-    def __init__(self) -> None:
-        self.spans: list[dict[str, Any]] = []
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        for resource in body["resourceSpans"]:
-            for scope in resource["scopeSpans"]:
-                self.spans += scope["spans"]
-        return httpx.Response(200, json={})
-
-
 def _call(key: str, data: Any) -> dict[str, Any]:
     return {
         "execution_id": "e-" + key,
@@ -54,14 +42,12 @@ def _call(key: str, data: Any) -> dict[str, Any]:
 
 def test_an_action_continues_the_trace_and_is_counted() -> None:
     collector = Collector()
-    exporter = tracing.OtlpExporter(
-        httpx.AsyncClient(transport=httpx.MockTransport(collector.handler)), "https://otel:4318"
-    )
-    tel = ProviderTelemetry(Registry(), tracing.Tracer("provider-bad", exporter))
+    exporter = tracing.OtlpExporter(collector.http, "https://otel:4318")
+    tel = ProviderTelemetry(Registry(), tracing.Tracer("flow-provider", exporter))
 
     async def echo(data: Any, _call: dict[str, Any]) -> Any:
         if data.get("fail"):
-            raise ActionFailure("invalid_input", "no")
+            raise ActionFailure(data["fail"], "no")
         return {"echo": data}
 
     app = provider_app(MANIFEST, actions={"echo": echo}, telemetry=tel)
@@ -69,24 +55,46 @@ def test_an_action_continues_the_trace_and_is_counted() -> None:
     async def go() -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://p") as c:
-            for key, data in (("a", {"x": 1}), ("b", {"fail": True})):
+            for key, data in (("a", {"x": 1}), ("b", {"fail": "forbidden"})):
                 r = await c.post(
                     "/v1/actions/echo",
                     json=_call(key, data),
-                    headers={"Idempotency-Key": key, "traceparent": PARENT},
+                    headers={
+                        "Idempotency-Key": key,
+                        "traceparent": PARENT,
+                        "x-papaia-flow-own-trace": "1",
+                    },
+                )
+                assert r.status_code == 200  # noqa: PLR2004
+            # No mark: it may be the trace of a caller. No trace: a delivery or
+            # a test run. Neither is exported, both are answered.
+            unmarked: list[dict[str, str]] = [
+                {"traceparent": PARENT},
+                {"traceparent": PARENT, "x-papaia-flow-own-trace": "0"},
+                {},
+            ]
+            for n, headers in enumerate(unmarked):
+                r = await c.post(
+                    "/v1/actions/echo",
+                    json=_call(f"c{n}", {}),
+                    headers={"Idempotency-Key": f"c{n}", **headers},
                 )
                 assert r.status_code == 200  # noqa: PLR2004
         await tel.tracer.flush()
 
     asyncio.run(go())
     lines = tel.registry.metrics["flow_provider_actions_total"].lines()
-    assert 'flow_provider_actions_total{action="echo",outcome="succeeded"} 1' in lines
-    assert 'flow_provider_actions_total{action="echo",outcome="invalid_input"} 1' in lines
-    assert len(collector.spans) == 2  # noqa: PLR2004
-    assert {s["traceId"] for s in collector.spans} == {TRACE}
-    assert {s["parentSpanId"] for s in collector.spans} == {PARENT.split("-")[2]}
-    # No input of the action in a span.
-    assert '"x"' not in json.dumps(collector.spans)
+    assert 'flow_provider_actions_total{action="echo",outcome="succeeded"} 4' in lines
+    assert 'flow_provider_actions_total{action="echo",outcome="forbidden"} 1' in lines
+    spans = conforming(collector.bodies)
+    assert {s["traceId"] for s in spans} == {TRACE}
+    assert {s["parentSpanId"] for s in spans} == {PARENT.split("-")[2]}
+    assert {s["service"] for s in spans} == {"flow-provider"}
+    common = {"papaia.mode": "quality", "flow.provider": "reference", "flow.action": "echo"}
+    assert [s["attributes"] for s in spans] == [
+        {**common, "papaia.outcome": "ok"},
+        {**common, "papaia.outcome": "refused", "error.type": "forbidden"},
+    ]
 
 
 def test_events_are_counted_delivered_throttled_and_refused_by_a_full_buffer() -> None:

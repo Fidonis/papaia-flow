@@ -19,6 +19,7 @@ import dataclasses
 import datetime as dt
 import random
 import re
+import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -56,6 +57,7 @@ from papaia_flow_engine.interface import (
     ResumeRefusedError,
     ReviewDecision,
     ReviewRate,
+    RunEnding,
     RunNotFoundError,
     RunPlan,
     RunStart,
@@ -142,6 +144,7 @@ class _Run:
     planned: bool = False
     concurrency_key: str | None = None
     traceparent: str | None = None
+    own_trace: str | None = None
     origin_run: int | None = None
 
     @property
@@ -158,6 +161,9 @@ class _Run:
 AuditForward = Callable[[asyncpg.Connection, str, str, int | None, str | None], Awaitable[None]]
 # Called with (connection, run id, start) inside the transaction that creates a run.
 StartForward = Callable[[asyncpg.Connection, int, RunStart], Awaitable[None]]
+# Called with the run id once the transaction that ended the run is committed;
+# it must not wait or raise.
+FinishedForward = Callable[[int], None]
 # Called with the connection and the held run inside the transaction that
 # holds it (FL-41): the services record the notice to the responsible person.
 HoldForward = Callable[[asyncpg.Connection, HeldRun], Awaitable[object]]
@@ -195,6 +201,12 @@ _BY_ITSELF = (
     "  OR (up.erased AND coalesce(up.trigger_kind, 'manual') = 'manual'))"
     " FROM up)"
 )
+
+
+def _new_trace() -> str:
+    """A random trace id and the id of the root span of a run, never those of
+    a caller or an event: two runs of one event would share them (ADR 0237)."""
+    return f"00-{secrets.token_hex(16)}-{secrets.token_hex(8)}-01"
 
 
 async def restricted_runs(
@@ -239,19 +251,38 @@ class PgExecutionLayer:
         self.new_correlation: Callable[[], str] | None = None
         # Called inside the transaction of every hold (FL-41, ADR 0157).
         self.on_hold: HoldForward | None = None
+        # Called after the commit that ends a run (ADR 0237). The runs ended
+        # by a transaction are kept under its connection until then.
+        self.on_finished: FinishedForward | None = None
+        self._ended: dict[int, list[int]] = {}
+        # Whether runs get a trace of their own: only with an OTLP endpoint.
+        self.own_traces = False
 
     # -- transaction and helpers ----------------------------------------------
 
     @asynccontextmanager
     async def _tx(self) -> AsyncIterator[asyncpg.Connection]:
-        async with self._pool.acquire() as con, con.transaction():
-            current = await con.fetchval(
-                "SELECT epoch FROM flow_exec.leadership WHERE id = 1 FOR SHARE"
-            )
-            if current != self.epoch:
-                raise NotLeaderError(f"epoch {self.epoch} is not the current epoch {current}")
-            await con.execute("SELECT set_config('flow_exec.epoch', $1, true)", str(self.epoch))
-            yield con
+        ended: list[int] = []
+        async with self._pool.acquire() as con:
+            self._ended[id(con)] = ended
+            try:
+                async with con.transaction():
+                    current = await con.fetchval(
+                        "SELECT epoch FROM flow_exec.leadership WHERE id = 1 FOR SHARE"
+                    )
+                    if current != self.epoch:
+                        raise NotLeaderError(
+                            f"epoch {self.epoch} is not the current epoch {current}"
+                        )
+                    await con.execute(
+                        "SELECT set_config('flow_exec.epoch', $1, true)", str(self.epoch)
+                    )
+                    yield con
+            finally:
+                del self._ended[id(con)]
+        if self.on_finished is not None:
+            for run_id in ended:
+                self.on_finished(run_id)
 
     @staticmethod
     async def _clock(con: asyncpg.Connection) -> dt.datetime:
@@ -264,7 +295,8 @@ class PgExecutionLayer:
         row = await con.fetchrow(
             "SELECT run_id, workflow, folder, state, position, wait_reason, steps,"
             " compensation_pending, compensated, finished_at, planned, concurrency_key,"
-            " traceparent, origin_run FROM flow_exec.runs WHERE run_id = $1 FOR UPDATE",
+            " traceparent, own_trace, origin_run FROM flow_exec.runs WHERE run_id = $1"
+            " FOR UPDATE",
             run_id,
         )
         if row is None:
@@ -284,8 +316,20 @@ class PgExecutionLayer:
             planned=row["planned"],
             concurrency_key=row["concurrency_key"],
             traceparent=row["traceparent"],
+            own_trace=row["own_trace"],
             origin_run=row["origin_run"],
         )
+
+    async def _own_trace(self, con: asyncpg.Connection, run: _Run) -> None:
+        """Give ``run`` its own trace if it was created without an OTLP
+        endpoint. Once drawn it stays, whoever claims the next step."""
+        if self.own_traces and run.own_trace is None:
+            run.own_trace = _new_trace()
+            await con.execute(
+                "UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1",
+                run.run_id,
+                run.own_trace,
+            )
 
     @staticmethod
     async def _failure(con: asyncpg.Connection, run: _Run, step_id: str | None, error: Any) -> None:
@@ -395,6 +439,7 @@ class PgExecutionLayer:
             run.compensation_pending,
             run.compensated,
         )
+        self._ended[id(con)].append(run.run_id)
         await con.execute("DELETE FROM flow_exec.queue WHERE run_id = $1", run.run_id)
         if run.concurrency_key is not None:
             await self._admit(con, run.concurrency_key)
@@ -820,11 +865,11 @@ class PgExecutionLayer:
             " planned, input, concurrency_key, concurrency_max, admitted, trigger_event,"
             " started_by, run_mode, start_key, traceparent, live_key, retry_of, origin_run,"
             " plan_time, position, trigger_kind, identity_kind, subject, initiator_azp,"
-            " initiator_sub, correlation_id)"
+            " initiator_sub, correlation_id, own_trace)"
             " VALUES ($1, $2, $3, $14::jsonb, CASE WHEN $4::float8 IS NULL THEN NULL"
             "  ELSE clock_timestamp() + make_interval(secs => $4::float8) END,"
             " true, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $18, $19,"
-            " $20, $21, $22, $23, $24, $25)"
+            " $20, $21, $22, $23, $24, $25, $26)"
             " RETURNING run_id",
             start.workflow,
             start.folder,
@@ -851,6 +896,7 @@ class PgExecutionLayer:
             identity.initiator_azp,
             identity.initiator_sub,
             start.correlation_id,
+            _new_trace() if self.own_traces else None,
         )
         if seed is not None:
             # The records of the earlier attempt: succeeded, with the
@@ -1098,6 +1144,7 @@ class PgExecutionLayer:
 
     async def _lease(self, con: asyncpg.Connection, run: _Run, worker: str) -> Claim:
         step = run.step
+        await self._own_trace(con, run)
         row = await con.fetchrow(
             "WITH s AS (UPDATE flow_exec.step_states SET status = 'claimed',"
             "  attempts = attempts + 1 WHERE run_id = $1 AND idx = $2 RETURNING attempts)"
@@ -1125,6 +1172,7 @@ class PgExecutionLayer:
             deadline=row["deadline"],
             plan=step,
             traceparent=run.traceparent,
+            own_trace=run.own_trace,
             origin_run=run.origin_run,
         )
 
@@ -1981,6 +2029,7 @@ class PgExecutionLayer:
                     self._lease_span,
                 )
                 assert lease is not None  # noqa: S101 - the row is locked by this transaction
+                await self._own_trace(con, run)
                 return CompensationClaim(
                     run_id=run.run_id,
                     path=path,
@@ -2158,6 +2207,7 @@ class PgExecutionLayer:
             erased_at=row["erased_at"],
             restricted=row["restricted"],
             traceparent=row["traceparent"],
+            own_trace=row["own_trace"],
             retry_of=row["retry_of"],
             origin_run=row["origin_run"],
             failed_step=row["failed_step"],
@@ -2171,6 +2221,26 @@ class PgExecutionLayer:
             trigger_event=row["trigger_event"],
             start_key=row["start_key"],
         )
+
+    async def ending(self, run_id: int) -> RunEnding | None:
+        """How run ``run_id`` ended; None for one that goes on or is gone."""
+        row = await self._pool.fetchrow(
+            "SELECT r.workflow, r.folder, r.state, r.own_trace, r.created_at AS started_at,"
+            " r.finished_at, r.error_class, r.error_code,"
+            # A hold leaves an error at a run that did not fail, so the
+            # journal decides.
+            " EXISTS (SELECT 1 FROM flow_exec.journal j WHERE j.run_id = r.run_id"
+            "  AND j.target = 'failed') AS failed,"
+            " (SELECT s.error #>> '{detail,class}' FROM flow_exec.step_states s"
+            "  WHERE s.run_id = r.run_id AND s.status = 'failed'"
+            "  AND r.steps -> s.idx ->> 'id' = r.failed_step"
+            "  ORDER BY s.idx DESC LIMIT 1) AS step_class,"
+            " coalesce(r.error_class = 'tools_limit'"
+            "  AND r.output #> '{error,detail,max_total_tokens}' IS NOT NULL, false) AS budget"
+            " FROM flow_exec.runs r WHERE r.run_id = $1 AND r.finished_at IS NOT NULL",
+            run_id,
+        )
+        return None if row is None else RunEnding(**dict(row))
 
     async def figures(self, workflow: str, since: dt.datetime) -> list[ops.StateFigures]:
         """Runs of a workflow since a point in time by state (#63)."""

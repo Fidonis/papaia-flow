@@ -379,6 +379,85 @@ def test_start_with_a_start_key_is_idempotent(dsn: str) -> None:  # noqa: F811
     run(body())
 
 
+def test_a_run_gets_a_trace_of_its_own_only_when_asked(dsn: str) -> None:  # noqa: F811
+    # ADR 0237: off without an OTLP endpoint; drawn at the start, or at the
+    # first claim of a run created before. The trace of its start stays.
+    parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(linear("a", "b"))) as env:
+            before = await env.layer.start(start(workflow="w1", traceparent=parent))
+            assert (await env.layer.run(before)).own_trace is None
+            env.layer.own_traces = True
+            runs = [
+                before,
+                *[
+                    await env.layer.start(start(workflow=w, traceparent=parent))
+                    for w in ("w2", "w3")
+                ],
+            ]
+            assert (await env.layer.run(before)).own_trace is None
+            claims = {c.run_id: c for c in await env.layer.claim("w1", 5)}
+            kept = {n: str((await env.layer.run(n)).own_trace) for n in runs}
+            assert len({t.split("-")[1] for t in kept.values()} - {parent.split("-")[1]}) == 3  # noqa: PLR2004
+            for run_id, claim in claims.items():
+                assert (claim.own_trace, claim.traceparent) == (kept[run_id], parent)
+                await env.layer.mark(claim)
+                await env.layer.report(claim, Outcome.OK)
+            # The next claim, also by another worker, finds the same one.
+            assert {c.run_id: c.own_trace for c in await env.layer.claim("w2", 5)} == kept
+            with sqlstate("23514"):
+                await env.sql("UPDATE flow_exec.runs SET own_trace = 'x' WHERE run_id = $1", before)
+
+    run(body())
+
+
+def test_the_end_of_a_run_is_told_after_its_commit(dsn: str) -> None:  # noqa: F811
+    # ADR 0237: once per run, and never for a transaction that was rolled back.
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(linear("a"))) as env:
+            told: list[int] = []
+            env.layer.on_finished = told.append
+            run_id = await env.layer.start(start())
+            assert await env.layer.ending(run_id) is None
+            await _step(env)
+            assert told == [run_id]
+            with pytest.raises(InvalidTransitionError):
+                await env.layer.cancel(run_id)
+            assert told == [run_id]
+            ending = await env.layer.ending(run_id)
+            assert ending is not None
+            assert (ending.state, ending.failed, ending.budget) == ("succeeded", False, False)
+            assert ending.finished_at >= ending.started_at
+
+    run(body())
+
+
+@pytest.mark.parametrize(
+    ("detail", "budget"),
+    [({"max_total_tokens": 10, "used": 12}, True), ({"max_rounds": 3}, False)],
+)
+def test_the_end_tells_a_used_up_budget_from_other_limits(
+    dsn: str,  # noqa: F811
+    detail: dict[str, int],
+    budget: bool,
+) -> None:
+    error = {"step": "a", "error": {"class": "tools_limit", "detail": detail}}
+
+    async def body() -> None:
+        async with engine(dsn, planner=Scripted(lambda _ctx: Complete("failed", error))) as env:
+            run_id = await env.layer.start(start())
+            ending = await env.layer.ending(run_id)
+            assert ending is not None
+            assert (ending.failed, ending.error_class, ending.budget) == (
+                True,
+                "tools_limit",
+                budget,
+            )
+
+    run(body())
+
+
 def test_a_run_keeps_the_trace_context_of_its_start(dsn: str) -> None:  # noqa: F811
     # OP-29, ADR 0081: the run carries the traceparent of its start, so that
     # every step continues the same trace up to the provider.

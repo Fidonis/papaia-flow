@@ -156,3 +156,11 @@ target. The spec lists OpenTelemetry under Apache-2.0 as allowed (part 4,
   ADR 0082, ADR 0085
 - `docs/upstream/core-p02-observability-seam.md`
 - Spec: OP-27, OP-29, OP-73, OP-87, B-04, B-21
+
+## Addendum 1 (2027-01-01): sign-in at the collector
+
+`FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE` names a file with the secret of Flow at
+the collector, which flow-pki-init writes from `PAPAIA_FLOW_OTLP_SECRET`. An
+endpoint with a user, a query or a fragment is not used (ADR 0237). An
+endpoint, CA or secret file that is not usable switches the export off instead
+of refusing the start. Every provider reports as the service `flow-provider`.
