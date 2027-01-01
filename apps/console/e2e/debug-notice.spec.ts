@@ -67,8 +67,17 @@ for (const size of SIZES) {
 test("TEL-16 a form names the notice it showed", async ({ page }) => {
   await open(page, "/forms/leave-request");
   await expect(notice(page)).toBeVisible();
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(2700);
   expect(await sent(page)).toBe("7");
+});
+
+test("TEL-16 a form sent at once is sent and names no notice", async ({ page }) => {
+  const on = { now: false };
+  await open(page, "/forms/leave-request", on);
+  await expect(page.getByRole("button", { name: "Senden" })).toBeVisible();
+  on.now = true;
+  await expect(notice(page)).toBeVisible();
+  expect(await sent(page)).toBeUndefined();
 });
 
 test("TEL-16 a notice that is cut off does not count as shown", async ({ page }) => {
@@ -81,7 +90,7 @@ test("TEL-16 a notice that is cut off does not count as shown", async ({ page })
   });
   await open(page, "/forms/leave-request");
   await expect(notice(page)).toBeAttached();
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(3000);
   expect(await sent(page)).toBeUndefined();
 });
 
@@ -94,4 +103,51 @@ test("TEL-16 the notice comes up in an open page and goes with the end", async (
   await expect(notice(page)).toBeVisible();
   on.now = false;
   await expect(notice(page)).toHaveCount(0);
+});
+
+for (const size of [
+  { width: 320, height: 640 },
+  { width: 1024, height: 600 },
+  { width: 1440, height: 900 },
+]) {
+  test(`TEL-16 a notice that comes up on a scrolled page lies below the header at ${size.width} x ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const on = { now: false };
+    await open(page, "/forms/leave-request", on);
+    await expect(page.getByRole("button", { name: "Senden" })).toBeVisible();
+    // Long enough to scroll, whatever the form holds.
+    await page.evaluate(() => {
+      const room = document.createElement("div");
+      room.style.blockSize = "2000px";
+      document.querySelector("main form")?.before(room);
+      window.scrollTo(0, 1200);
+    });
+    on.now = true;
+    const line = notice(page).getByText(LINE);
+    await expect(line).toBeInViewport({ ratio: 1 });
+    const free = await line.evaluate((e) => {
+      const { left, right, top, bottom } = e.getBoundingClientRect();
+      return [top + 1, (top + bottom) / 2, bottom - 1].every((y) => [left + 1, (left + right) / 2].every((x) => e.contains(document.elementFromPoint(x, y))));
+    });
+    expect(free).toBe(true);
+    mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: join(SHOTS, `scrolled-${size.width}.png`) });
+    await page.waitForTimeout(2700);
+    expect(await sent(page)).toBe("7");
+  });
+}
+
+test("TEL-16 a notice something else covers does not count as shown", async ({ page }) => {
+  await open(page, "/forms/leave-request");
+  await expect(notice(page)).toBeVisible();
+  await page.evaluate(() => {
+    const over = document.createElement("div");
+    over.style.cssText = "position: fixed; inset: 0; pointer-events: auto; z-index: 9999";
+    over.id = "over";
+    document.body.append(over);
+  });
+  // Away for less than the time it needs, just before the form is sent.
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => document.getElementById("over")?.remove());
+  expect(await sent(page)).toBeUndefined();
 });

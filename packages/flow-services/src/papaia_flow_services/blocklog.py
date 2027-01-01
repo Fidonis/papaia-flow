@@ -246,6 +246,7 @@ class Restore:
         # What was switched off or ended since the backup is not known (ADR 0241).
         # Before the hold: a start that breaks off after it does not come back here.
         await trace_modes.after_restore(self.pool, RESTORE_ACTOR, collector=self.collector)
+        await self.layer.forget_told()
         await self.hold("restore_detected")
         failed = await self.reapply()
         if failed:

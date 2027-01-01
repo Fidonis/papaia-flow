@@ -49,11 +49,11 @@ async def lines(
     rows = await con.fetch(
         "WITH RECURSIVE line AS ("
         " SELECT run_id AS asked, 0 AS level, run_id, workflow, created_at, above_run,"
-        " deployment_digest, told_at"
+        " deployment_digest, flow_exec.told(runs) AS told_at"
         " FROM flow_exec.runs WHERE run_id = ANY($1::bigint[])"
         " UNION ALL"
         " SELECT line.asked, line.level + 1, above.run_id, above.workflow, above.created_at,"
-        " above.above_run, above.deployment_digest, above.told_at"
+        " above.above_run, above.deployment_digest, flow_exec.told(above)"
         " FROM line LEFT JOIN flow_exec.runs above"
         # A run above is older; anything else would be a circle.
         "  ON above.run_id = line.above_run AND above.run_id < line.run_id"

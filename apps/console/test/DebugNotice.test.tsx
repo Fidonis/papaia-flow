@@ -9,35 +9,23 @@ import type { NoticeTarget } from "../src/debugNoticeApi";
 const LINE = "Debug ist an: Was eingegeben wird, kann gelesen werden.";
 const ON = { ids: [7, 9], until: "2027-01-08T12:00:00+00:00", seconds_left: 3600, max_class: "internal" };
 
-/** The observers of the page; `see` says how much of the line is visible. */
-let observed: IntersectionObserverCallback[] = [];
-const see = (ratio: number) =>
-  act(() => {
-    for (const call of observed) {
-      call([{ isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry], {} as IntersectionObserver);
-    }
-  });
+/** How much of the line is visible, from its top; something else covers the rest. */
+let visible = 0;
+const see = (ratio: number) => {
+  visible = ratio;
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  observed = [];
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      constructor(private readonly call: IntersectionObserverCallback) {
-        observed.push(call);
-      }
-      observe() {}
-      disconnect() {
-        observed = observed.filter((c) => c !== this.call);
-      }
-    },
-  );
+  visible = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 10, right: 310, top: 100, bottom: 140 } as DOMRect);
+  document.elementFromPoint = (_x, y) => (y <= 100 + 40 * visible ? document.querySelector("section strong") : document.body);
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(document, "elementFromPoint");
 });
 
 function api(answer: Record<string, unknown>) {
@@ -55,6 +43,11 @@ async function shown(fetcher: Fetch, target: NoticeTarget = { workflow: "offer" 
 }
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** The whole line is visible long enough. */
+const seen = async () => {
+  see(1);
+  await later(2_500);
+};
 
 /** What a change of the page names as shown. */
 async function named(): Promise<string | undefined> {
@@ -73,14 +66,37 @@ describe("the notice of debug", () => {
     expect(await named()).toBeUndefined();
   });
 
-  it("TEL-16 counts as shown only once the whole line was visible", async () => {
+  it("TEL-16 counts as shown only after two seconds of the whole line on end", async () => {
     await shown(api({ notice: ON }).fetcher);
     expect(screen.getByRole("region", { name: "Hinweis auf Debug" }).textContent).toContain(LINE);
     expect(await named()).toBeUndefined();
     see(0.6);
+    await later(3_000);
     expect(await named()).toBeUndefined();
     see(1);
+    await later(1_500);
+    see(0.5); // covered in part: it begins anew
+    await later(300);
+    see(1);
+    await later(1_700);
+    expect(await named()).toBeUndefined();
+    await later(900);
     expect(await named()).toBe("7,9");
+  });
+
+  it("TEL-16 does not count the time a page is hidden", async () => {
+    await shown(api({ notice: ON }).fetcher);
+    see(1);
+    await later(1_000);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    await later(5_000);
+    expect(await named()).toBeUndefined();
+    hidden.mockReturnValue(false);
+    await later(1_500);
+    expect(await named()).toBeUndefined();
+    await later(1_100);
+    expect(await named()).toBe("7,9");
+    hidden.mockRestore();
   });
 
   it("TEL-16 comes up in an open page and goes with an end by hand within 30 seconds", async () => {
@@ -89,7 +105,7 @@ describe("the notice of debug", () => {
     state.answer = { ...state.answer, notice: ON };
     await later(30_000);
     expect(screen.getAllByText(LINE)).toHaveLength(2); // once for the eye, once as a message
-    see(1);
+    await seen();
     state.answer = { ...state.answer, notice: null };
     await later(30_000);
     expect(screen.queryByText(LINE)).toBeNull();
@@ -99,11 +115,11 @@ describe("the notice of debug", () => {
   it("TEL-16 goes to the second with the end by time, also without an answer", async () => {
     const { state, fetcher } = api({ notice: { ...ON, seconds_left: 20 } });
     await shown(fetcher);
-    see(1);
+    await seen();
     state.status = 503;
-    await later(19_000);
+    await later(16_000);
     expect(await named()).toBe("7,9");
-    await later(1_500);
+    await later(2_000);
     expect(screen.queryByText(LINE)).toBeNull();
     expect(await named()).toBeUndefined();
   });
@@ -111,11 +127,11 @@ describe("the notice of debug", () => {
   it("TEL-16 a later release has to be seen anew", async () => {
     const { state, fetcher } = api({ notice: ON });
     await shown(fetcher);
-    see(1);
+    await seen();
     state.answer = { ...state.answer, notice: { ...ON, ids: [12] } };
     await later(30_000);
     expect(await named()).toBeUndefined();
-    see(1);
+    await seen();
     expect(await named()).toBe("12");
   });
 

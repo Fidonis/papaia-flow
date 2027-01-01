@@ -9,19 +9,25 @@ from __future__ import annotations
 import dataclasses
 import json
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
-from api_support import HELLO, ApiRig, approvals_of, auth
+from api_support import HELLO, ApiRig, api_rig, approvals_of, auth
 from engine_support import dsn, run  # noqa: F401 - fixture
-from test_approvals import CLERKS, CONSOLE, DECIDE, _waiting_offer
+from test_approvals import CLERKS, CONSOLE, DECIDE, _waiting_offer, berlin
 from test_subflows import CHILD, parent, start_step
-from test_trace_debug import REASON, Debug, rigged
+from test_trace_debug import REASON, Debug
+from test_trace_debug import rigged as debug_rig
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_engine.interface import NOBODY_ENTERED
+from papaia_flow_engine.run_lines import lines
 from papaia_flow_services import recovery, trace_debug, trace_notice
 from papaia_flow_services.api import PREFIX
+from papaia_flow_services.run_delegation import migrate_delegations
+from papaia_flow_services.stack_restore import PostRestored, post_restore
 from papaia_flow_services.subflows import Subflows
 
 HEADER = "X-Flow-Debug-Notice"
@@ -31,6 +37,21 @@ HEADER = "X-Flow-Debug-Notice"
 def notice(monkeypatch: pytest.MonkeyPatch) -> None:
     """As it is once the notice is delivered."""
     monkeypatch.setattr(trace_debug, "NOTICE_SHOWN", True)
+
+
+@asynccontextmanager
+async def rigged(dsn: str, mode: str = "off") -> AsyncIterator[Debug]:  # noqa: F811
+    """With a receiver of traces: only then a run keeps the state."""
+    async with debug_rig(dsn, mode) as d:
+        d.r.env.layer.own_traces = d.modes
+        yield d
+
+
+async def _post_restore(r: ApiRig, *, collector: bool = False) -> PostRestored:
+    async with r.env.pool.acquire() as con:
+        await con.execute("DROP SCHEMA IF EXISTS flow_delegation CASCADE")
+        await migrate_delegations(con)
+    return await post_restore(r.env.pool, r.env.layer, None, collector=collector)
 
 
 async def _release(d: Debug, workflow: str = "hello") -> int:
@@ -355,5 +376,91 @@ def test_tel_16_nobody_is_told_when_the_person_who_asks_releases_it_alone(
                 )
             assert (await d.ask()).status_code == 201
             assert await _notified(d.r) == set()
+
+    run(body())
+
+
+@pytest.mark.parametrize("way", ["page", "api", "nobody"])
+def test_tel_16_a_subflow_started_again_by_hand_has_the_state_of_its_line(
+    dsn: str,  # noqa: F811
+    way: str,
+) -> None:
+    async def body() -> None:
+        async with rigged(dsn) as d:
+            r = d.r
+            # One that waits, so that it can be cancelled and started again.
+            child = HELLO.replace("name: hello", "name: child")
+            await r.apply(parent((await r.apply(child))["deployment_digest"]))
+            number = await _release(d, "child")
+            if way == "nobody":
+                above = await _start(r, None, workflow="parent")
+                view = await r.env.layer.run(above)
+                start = dataclasses.replace(
+                    recovery.retry_start(view, "P-u-1"), data_of=None, told_at=NOBODY_ENTERED
+                )
+                await r.env.layer.cancel(above, actor="t", reason="t")
+                await r.env.layer.start(start)
+            else:
+                azp = CONSOLE if way == "page" else None
+                await _start(r, str(number), workflow="parent", azp=azp)
+            _, result = await start_step(
+                r, Subflows(r.env.pool, r.env.layer, r.api.deployments, r.api.interpreter)
+            )
+            below = result.output["run_id"]
+            await r.env.layer.cancel(below, actor="t", reason="t")
+            # Whoever starts it again sees the notice; that does not help.
+            answer = await r.http.post(
+                f"{PREFIX}/runs/{below}/retry",
+                json={},
+                headers=auth("flow-operator", key=str(uuid.uuid4()), azp=CONSOLE)
+                | {HEADER: str(number)},
+            )
+            assert answer.status_code == 201, answer.text
+            assert await _told(r, answer.json()["run_id"]) is (way != "api")
+
+    run(body())
+
+
+def test_tel_16_without_a_receiver_nothing_is_kept_and_every_input_works(
+    dsn: str,  # noqa: F811
+) -> None:
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            run_id = await _waiting_offer(r)
+            await approvals_of(r).sync(now=berlin(18, 15))
+            task = await r.env.pool.fetchrow(
+                "SELECT id, parameter_hash FROM flow_api.approval_tasks"
+            )
+            clerk: dict[str, Any] = {"sub": "c-1", "groups": CLERKS}
+            decided = await r.http.post(
+                f"{PREFIX}/approvals/{task['id']}/decision",
+                json={"outcome": "approved", "parameter_hash": task["parameter_hash"]},
+                headers=auth(
+                    "flow-user", key=str(uuid.uuid4()), scope=DECIDE, azp=CONSOLE, **clerk
+                ),
+            )
+            assert decided.status_code == 200, decided.text
+            assert (await r.env.layer.run(run_id)).state == "succeeded"
+            open_run = await r.start("offer", {"kunde": "Muster GmbH"})
+            restored = await _post_restore(r)
+            assert restored.traces.switched_off is False
+            assert (await r.env.layer.run(open_run)).finished is False
+            line = await lines(r.env.pool, [run_id, open_run])
+            assert [x.told_at for x in line.values()] == [None, None]
+            shown = (await _notice(r, run=open_run))["again_s"]
+            assert shown is None
+
+    run(body())
+
+
+def test_tel_16_a_restore_works_with_ended_and_open_runs(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with rigged(dsn) as d:
+            number = await _release(d)
+            ended, goes_on = [await _start(d.r, str(number)) for _ in range(2)]
+            await d.r.env.layer.cancel(ended, actor="t", reason="t")
+            await _post_restore(d.r, collector=True)
+            line = await lines(d.r.env.pool, [ended, goes_on])
+            assert [x.told_at for x in line.values()] == [None, None]
 
     run(body())

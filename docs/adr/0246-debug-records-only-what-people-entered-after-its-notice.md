@@ -39,6 +39,8 @@ A workflow can also run as a part of another one. Its users then never see its n
 3. **The state stands at the run** (`runs.told_at`): up to which moment the releases were known
    to everybody who entered something. It only ever moves towards less; a trigger of the
    database holds that. Empty means not told, or not known, as for all runs from before.
+   Without an OTLP endpoint nothing is kept, so an installation without the add-on does not
+   change.
 
    | Way in | State |
    | --- | --- |
@@ -47,8 +49,8 @@ A workflow can also run as a part of another one. Its users then never see its n
    | API, event, mail, webhook, chat, another application, error path, `emit` | not told |
    | decision or form of a task | told, if that page named every notice; else not told from then on |
    | signal from outside | not told from then on |
-   | run continued or repeated | the state of the run its input is from |
-   | restore of a database | not told, for every run |
+   | run continued or repeated | the least state of the run its input is from and of the runs above that one |
+   | restore of a database | not told, for every run from before the restore |
 
 4. **Before the input is taken.** A later input without the notice ends the content before the
    run gets it. So it holds for all a model makes of it, and for spans that wait: whether a
@@ -59,7 +61,9 @@ A workflow can also run as a part of another one. Its users then never see its n
 6. **The notice** stands above a form, a task and a run, before anything can be entered, and
    stays at the top while the page scrolls. It has one line that says what is entered can be
    read, the details on demand, and no way to close it. It counts as seen only once that whole
-   line was visible. It names no workflow, because its user may not know the part in debug.
+   line was visible for 2 seconds on end: the page looks at what lies on top all over the
+   line, so the header, a dialog or a message over it does not count. An input can always be sent at once; sent before
+   that, it counts as not told. It names no workflow, because its user may not know the part in debug.
 7. **It goes with the end.** An open page asks every 30 seconds while it is visible, and at once
    when it becomes visible again. An end by time takes the notice away to the second, whatever
    the clock of the browser says; an end by hand within 30 seconds. Until then it is there
@@ -81,10 +85,15 @@ A workflow can also run as a part of another one. Its users then never see its n
 - **Texts of other people.** A workflow can read mails, files, records and its own state by
   itself, also in a run of a schedule. Who wrote them is not told. The notice says that texts
   can name people, and such texts are recorded as their class allows.
-- A person can be shown the notice and not read it. Flow can tell only that it was visible.
+- **Visible, not read.** Flow can tell only that the line was visible for 2 seconds, not that
+  somebody read it. Who was typing when it came up may not have noticed it.
+- A run below that is started again by hand is a run of its own, with its own mode. Its state
+  is the least of the line its input came down, and empty if a run of that line is gone.
 - An administrator whose roles the directory does not record gets no message. They see the
   request on the page of the workflow.
-- Migration `0028` of the engine adds an empty column, `0063` of flow-api a kind of notification.
+- A restore changes no run: the engine keeps its moment (`flow_exec.told_restores`), and what
+  runs from before it say does not count.
+- Migration `0028` of the engine adds an empty column and an empty table, `0063` of flow-api a kind of notification.
   A backup taken after them goes back into this release or a later one.
 
 ## Alternatives considered

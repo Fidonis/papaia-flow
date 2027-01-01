@@ -883,8 +883,8 @@ class PgExecutionLayer:
             " VALUES ($1, $2, $3, $14::jsonb, CASE WHEN $4::float8 IS NULL THEN NULL"
             "  ELSE clock_timestamp() + make_interval(secs => $4::float8) END,"
             " true, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $16, $17, $18, $19,"
-            " $20, $21, $22, $23, $24, $25, $26, $27, CASE WHEN $29::bigint IS NULL THEN $28"
-            "  ELSE (SELECT told_at FROM flow_exec.runs WHERE run_id = $29) END)"
+            " $20, $21, $22, $23, $24, $25, $26, $27, "
+            " CASE WHEN $29::bigint IS NULL THEN $28 ELSE flow_exec.told_of_line($29) END)"
             " RETURNING run_id",
             start.workflow,
             start.folder,
@@ -913,8 +913,8 @@ class PgExecutionLayer:
             start.correlation_id,
             _new_trace() if traced else None,
             start.above_run,
-            start.told_at,
-            start.data_of,
+            # Without an OTLP endpoint nothing can leave, and nothing is kept.
+            *((start.told_at, start.data_of) if self.own_traces is not None else (None, None)),
         )
         if seed is not None:
             # The records of the earlier attempt: succeeded, with the
@@ -1432,7 +1432,9 @@ class PgExecutionLayer:
             "   AND above.run_id < line.run_id)"
             " UPDATE flow_exec.runs r"
             " SET told_at = CASE WHEN $2::timestamptz IS NOT NULL THEN least(r.told_at, $2) END"
-            " FROM line WHERE r.run_id = line.run_id AND r.told_at IS NOT NULL",
+            # A run above that has ended gets nothing from it any more.
+            " FROM line WHERE r.run_id = line.run_id AND r.told_at IS NOT NULL"
+            " AND r.finished_at IS NULL",
             run_id,
             told_at,
         )
@@ -1806,18 +1808,25 @@ class PgExecutionLayer:
                 await self._revoke(con, await self._load(con, row["run_id"]))
             return [int(r["run_id"]) for r in rows]
 
+    async def forget_told(self) -> None:
+        """After a restore: no run from before it leaves content any more, for it
+        is not known what somebody entered since the backup without having been
+        told of debug (ADR 0246). Nothing happens where no run has a state."""
+        async with self._tx() as con:
+            await con.execute(
+                "INSERT INTO flow_exec.told_restores (at) SELECT clock_timestamp()"
+                " WHERE EXISTS (SELECT 1 FROM flow_exec.runs WHERE told_at IS NOT NULL)"
+                " ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at"
+            )
+
     async def hold_after_restore(self) -> dict[str, list[int]]:
         """Delegations from a restore point are invalid (FL-43, Ä-22): every
         unfinished person run halts with error class ``identity_revoked`` and
         the mark ``identity_hold = 'restore'``. A running or waiting run
         pauses; a queued run or one waiting for a sign-in keeps its state
         and is not assigned. A run waiting for a review keeps its question.
-        Returns the halted runs per person; a second call halts none.
-
-        No run of the restore point leaves content any more: what somebody
-        entered since without having been told of debug is not known (ADR 0246)."""
+        Returns the halted runs per person; a second call halts none."""
         async with self._tx() as con:
-            await con.execute("UPDATE flow_exec.runs SET told_at = NULL WHERE told_at IS NOT NULL")
             rows = await con.fetch(
                 "SELECT r.run_id, r.subject FROM flow_exec.runs r JOIN flow_exec.queue q"
                 " USING (run_id) WHERE r.identity_kind = 'person' AND r.finished_at IS NULL"

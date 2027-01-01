@@ -1,7 +1,8 @@
 // The notice of debug above a form, a task and a run (ADR 0246): while debug can
 // record what is entered there. One line that says so, the details on demand,
-// and no way to close it. It counts as seen only once the whole line was visible,
-// and it stays at the top while the page scrolls, so one that comes up later is
+// and no way to close it. It counts as seen only once the whole line was visible for
+// two seconds on end; what is sent before is sent at once and names no notice. It
+// stays at the top while the page scrolls, so one that comes up later is
 // seen too.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { classes, type Language } from "@papaia/kit";
@@ -19,11 +20,26 @@ export interface DebugNoticeProps {
 }
 
 // These pages carry the kit's stylesheet alone.
-const ON_TOP: CSSProperties = { position: "sticky", insetBlockStart: 0, zIndex: 2 };
+// Below the header of the frame, which sticks to the top as well.
+const ON_TOP: CSSProperties = { position: "sticky", insetBlockStart: "var(--pk-page-header-height, 0px)", zIndex: 2 };
 // The details scroll in themselves, so that they never take the whole page.
 const DETAILS: CSSProperties = { maxBlockSize: "40vh", overflow: "auto" };
-// Less than one pixel of a line may be lost to rounding.
-const WHOLE = 0.98;
+// How long the whole line has to be visible without a break, and how often that
+// is looked at.
+const SEEN_MS = 2000;
+const LOOK_MS = 250;
+
+/** Whether nothing covers, clips or scrolls away any part of `line`: what lies on
+ * top at points all over it, also of the header, a dialog or a message. */
+function uncovered(line: HTMLElement): boolean {
+  const { left, right, top, bottom } = line.getBoundingClientRect();
+  if (document.hidden || right - left < 2 || bottom - top < 2 || typeof document.elementFromPoint !== "function") {
+    return false;
+  }
+  return [left + 1, left + (right - left) / 4, (left + right) / 2, right - (right - left) / 4, right - 1].every((x) =>
+    [top + 1, (top + bottom) / 2, bottom - 1].every((y) => line.contains(document.elementFromPoint(x, y))),
+  );
+}
 
 /** The answer for `target`, asked again while the page is visible. */
 function useNotice(target: NoticeTarget, fetcher: Fetch | undefined): NoticeAnswer | null {
@@ -82,22 +98,21 @@ export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
   const ids = notice?.ids.join(",") ?? "";
   useEffect(() => {
     const element = line.current;
-    if (ids === "" || element === null || typeof IntersectionObserver === "undefined") {
+    if (ids === "" || element === null) {
       return undefined;
     }
     const holder = {};
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!document.hidden && entries.some((e) => e.isIntersecting && e.intersectionRatio >= WHOLE)) {
-          setSeen(holder, ids.split(",").map(Number));
-          observer.disconnect();
-        }
-      },
-      { threshold: [WHOLE, 1] },
-    );
-    observer.observe(element);
+    let looks = 0;
+    const look = window.setInterval(() => {
+      looks = uncovered(element) ? looks + 1 : 0;
+      // The first look begins the time.
+      if (looks > SEEN_MS / LOOK_MS) {
+        window.clearInterval(look);
+        setSeen(holder, ids.split(",").map(Number));
+      }
+    }, LOOK_MS);
     return () => {
-      observer.disconnect();
+      window.clearInterval(look);
       setSeen(holder, []);
     };
   }, [ids]);

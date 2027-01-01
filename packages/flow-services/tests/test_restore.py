@@ -5,11 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from api_support import ApiRig, api_rig
-from engine_support import dsn, event_identity, run  # noqa: F401 - fixture
+from engine_support import EveryTrace, dsn, event_identity, run  # noqa: F401 - fixture
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_contract.actions import PgActions
 from papaia_flow_contract.consumer import Consumer
+from papaia_flow_engine.interface import NOBODY_ENTERED, RunStart
+from papaia_flow_engine.run_identity import for_run
+from papaia_flow_engine.run_lines import lines
 from papaia_flow_services import blocklog, trace_modes
 from papaia_flow_services.control import ControlLoops
 
@@ -32,6 +35,19 @@ async def _restore_to(r: ApiRig, seq: int, binding_id: int) -> None:
             binding_id,
         )
     await r.env.layer.set_kill_switch(KILL, False)
+
+
+def _told_start(digest: str) -> RunStart:
+    """A run whose content could be recorded (ADR 0246)."""
+    return RunStart(
+        workflow="hello",
+        folder="demo",
+        deployment_digest=digest,
+        input={"data": {}},
+        identity=for_run("event", "service", service_account="svc-flow-demo"),
+        above_run=None,
+        told_at=NOBODY_ENTERED,
+    )
 
 
 def _actions(rows: list[dict[str, object]]) -> list[str]:
@@ -77,12 +93,19 @@ def test_restore_holds_until_block_protocol_is_applied_and_released(  # noqa: PL
             await r.event(applied["deployment_digest"])
             assert await r.env.val("SELECT count(*) FROM flow_providers.events") == 1
 
+            r.env.layer.own_traces = EveryTrace()
+            told = await r.env.layer.start(_told_start(applied["deployment_digest"]))
+            assert (await lines(r.env.pool, [told]))[told].told_at == NOBODY_ENTERED
+            r.env.layer.own_traces = None
+            await r.env.layer.cancel(told, actor="t", reason="t")  # also of an ended run
             await _restore_to(r, backup, bid)
             assert await access.binding(bid) is not None  # the restore brought it back
             assert await blocklog.diverged(r.env.pool, log)
 
             # Leader start after the restore: hold, apply the lost entries again.
             assert await restore.start() is True
+            # Nor who was told of debug before they entered something (ADR 0246).
+            assert (await lines(r.env.pool, [told]))[told].told_at is None
             # What was switched off since the backup is not known (ADR 0241).
             assert (await trace_modes.stored(r.env.pool))["installation"] == "off"
             assert await access.binding(bid) is None

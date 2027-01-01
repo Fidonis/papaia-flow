@@ -385,6 +385,7 @@ async def post_restore(
                 detail={"module": run_delegation.MODULE, "reason": "restore"},
             )
     traces = await trace_modes.after_restore(pool, ACTOR, collector=collector)
+    await layer.forget_told()
     halted = await layer.hold_after_restore()
     runs = sum(len(ids) for ids in halted.values())
     await governance.append(

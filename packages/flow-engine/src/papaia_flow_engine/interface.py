@@ -681,7 +681,8 @@ class RunStart:
     # Up to which moment the releases of debug were known to who entered the
     # input (ADR 0246). Set by flow-control alone; None: not told, or not known.
     told_at: dt.datetime | None = None
-    # The earlier run whose input this one starts with again: its state counts.
+    # The earlier run whose input this one starts with again: the least state
+    # of it and the runs above it counts.
     data_of: int | None = None
 
     def __post_init__(self) -> None:
@@ -785,6 +786,8 @@ class ExecutionLayer(Protocol):
     async def stuck_counts(self) -> dict[str, int]: ...
 
     async def entered(self, run_id: int, told_at: dt.datetime | None) -> None: ...
+
+    async def forget_told(self) -> None: ...
 
     async def signal(
         self,
