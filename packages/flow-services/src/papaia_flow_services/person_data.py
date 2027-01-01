@@ -112,7 +112,18 @@ async def account(pool: asyncpg.Pool, person: str) -> dict[str, Any]:
         "user_name": row["user_name"] if row is not None and named else None,
         "display_name": row["display_name"] if row is not None else None,
         "account": "unknown" if row is None else "active" if row["active"] else "locked",
+        # Somebody typed the user name instead of the id.
+        "same_user_name": await _by_user_name(pool, person) if row is None else None,
     }
+
+
+async def _by_user_name(pool: asyncpg.Pool, name: str) -> str | None:
+    """The id of the one person with this user name; None for none or several."""
+    found = await pool.fetch(
+        "SELECT person_id FROM flow_directory.persons WHERE lower(user_name) = lower($1) LIMIT 2",
+        name,
+    )
+    return str(found[0]["person_id"]) if len(found) == 1 else None
 
 
 async def sole_owner_of(pool: asyncpg.Pool, person: str) -> list[dict[str, str]]:

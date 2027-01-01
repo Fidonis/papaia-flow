@@ -48,17 +48,19 @@ found, not a name inside a sentence.
    flow person erase ID --reference DSAR-2027-004
    ```
 
-3. The command shows the person and what papaia Flow holds. Nothing is erased up to here.
+3. The command shows the person, what papaia Flow holds, and every run and kept value it is going to erase. Nothing is
+   erased up to here. If it says "papaia Flow holds nothing under this id", you may have typed the user name instead of
+   the id.
 4. If it is the right person, type the user name or the id. Anything else stops the command.
 5. Read at the end what is left to do and what stays.
 
 | Under "This is left to do" | What you do |
 | --- | --- |
 | Runs have not ended | Have them cancelled (`flow run cancel NUMBER --reason "erasure"`, by somebody who may) or wait for their end, then run the command again |
-| Runs of others that name the person | Look at them and decide. Erase single ones with `--run NUMBER` |
+| Runs of others that name the person | Look at them and decide. Erase single ones with `--run NUMBER`. This works only for runs the search found |
 | Values workflows keep that name the person | Look at them and decide. Erase single ones with `--state WORKFLOW KEY` |
 | The account is still active | Lock it at the identity provider |
-| Nobody else has the role owner in a folder | Give somebody the role. The erasure does not wait for it: the right of the person comes first |
+| In a folder no other person has the role owner by name | Give somebody the role if nobody looks after it otherwise. The erasure does not wait for it: the right of the person comes first |
 
 You can repeat the command as often as you like. Once nothing is left to do, papaia Flow is done.
 
@@ -69,7 +71,9 @@ You can repeat the command as often as you like. Once nothing is left to do, pap
 - their unsaved drafts
 - what workflows keep between runs under their id or a value of `--identifier`
 - user name and display name in the directory. The id stays there, so that an old sign-in stays locked. The same
-  happens by itself once an account is deleted at the identity provider
+  happens by itself when an account is deleted at the identity provider, with the second reconciliation after that.
+  When more accounts vanish at once than are left, papaia Flow keeps their names for seven days and warns in the log:
+  perhaps the identity provider did not list everyone
 - the id in evidence of approvals: a pseudonym takes its place, unless a retention duty still runs
 
 ## What stays

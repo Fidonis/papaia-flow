@@ -221,6 +221,7 @@ GOVERNED: dict[str, tuple[str, str, Callable[[dict[str, Any]], object]]] = {
         lambda a: a["request"]["kind"],
     ),
     "subject_export": ("subject_request.exported", "subject_request", lambda a: a["request"]),
+    "subject_overview": ("subject_request.viewed", "subject_request", lambda a: a["request"]),
     # The request is chained by LlmControl.request with the evaluation id,
     # a judging request by LlmControl.judge.
     # A definition leaves the installation as a signed bundle (ADR 0114).

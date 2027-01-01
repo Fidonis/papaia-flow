@@ -296,9 +296,11 @@ class SubjectRights:
             try:
                 ids += await self._finished_with_descendants((run_id,))
             except SubjectRequestError as exc:
-                if exc.code != "FLOW-SUBJECT-RUN-ACTIVE":
+                if exc.code == "FLOW-SUBJECT-RUN-ACTIVE":
+                    waiting.append(run_id)
+                elif exc.code != "FLOW-API-NOT-FOUND":
                     raise
-                waiting.append(run_id)
+                # Else gone since it was found, with its retention.
         return list(dict.fromkeys(ids)), waiting
 
     async def _finished_with_descendants(self, run_ids: tuple[int, ...]) -> list[int]:
@@ -446,11 +448,12 @@ class SubjectRights:
             out["held"] = await person_data.counts(self.pool, person, self.pseudonyms.of(person))
             out["sole_owner_of"] = await person_data.sole_owner_of(self.pool, person)
         # Values kept between runs: by workflow and key, never the value.
-        entries = await self._state_entries(values, EXPORT_MAX)
+        entries = await self._state_entries(values, EXPORT_MAX + 1)
+        out["state_entries_cut"] = len(entries) > EXPORT_MAX
         out["state_entries"] = [
             # Under a value looked for, or under another key that holds it.
             {"workflow": e["workflow"], "key": e["key"], "own": e["key"] in values}
-            for e in entries
+            for e in entries[:EXPORT_MAX]
         ]
         out["periods"] = {
             "run_days": self.run_retention.succeeded_days,

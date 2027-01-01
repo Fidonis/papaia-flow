@@ -5,6 +5,7 @@ The database tests need ``FLOW_TEST_DSN``."""
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import io
 import json
 import string
@@ -21,7 +22,13 @@ from test_subject_requests import ADA, DPO, MAIL, QUICK, _evidence, _finished, _
 
 from papaia_flow_access.model import FolderRole, SubjectKind
 from papaia_flow_services import cli, cli_person, subject_rights
-from papaia_flow_services.directory import Directory, Person
+from papaia_flow_services.directory import (
+    FORGET_HOLD,
+    Directory,
+    NobodyListedError,
+    Person,
+    listing_failure,
+)
 
 REF = ("--reference", "DSAR-7")
 
@@ -207,6 +214,8 @@ def test_erase_asks_for_the_person_erases_and_says_what_is_left(
             )
             assert status == cli.OK, out + err
             assert "Inhalt von Läufen: 2" in out
+            # The question came after everything it is about.
+            assert f"Nummer {about}, {runs['waiting']}" in out
             assert "Das ist noch zu tun" not in out
             assert "Das bleibt und warum" in out and "Sicherungen" in out
             members = "SELECT count(*) FROM flow_directory.memberships WHERE person_id = $1"
@@ -231,6 +240,15 @@ def test_a_run_of_another_is_erased_only_when_it_is_named(dsn: str) -> None:  # 
             assert (status, done["erased_runs"]) == (cli_person.LEFT, [])
             assert [i["runs"] for i in done["left"] if i["id"] == "runs_of_others"] == [[other]]
             assert (await r.env.layer.run(other)).input is not None
+            # A run that does not name the person is refused before any change.
+            stranger = await _finished(r, {"to": "somebody"})
+            words = ("--output", "text", "--lang", "de")
+            status, out, err = await flow(
+                r, *words, *erase, "--run", str(other), "--run", str(stranger), "--confirm", "P-ben"
+            )
+            assert (status, str(stranger) in err) == (cli.USAGE, True)
+            for run_id in (other, stranger):
+                assert (await r.env.layer.run(run_id)).input is not None
             status, out, _ = await flow(r, *erase, "--run", str(other), "--confirm", "P-ben")
             assert (status, json.loads(out)["erased_runs"]) == (cli.OK, [other])
 
@@ -259,6 +277,9 @@ def test_values_kept_between_runs_go_by_key_and_others_are_named(dsn: str) -> No
             (named,) = [i for i in json.loads(out)["left"] if i["todo"]]
             assert named["entries"] == [{"workflow": "meter", "key": "list"}]
             assert await keys() == ["list", "z"]
+            # One that does not name the person: nothing at all is erased.
+            status, _, err = await flow(r, *erase, "--state", "meter", "z")
+            assert (status, "meter/z" in err, await keys()) == (cli.USAGE, True, ["list", "z"])
             status, _, err = await flow(r, *erase, "--state", "meter", "list")
             assert status == cli.OK, err
             assert await keys() == ["z"]
@@ -266,19 +287,55 @@ def test_values_kept_between_runs_go_by_key_and_others_are_named(dsn: str) -> No
     run(body())
 
 
-def test_an_id_nobody_has_is_said_and_changes_nothing(dsn: str) -> None:  # noqa: F811
+def test_an_id_nobody_has_is_said_and_changes_nothing(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+) -> None:
     async def body() -> None:
         async with api_rig(dsn) as r:
             configure(r)
+            await r.apply(QUICK)
             await person(r.env.pool, "P-ben", groups=(ALL,))
+            await r.env.pool.execute("UPDATE flow_directory.persons SET user_name = 'ben'")
+            about = await _finished(r, {"to": MAIL})
             words = ("--output", "text", "--lang", "de")
-            status, out, _ = await flow(
-                r, *words, "person", "erase", "ben", *REF, "--confirm", "ben"
-            )
+            erase = (*words, "person", "erase", "Ben", *REF, "--confirm", "Ben")
+            status, out, _ = await flow(r, *erase)
             assert status == cli.FINDINGS
-            assert "nicht der Benutzername" in out
-            kinds = await r.env.pool.fetch("SELECT kind FROM flow_api.subject_requests")
+            # The id of that user name is offered and not acted on.
+            assert "Unter dieser Kennung hat papaia Flow nichts" in out and "P-ben" in out
+            assert "Gelöscht" not in out
+            # Found by another value only: still nothing under the id.
+            status, out, _ = await flow(r, *erase, "--identifier", MAIL)
+            assert status == cli.FINDINGS
+            assert "Läufe anderer" in out and str(about) in out and "Gelöscht" not in out
+            kinds = await r.env.pool.fetch("SELECT DISTINCT kind FROM flow_api.subject_requests")
             assert [k["kind"] for k in kinds] == ["access"]
+            # A customer without an account: named runs go, nothing else is claimed.
+            args = (*erase, "--identifier", MAIL, "--run", str(about))
+            status, out, err = await flow(r, *args)
+            assert status == cli.OK, out + err
+            assert out.index("hat papaia Flow nichts") < out.index("nicht rückgängig")
+            assert f"weil Sie sie genannt haben: Nummer {about}" in out
+            assert "Unter der Kennung selbst war nichts" in out
+            assert "die Daten der Person" not in out
+            assert "Gelöscht werden nur der Inhalt der genannten Läufe" in out
+            assert "Prüfkette" not in out and "Diese Anfrage" in out
+
+            target = tmp_path / "none.json"
+            status, out, _ = await flow(
+                r, *words, "person", "export", "ben", *REF, "--out", str(target)
+            )
+            assert (status, "P-ben" in out) == (cli.FINDINGS, True)
+            for bad in ("", "  "):
+                status, _, _ = await flow(r, "person", "erase", bad, *REF, "--confirm", bad)
+                assert status == cli.USAGE
+            # Every look is on record.
+            seen = await r.env.pool.fetch("SELECT body FROM flow_gov.chain")
+            viewed = [
+                x for x in seen if json.loads(x["body"])["action"] == "subject_request.viewed"
+            ]
+            assert len(viewed) >= 4  # noqa: PLR2004
 
     run(body())
 
@@ -357,20 +414,35 @@ def test_the_directory_forgets_who_is_gone_or_erased(dsn: str) -> None:  # noqa:
                     x["person_id"]: (x["user_name"], x["display_name"], x["active"]) for x in rows
                 }
 
-            await directory.reconcile([listed("ann"), listed("ben"), listed("cem")])
-            # Ben is locked and keeps his name; Cem has no account any more.
-            await directory.reconcile([listed("ann"), listed("ben", active=False)])
+            async def sync(*persons: Person) -> None:
+                """One round of flow-control: the listing, then the locks."""
+                await directory.reconcile(persons)
+                await directory.apply_locks()
+
+            await sync(listed("ann"), listed("ben"), listed("cem"), listed("dan"))
+            # Ben is locked and keeps his name; Cem has no account any more:
+            # locked in this round, without a name from the next one on.
+            now = (listed("ann"), listed("ben", active=False), listed("dan"))
+            await sync(*now)
+            assert (await named())["P-cem"] == ("cem", "cem Muster", False)
+            assert mails["P-cem"] == "cem@example.org"
+            await sync(*now)
             assert await named() == {
                 "P-ann": ("ann", "ann Muster", True),
                 "P-ben": ("ben", "ben Muster", False),
                 "P-cem": ("P-cem", None, False),
+                "P-dan": ("dan", "dan Muster", True),
             }
             assert mails["P-cem"] == ""
-            # Ben deleted after the lock: gone as well.
-            await directory.reconcile([listed("ann")])
+            # Ben deleted long after the lock: gone at once.
+            await sync(listed("ann"), listed("dan"))
             assert (await named())["P-ben"] == ("P-ben", None, False)
-            # Listed again, by mistake or on purpose: named again.
-            await directory.reconcile([listed("ann"), listed("cem")])
+            # Missing in one answer and back in the next: nothing was lost.
+            await sync(listed("ann"))
+            await sync(listed("ann"), listed("dan"))
+            assert (await named())["P-dan"] == ("dan", "dan Muster", True)
+            # Listed again later: named again.
+            await sync(listed("ann"), listed("cem"), listed("dan"))
             assert (await named())["P-cem"] == ("cem", "cem Muster", True)
 
             # Erased on request while the account is active: the name is back
@@ -389,6 +461,48 @@ def test_the_directory_forgets_who_is_gone_or_erased(dsn: str) -> None:  # noqa:
                 assert mails["P-ann"] == ""
             groups = "SELECT count(*) FROM flow_directory.memberships WHERE person_id = 'P-ann'"
             assert await pool.fetchval(groups) == 0
+
+    run(body())
+
+
+def test_an_answer_without_persons_or_with_few_takes_no_name(
+    dsn: str,  # noqa: F811
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            pool, now = r.env.pool, dt.datetime.now(dt.UTC)
+            clock = [now]
+            directory = Directory(pool, "idp", clock=lambda: clock[0])
+            # Nobody at all before the first person: nothing to protect.
+            assert (await directory.reconcile([]))["persons"] == 0
+            everyone = [Person(f"P-{n}", f"P-{n}", f"name-{n}", True) for n in range(5)]
+            await directory.reconcile(everyone)
+
+            async def names() -> list[str]:
+                rows = await pool.fetch(
+                    "SELECT user_name FROM flow_directory.persons ORDER BY person_id"
+                )
+                return [x["user_name"] for x in rows]
+
+            # 200 [] of the identity provider: an error, and nobody is locked.
+            with pytest.raises(NobodyListedError):
+                await directory.reconcile([])
+            assert listing_failure(NobodyListedError(), None) == "no person listed"
+            active = "SELECT count(*) FROM flow_directory.persons WHERE active"
+            assert await pool.fetchval(active) == 5  # noqa: PLR2004
+
+            # Three of five gone at once: locked as before, the names stay.
+            for _ in range(3):
+                await directory.reconcile(everyone[:2])
+                await directory.apply_locks()
+            assert await pool.fetchval(active) == 2  # noqa: PLR2004
+            assert await names() == [f"name-{n}" for n in range(5)]
+            assert "3 accounts went at once and 2 are left" in caplog.text
+            # Still gone after the period: then they are.
+            clock[0] = now + FORGET_HOLD + dt.timedelta(minutes=1)
+            await directory.reconcile(everyone[:2])
+            assert await names() == ["name-0", "name-1", "P-2", "P-3", "P-4"]
 
     run(body())
 

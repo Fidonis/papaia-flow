@@ -221,9 +221,12 @@ file mirrors the published releases.
 
 ### Changed
 
+- An answer of the identity provider without any person no longer locks everyone:
+  the reconciliation reports it as failed.
 - User name, display name and mail address of a person leave Flow's directory with
-  the first reconciliation after their account was deleted at the identity
-  provider, and at an erasure. Until now they stayed. Lists then show the id. This
+  the second reconciliation after their account was deleted at the identity
+  provider, and at an erasure. When more accounts vanish at once than are left,
+  the names stay for seven days and the log warns. Until now they stayed. Lists then show the id. This
   also applies to accounts deleted before the update.
 - **Check workflows that use `on_undeliverable: fail`.** A `notify@1` step now
   also fails when a person it names has no channel, for example because mail is

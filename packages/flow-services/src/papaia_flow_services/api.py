@@ -4487,9 +4487,10 @@ class FlowApi(NotificationApi, DeadLettersApi):
         return 200, await self.control.send("subject_export", args, secrets.token_hex(32))
 
     async def subject_request_overview(self, call: Call) -> tuple[int, Any]:
-        await self._require_dpo(call)
+        person = await self._require_dpo(call)
         args = {
             "request": _int(call.params["request"], "request"),
+            "actor": person,
             "before": _older_than(call.query.get("before")),
         }
         return 200, await self.control.send("subject_overview", args, secrets.token_hex(32))

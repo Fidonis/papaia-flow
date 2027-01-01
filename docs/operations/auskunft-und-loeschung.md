@@ -51,17 +51,19 @@ Feld, nicht ein Name mitten in einem Satz.
    flow person erase KENNUNG --reference DSAR-2027-004
    ```
 
-3. Der Befehl zeigt die Person und was papaia Flow über sie hat. Bis hier ist nichts gelöscht.
+3. Der Befehl zeigt die Person, was papaia Flow über sie hat und jeden Lauf und jeden gemerkten Wert, den er löschen
+   wird. Bis hier ist nichts gelöscht. Steht dort „Unter dieser Kennung hat papaia Flow nichts“, haben Sie vielleicht den
+   Benutzernamen statt der Kennung eingegeben.
 4. Stimmt die Person, geben Sie ihren Benutzernamen oder ihre Kennung ein. Jede andere Eingabe bricht ab.
 5. Lesen Sie am Ende, was noch zu tun ist und was bleibt.
 
 | Steht unter „Das ist noch zu tun“ | Was Sie tun |
 | --- | --- |
 | Läufe sind nicht beendet | Lassen Sie sie abbrechen (`flow run cancel NUMMER --reason "Löschung"`, mit dem Recht dazu) oder warten Sie ihr Ende ab. Dann den Befehl noch einmal aufrufen |
-| Läufe anderer, in denen die Person vorkommt | Ansehen und entscheiden. Einzelne löschen Sie mit `--run NUMMER` |
+| Läufe anderer, in denen die Person vorkommt | Ansehen und entscheiden. Einzelne löschen Sie mit `--run NUMMER`. Das geht nur für Läufe, die die Suche gefunden hat |
 | Gemerkte Werte von Abläufen, in denen die Person vorkommt | Ansehen und entscheiden. Einzelne löschen Sie mit `--state ABLAUF SCHLÜSSEL` |
 | Das Konto ist noch aktiv | Im Anmeldedienst sperren |
-| Niemand sonst hat in einem Ordner die Rolle „Verwalten“ | Jemandem die Rolle geben. Die Löschung wartet darauf nicht: Das Recht der Person geht vor |
+| In einem Ordner ist keine andere Person namentlich mit der Rolle „Verwalten“ eingetragen | Jemandem die Rolle geben, wenn sich sonst niemand kümmert. Die Löschung wartet darauf nicht: Das Recht der Person geht vor |
 
 Sie können den Befehl beliebig oft wiederholen. Steht nichts mehr unter „Das ist noch zu tun“, ist papaia Flow fertig.
 
@@ -72,7 +74,9 @@ Sie können den Befehl beliebig oft wiederholen. Steht nichts mehr unter „Das 
 - ihre ungespeicherten Entwürfe
 - was Abläufe sich unter ihrer Kennung oder einem Wert aus `--identifier` von Lauf zu Lauf merken
 - Benutzername und Anzeigename im Verzeichnis. Die Kennung bleibt dort, damit eine alte Anmeldung gesperrt bleibt.
-  Dasselbe geschieht von selbst, sobald ein Konto im Anmeldedienst gelöscht ist
+  Dasselbe geschieht von selbst, wenn ein Konto im Anmeldedienst gelöscht ist, mit dem zweiten Abgleich danach.
+  Verschwinden mehr Konten auf einmal, als übrig bleiben, behält papaia Flow deren Namen noch sieben Tage und warnt im
+  Protokoll: Vielleicht hat der Anmeldedienst nur nicht alle genannt
 - in Nachweisen über Freigaben die Kennung: Dort steht danach ein Pseudonym, außer eine Aufbewahrungspflicht läuft noch
 
 ## Was bleibt

@@ -76,6 +76,11 @@ _KID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
+class NobodyListedError(Exception):
+    """The identity provider answered with no person at all although the
+    directory has active ones: a fault of its answer, never a fact."""
+
+
 class DirectoryError(Exception):
     """A refused change; ``status`` and ``scim_type`` follow RFC 7644."""
 
@@ -226,6 +231,10 @@ def _clean(value: object, what: str) -> str:
     if not 1 <= len(text.encode()) <= 255:  # noqa: PLR2004
         raise DirectoryError(400, f"{what} missing or too long", "invalidValue")
     return text
+
+
+# How long names stay after more than half of the accounts went at once.
+FORGET_HOLD = dt.timedelta(days=7)
 
 
 @dataclass
@@ -561,6 +570,12 @@ class Directory:
 
     # -- reconciliation with the IdP ------------------------------------------------------
 
+    async def _refuse_nobody(self, listed: Sequence[Person]) -> None:
+        if not listed and await self.pool.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM flow_directory.persons WHERE active)"
+        ):
+            raise NobodyListedError("the identity provider lists no person")
+
     async def reconcile(self, listed: Sequence[Person], *, actor: str = ACTOR) -> dict[str, int]:
         """Apply a complete listing of the IdP. A person the IdP no longer knows
         is locked; in an ``idp`` installation the listing is the source of
@@ -569,7 +584,11 @@ class Directory:
         Check persons of the smoke test (members of the check group who are
         no configured check account) never join the person list: they are
         kept in ``check_persons`` until the IdP no longer lists them. A
-        configured check account keeps the check group as its only group."""
+        configured check account keeps the check group as its only group.
+
+        A listing of nobody is refused while the directory has active persons
+        (:class:`NobodyListedError`): it would lock everyone."""
+        await self._refuse_nobody(listed)
         seen = set()
         counts = {"persons": 0, "locked": 0, "check_persons": 0}
         check: list[Person] = []
@@ -600,24 +619,46 @@ class Directory:
         return counts
 
     async def _forget_gone(self, seen: Collection[str]) -> None:
-        """The names of persons whose account the IdP no longer has: the id
-        stays locked, nobody is named by it any more. A person the IdP lists
-        again is named again."""
-        gone = await self.pool.fetch(
-            "UPDATE flow_directory.persons SET user_name = person_id, display_name = NULL,"
-            " updated_at = clock_timestamp() WHERE NOT active"
-            " AND NOT (person_id = ANY($1::text[]))"
-            " AND (user_name <> person_id OR display_name IS NOT NULL)"
-            " RETURNING person_id, external_id",
+        """Take the names of persons without an account out of the directory.
+
+        Not in the round that finds them gone: only once their lock took
+        effect (``locked_at``), so an account missing in one answer alone keeps
+        its name. When more accounts went in the last :data:`FORGET_HOLD` than
+        are active now, the answer may be short of some: their names stay that
+        long, with a warning in every round, and go after it. A person the
+        identity provider lists again is named again."""
+        rows = await self.pool.fetch(
+            "SELECT person_id, external_id, locked_at > $2 AS recent FROM flow_directory.persons"
+            " WHERE NOT active AND locked_at IS NOT NULL AND NOT (person_id = ANY($1::text[]))"
+            " AND (user_name <> person_id OR display_name IS NOT NULL)",
             sorted(seen),
+            self.clock() - FORGET_HOLD,
         )
-        for row in gone:
+        recent = sum(1 for r in rows if r["recent"])
+        active = await self.pool.fetchval(
+            "SELECT count(*) FROM flow_directory.persons WHERE active"
+        )
+        if recent > active:
+            log.warning(
+                "%d accounts went at once and %d are left: their names stay for %d days."
+                " Check whether the identity provider lists every person",
+                recent,
+                active,
+                FORGET_HOLD.days,
+            )
+            rows = [r for r in rows if not r["recent"]]
+        for row in rows:
+            person, external = str(row["person_id"]), str(row["external_id"])
+            await self.pool.execute(
+                "UPDATE flow_directory.persons SET user_name = person_id, display_name = NULL,"
+                " updated_at = clock_timestamp() WHERE person_id = $1 AND NOT active",
+                person,
+            )
             if self.on_person is not None:
                 # No mail address either.
-                person, external = str(row["person_id"]), str(row["external_id"])
                 await self.on_person(Person(person, external, person, False, mail=""))
-        if gone:
-            log.info("names of %d persons without an account removed", len(gone))
+        if rows:
+            log.info("names of %d persons without an account removed", len(rows))
 
     async def _check_persons(self, listed: Sequence[Person], actor: str) -> int:
         """The check persons the IdP lists now; one chain entry per one
@@ -861,6 +902,8 @@ def listing_failure(exc: BaseException, reader: object) -> str:
     address without its query), the refusal of the token, or the class of the
     error. Never a token, never the text of an answer or of the error."""
     base = str(getattr(reader, "admin_base", "") or "")
+    if isinstance(exc, NobodyListedError):
+        return f"no person listed by {base}" if base else "no person listed"
     if isinstance(exc, httpx.HTTPStatusError):
         asked = str(exc.request.url.copy_with(query=None, fragment=None))
         where = base if base and asked.startswith(base) else asked

@@ -63,16 +63,79 @@ say = speaker(
             "Gemerkte Werte von Abläufen unter ihrer Kennung oder einem gesuchten Wert",
             "Values workflows keep under their id or a value looked for",
         ),
+        "will.runs": (
+            "Diese Läufe der Person: Nummer {runs}",
+            "These runs of the person: number {runs}",
+        ),
+        "will.named": (
+            "Diese Läufe anderer, weil Sie sie genannt haben: Nummer {runs}",
+            "These runs of others, because you named them: number {runs}",
+        ),
+        "will.state": (
+            "Diese gemerkten Werte (Ablauf/Schlüssel): {entries}",
+            "These kept values (workflow/key): {entries}",
+        ),
+        "run.not_found": (
+            "Nichts gelöscht: In Lauf {runs} kommt die Person nicht vor. Steht dort etwas "
+            "anderes von ihr, zum Beispiel eine Mailadresse, nennen Sie es mit "
+            "--identifier.",
+            "Nothing erased: run {runs} does not name the person. If it holds something "
+            "else of them, for example a mail address, name it with --identifier.",
+        ),
+        "state.not_found": (
+            "Nichts gelöscht: Im gemerkten Wert {entries} kommt die Person nicht vor. "
+            "Steht dort etwas anderes von ihr, zum Beispiel eine Mailadresse, nennen Sie "
+            "es mit --identifier.",
+            "Nothing erased: the kept value {entries} does not name the person. If it "
+            "holds something else of them, for example a mail address, name it with "
+            "--identifier.",
+        ),
+        "unknown.name": (
+            "So heißt der Benutzername der Person mit der Kennung {id}. Ist sie gemeint, "
+            "rufen Sie den Befehl mit dieser Kennung auf.",
+            "This is the user name of the person with the id {id}. If you mean them, run "
+            "the command with that id.",
+        ),
+        "erased.others": (
+            "Gelöscht: Inhalt von Läufen: {runs}, gemerkte Werte: {state}. Unter der "
+            "Kennung selbst war nichts.",
+            "Erased: content of runs: {runs}, kept values: {state}. Under the id itself "
+            "there was nothing.",
+        ),
+        "number": (
+            "Lauf Nummer {runs}",
+            "run number {runs}",
+        ),
+        "numbers": (
+            "Läufe Nummer {runs}",
+            "runs number {runs}",
+        ),
+        "left.state_cut": (
+            "Es gibt mehr als 10.000 gemerkte Werte zu dieser Suche, und nur so viele "
+            "wurden angesehen. Rufen Sie den Befehl noch einmal auf, oder suchen Sie mit "
+            "weniger Werten bei --identifier.",
+            "There are more than 10,000 kept values for this search, and only that many "
+            "were looked at. Run the command again, or search with fewer values of "
+            "--identifier.",
+        ),
         "nothing": ("  nichts", "  nothing"),
         "will": (
-            "Gelöscht werden der Inhalt dieser Läufe, Benachrichtigungen, Einstellungen,"
-            " Mailadresse, ungespeicherte Entwürfe und der Name im Verzeichnis.\n"
+            "Gelöscht werden: der Inhalt der genannten Läufe, die genannten gemerkten Werte und"
+            " von der Person Benachrichtigungen, Einstellungen, Mailadresse, ungespeicherte"
+            " Entwürfe und der Name im Verzeichnis.\n"
             "Nachweise über Freigaben bekommen statt der Kennung ein Pseudonym.\n"
             "Das lässt sich nicht rückgängig machen.",
-            "This erases the content of these runs, notifications, settings, the mail address,"
-            " unsaved drafts and the name in the directory.\n"
+            "This erases: the content of the runs named, the kept values named and of the person"
+            " notifications, settings, the mail address, unsaved drafts and the name in the"
+            " directory.\n"
             "Evidence of approvals gets a pseudonym instead of the id.\n"
             "It cannot be undone.",
+        ),
+        "will.others": (
+            "Gelöscht werden nur der Inhalt der genannten Läufe und die genannten gemerkten"
+            " Werte. Das lässt sich nicht rückgängig machen.",
+            "This erases only the content of the runs named and the kept values named. It cannot"
+            " be undone.",
         ),
         "warn.active": (
             "Achtung: Das Konto ist noch aktiv. Sperren Sie es zuerst im Anmeldedienst. Sonst"
@@ -83,12 +146,13 @@ say = speaker(
             " the account is locked.",
         ),
         "warn.owner": (
-            "Achtung: Nur diese Person ist für {folders} mit der Rolle „Verwalten“ eingetragen."
-            " Die Löschung nimmt ihr kein Recht, aber danach kümmert sich dort niemand mehr."
-            " Geben Sie am besten vorher jemand anderem die Rolle.",
-            "Warning: only this person has the role owner in {folders}. Erasing takes no right"
-            " away, but nobody looks after these folders any more. Best give somebody else the"
-            " role first.",
+            "Achtung: Für {folders} ist keine andere Person namentlich mit der Rolle "
+            "„Verwalten“ eingetragen. Die Löschung nimmt ihr kein Recht, aber vielleicht "
+            "kümmert sich dort danach niemand mehr. Geben Sie am besten vorher jemand "
+            "anderem die Rolle.",
+            "Warning: in {folders} no other person has the role owner by name. Erasing "
+            "takes no right away, but perhaps nobody looks after these folders any more. "
+            "Best give somebody else the role first.",
         ),
         "ask": (
             "Zum Löschen geben Sie {what} ein: ",
@@ -105,18 +169,20 @@ say = speaker(
             "Nothing erased: without a terminal --confirm with the id of the person is needed.",
         ),
         "erased": (
-            "Gelöscht: die Daten der Person, Inhalt von Läufen: {runs}, Entwürfe: {drafts}.",
-            "Erased: the data of the person, content of runs: {runs}, drafts: {drafts}.",
+            "Gelöscht: die Daten der Person, Inhalt von Läufen: {runs}, gemerkte Werte: "
+            "{state}, Entwürfe: {drafts}.",
+            "Erased: the data of the person, content of runs: {runs}, kept values: "
+            "{state}, drafts: {drafts}.",
         ),
         "todo": ("Das ist noch zu tun:", "This is left to do:"),
         "stays": ("Das bleibt und warum:", "This stays and why:"),
         "left.runs_not_ended": (
-            "Nicht beendete Läufe: {runs}. Brechen Sie sie ab (flow run cancel NUMMER "
-            "--reason GRUND) oder warten Sie ihr Ende ab, und rufen Sie den Befehl noch "
-            "einmal auf. Sonst geht ihr Inhalt {days} Tage nach dem Ende von selbst.",
-            "Runs that have not ended: {runs}. Cancel them (flow run cancel NUMBER "
-            "--reason WHY) or wait for their end, and run the command again. Otherwise "
-            "their content goes by itself {days} days after the end.",
+            "Nicht beendet: {runs}. Lassen Sie abbrechen (flow run cancel NUMMER --reason "
+            "GRUND) oder warten Sie das Ende ab, und rufen Sie den Befehl noch einmal auf. "
+            "Sonst geht der Inhalt {days} Tage nach dem Ende von selbst.",
+            "Not ended: {runs}. Have it cancelled (flow run cancel NUMBER --reason WHY) or "
+            "wait for the end, and run the command again. Otherwise the content goes by "
+            "itself {days} days after the end.",
         ),
         "left.runs_of_others": (
             "Läufe anderer, in denen die Person vorkommt: {runs}. Prüfen Sie sie und "
@@ -139,10 +205,11 @@ say = speaker(
             " the next reconciliation after that.",
         ),
         "left.sole_owner": (
-            "Für {folders} ist sonst niemand mit der Rolle „Verwalten“ eingetragen. Geben Sie"
-            " sie jemandem: flow access bind person KENNUNG ORDNER owner",
-            "Nobody else has the role owner in {folders}. Give it to somebody: flow access bind"
-            " person ID FOLDER owner",
+            "Für {folders} ist keine andere Person namentlich mit der Rolle „Verwalten“ "
+            "eingetragen. Geben Sie sie jemandem: flow access bind person KENNUNG ORDNER "
+            "owner",
+            "In {folders} no other person has the role owner by name. Give it to somebody: "
+            "flow access bind person ID FOLDER owner",
         ),
         "left.truncated": (
             "Diese Teile sind länger als die Auskunft fasst und darin gekürzt: {parts}.",
@@ -191,17 +258,19 @@ say = speaker(
             "Backups, until your retention deletes them.",
         ),
         "export.done": (
-            "Auskunft geschrieben: {path} ({runs} Läufe). Sie enthält alle Inhalte im Klartext."
-            " Geben Sie sie nur der Person und löschen Sie die Datei danach.",
-            "Export written: {path} ({runs} runs). It holds every content in clear. Give it to"
-            " the person only and delete the file afterwards.",
+            "Auskunft geschrieben: {path} ({runs} Läufe). Sie enthält alle Inhalte im "
+            "Klartext. Sehen Sie sie vorher durch: Darin können andere Menschen vorkommen. "
+            "Geben Sie sie nur der Person und löschen Sie die Datei danach.",
+            "Export written: {path} ({runs} runs). It holds every content in clear. Read "
+            "it first: other people can be named in it. Give it to the person only and "
+            "delete the file afterwards.",
         ),
         "export.without": ("Nicht darin:", "Not in it:"),
         "unknown": (
-            "papaia Flow kennt diese Kennung nicht und hat nichts zu ihr. Prüfen Sie sie: Es ist"
-            " die Kennung aus dem Anmeldedienst, nicht der Benutzername.",
-            "papaia Flow does not know this id and holds nothing for it. Check it: it is the id"
-            " of the identity provider, not the user name.",
+            "Unter dieser Kennung hat papaia Flow nichts. Ist es der Benutzername? "
+            "Gebraucht wird die Kennung aus dem Anmeldedienst.",
+            "papaia Flow holds nothing under this id. Is it the user name? The id of the "
+            "identity provider is needed.",
         ),
         "file.exists": (
             "Die Datei {path} gibt es schon. Nennen Sie eine andere.",
@@ -228,6 +297,7 @@ TODO = (
     "runs_not_ended",
     "runs_of_others",
     "state_of_others",
+    "state_cut",
     "account_active",
     "sole_owner",
     "truncated",
@@ -273,16 +343,68 @@ def _folders(rows: list[dict[str, str]]) -> str:
     return ", ".join(f"{clean(r['folder'])} ({clean(r['environment'])})" for r in rows)
 
 
-def _nothing(found: dict[str, Any]) -> bool:
+def _nothing_held(found: dict[str, Any]) -> bool:
+    """No account and nothing under the id itself. Runs of others and kept
+    values found by another value are no sign that the id is right."""
     return (
         found["person"]["account"] == "unknown"
-        and not found["runs"]
+        and not _mine(found)
         and not any(found["held"].values())
-        and not found["state_entries"]
+        and not any(e["key"] == found["person"]["id"] for e in found["state_entries"])
     )
 
 
-def shown(found: dict[str, Any], lang: str, named: list[int]) -> str:
+def _hint(found: dict[str, Any], lang: str) -> str:
+    """What to check when nothing is there under an id; never acted on."""
+    same = found["person"]["same_user_name"]
+    lines = [say(lang, "unknown")]
+    if same:
+        lines.append(say(lang, "unknown.name", id=clean(same)))
+    return "\n".join(lines) + "\n"
+
+
+Entry = tuple[str, str]
+
+
+def _entries(entries: list[Entry]) -> str:
+    return ", ".join(f"{clean(w)}/{clean(k)}" for w, k in entries)
+
+
+def _chosen(args: argparse.Namespace, found: dict[str, Any]) -> tuple[list[int], list[Entry]]:
+    """The runs of others and the kept values to erase. Only what the search
+    found for this person: a mistyped number ends the command."""
+    lang = args.lang
+    mine = {r["run_id"] for r in _mine(found)}
+    known = {r["run_id"] for r in found["runs"]}
+    asked = list(dict.fromkeys(args.run or []))
+    wrong = [r for r in asked if r not in known]
+    if wrong:
+        numbers = ", ".join(map(str, wrong))
+        raise cli.CliError(cli.USAGE, say(lang, "run.not_found", runs=numbers))
+    there = [(e["workflow"], e["key"]) for e in found["state_entries"]]
+    entries = list(dict.fromkeys((w, k) for w, k in args.state or []))
+    strange = [e for e in entries if e not in there]
+    if strange:
+        said = say(lang, "state.not_found", entries=_entries(strange))
+        raise cli.CliError(cli.USAGE, said)
+    own = [(e["workflow"], e["key"]) for e in found["state_entries"] if e["own"]]
+    return [r for r in asked if r not in mine], list(dict.fromkeys([*own, *entries]))
+
+
+def _planned(
+    found: dict[str, Any], lang: str, named: list[int], state: list[Entry], *, nobody: bool
+) -> str:
+    """Everything the erasure touches, in full: nothing behind dots here."""
+    lines = []
+    for key, runs in (("will.runs", [r["run_id"] for r in _mine(found)]), ("will.named", named)):
+        if runs:
+            lines.append(say(lang, key, runs=", ".join(map(str, runs))))
+    if state:
+        lines.append(say(lang, "will.state", entries=_entries(state)))
+    return "\n".join([*lines, say(lang, "will.others" if nobody else "will")]) + "\n"
+
+
+def shown(found: dict[str, Any], lang: str) -> str:
     """Who the person is and what Flow holds, in plain words."""
     person = found["person"]
     names = [clean(n) for n in (person["display_name"], person["user_name"]) if n]
@@ -294,7 +416,7 @@ def shown(found: dict[str, Any], lang: str, named: list[int]) -> str:
         "",
         say(lang, "held"),
     ]
-    mine, others = _mine(found), _others(found, named)
+    mine, others = _mine(found), _others(found, [])
     counted = [("runs", len(mine)), ("others", len(others))]
     counted += [(key, int(found["held"][key])) for key in _HELD]
     counted.append(("state", sum(1 for e in found["state_entries"] if e["own"])))
@@ -303,10 +425,11 @@ def shown(found: dict[str, Any], lang: str, named: list[int]) -> str:
 
 
 def left(
-    found: dict[str, Any], named: list[int], waiting: list[int], truncated: list[str]
+    found: dict[str, Any], named: list[int], waiting: list[int], *, held_before: bool
 ) -> list[dict[str, Any]]:
     """What is left, in the order of :data:`TODO`, then what stays by rule.
-    ``found``: the overview after the erasure."""
+    ``found``: the overview after the erasure; ``held_before``: something was
+    there under the id itself."""
     held, periods = found["held"], found["periods"]
     others = [r["run_id"] for r in _others(found, named)]
     longest = max(periods["run_days"], periods["failed_run_days"])
@@ -318,12 +441,12 @@ def left(
     if found["state_entries"]:
         kept = [{"workflow": e["workflow"], "key": e["key"]} for e in found["state_entries"]]
         out.append({"id": "state_of_others", "entries": kept})
+    if found["state_entries_cut"]:
+        out.append({"id": "state_cut"})
     if found["person"]["account"] == "active":
         out.append({"id": "account_active"})
     if found["sole_owner_of"]:
         out.append({"id": "sole_owner", "folders": found["sole_owner_of"]})
-    if truncated:
-        out.append({"id": "truncated", "parts": truncated})
     if held["evidence"]:
         years = periods["evidence_years"]
         out.append({"id": "evidence", "count": held["evidence"], "years": years})
@@ -335,7 +458,8 @@ def left(
         out.append({"id": "access_log", "count": held["access_log"], "days": days})
     if held["rights"] + held["deputies"]:
         out.append({"id": "rights", "count": held["rights"] + held["deputies"]})
-    out.append({"id": "records"})
+    if held_before:
+        out.append({"id": "records"})
     out.append({"id": "request", "years": periods["request_years"]})
     out += [{"id": "files"}, {"id": "backups"}]
     return [{**item, "todo": item["id"] in TODO} for item in out]
@@ -343,7 +467,10 @@ def left(
 
 def _left_line(item: dict[str, Any], lang: str) -> str:
     values = dict(item)
-    if "runs" in item:
+    if item["id"] == "runs_not_ended":
+        which = "number" if len(item["runs"]) == 1 else "numbers"
+        values["runs"] = say(lang, which, runs=_numbers(item["runs"]))
+    elif "runs" in item:
         values["runs"] = _numbers(item["runs"])
     if "entries" in item:
         kept = [f"{clean(e['workflow'])}/{clean(e['key'])}" for e in item["entries"]]
@@ -393,20 +520,27 @@ def _batches(runs: list[int]) -> Iterator[list[int]]:
 
 
 def cmd_erase(args: argparse.Namespace, ctx: cli.Context) -> int:
-    lang, named = args.lang, list(dict.fromkeys(args.run or []))
+    lang = args.lang
     client = ctx.client()
     ctx.tell_person()
     request = _request(client, args)
     found = _overview(client, request)
     words = cli.speaks(ctx)
+    nobody = _nothing_held(found)
     if words:
-        ctx.out.write(shown(found, lang, named) + "\n")
-    if _nothing(found) and not named and not args.state:
-        if words:
-            ctx.out.write(say(lang, "unknown") + "\n")
-        raise_to = {"person": found["person"], "erased_runs": [], "left": [], "known": False}
+        ctx.out.write(shown(found, lang) + "\n")
+        if nobody:
+            ctx.out.write(_hint(found, lang) + "\n")
+        ctx.out.flush()
+    named, state = _chosen(args, found)
+    runs = [*(r["run_id"] for r in _mine(found)), *named]
+    if nobody and not runs and not state:
+        # Nothing to erase, so nothing to ask. What others hold is named.
+        items = [i for i in left(found, named, [], held_before=False) if i["todo"]]
         if not words:
-            cli._dump(raise_to, ctx.out)  # noqa: SLF001
+            _answer(ctx, found, [], items, known=False)
+        elif items:
+            ctx.out.write(told_left(items, lang))
         return cli.FINDINGS
     if words:
         if found["person"]["account"] == "active":
@@ -414,24 +548,44 @@ def cmd_erase(args: argparse.Namespace, ctx: cli.Context) -> int:
         if found["sole_owner_of"]:
             folders = _folders(found["sole_owner_of"])
             ctx.out.write(say(lang, "warn.owner", folders=folders) + "\n")
-        ctx.out.write(say(lang, "will") + "\n")
+        ctx.out.write(_planned(found, lang, named, state, nobody=nobody))
         ctx.out.flush()
     _confirmed(args, ctx, found)
+    erased, waiting, drafts, entries = _erase(client, args, runs, state)
+    # Looked at again: what is left is what is there now, not what was planned.
+    after = _overview(client, request)
+    started_since = [r["run_id"] for r in _mine(after) if r["run_id"] not in waiting]
+    items = left(after, named, sorted([*waiting, *started_since]), held_before=not nobody)
+    if words:
+        done = say(
+            lang,
+            "erased.others" if nobody else "erased",
+            runs=len(erased),
+            drafts=drafts,
+            state=entries,
+        )
+        ctx.out.write("\n" + done + "\n\n" + told_left(items, lang))
+    else:
+        _answer(ctx, found, erased, items, known=not nobody)
+    return _status(items)
+
+
+def _erase(
+    client: cli.Client, args: argparse.Namespace, runs: list[int], state: list[Entry]
+) -> tuple[list[int], list[int], int, int]:
+    """Request by request; runs erased, runs that have not ended, and how
+    many drafts and kept values went."""
+    steps: list[tuple[list[int], list[Entry]]] = [(batch, []) for batch in _batches(runs)]
+    steps += [([], state[at : at + STATE_AT_ONCE]) for at in range(0, len(state), STATE_AT_ONCE)]
     erased: list[int] = []
     waiting: list[int] = []
-    drafts = 0
-    runs = list(dict.fromkeys([*(r["run_id"] for r in _mine(found)), *named]))
-    own = [(e["workflow"], e["key"]) for e in found["state_entries"] if e["own"]]
-    state = list(dict.fromkeys([*own, *((w, k) for w, k in args.state or [])]))
-    steps: list[tuple[list[int], list[tuple[str, str]]]] = [
-        (batch, []) for batch in _batches(runs)
-    ] + [([], state[at : at + STATE_AT_ONCE]) for at in range(0, len(state), STATE_AT_ONCE)]
-    for batch, entries in steps:
+    drafts = entries = 0
+    for batch, kept in steps:
         body = {
             "kind": "erasure",
             "person_id": args.person,
             "run_ids": batch,
-            "state_entries": [{"workflow": w, "key": k} for w, k in entries],
+            "state_entries": [{"workflow": w, "key": k} for w, k in kept],
             "reference": args.reference,
             "skip_active": True,
         }
@@ -439,17 +593,21 @@ def cmd_erase(args: argparse.Namespace, ctx: cli.Context) -> int:
         erased += result["erased_runs"]
         waiting += result["not_ended"]
         drafts += result["drafts"]
-    # Looked at again: what is left is what is there now, not what was planned.
-    after = _overview(client, request)
-    started_since = [r["run_id"] for r in _mine(after) if r["run_id"] not in waiting]
-    items = left(after, named, sorted([*waiting, *started_since]), [])
-    if words:
-        ctx.out.write("\n" + say(lang, "erased", runs=len(erased), drafts=drafts) + "\n\n")
-        ctx.out.write(told_left(items, lang))
-    else:
-        answer = {"person": found["person"], "known": True, "erased_runs": erased, "left": items}
-        cli._dump(answer, ctx.out)  # noqa: SLF001
-    return _status(items)
+        entries += result["state_entries"]
+    return erased, waiting, drafts, entries
+
+
+def _answer(
+    ctx: cli.Context,
+    found: dict[str, Any],
+    erased: list[int],
+    items: list[dict[str, Any]],
+    *,
+    known: bool,
+) -> None:
+    """For a program; ``known``: something was there under the id itself."""
+    answer = {"person": found["person"], "known": known, "erased_runs": erased, "left": items}
+    cli._dump(answer, ctx.out)  # noqa: SLF001
 
 
 def _open(path: str, lang: str) -> int:
@@ -493,11 +651,14 @@ def cmd_export(args: argparse.Namespace, ctx: cli.Context) -> int:
             if not complete:
                 Path(args.out).unlink(missing_ok=True)
     parts = list(data["truncated"])
+    nobody = _nothing_held(found)
     items = [{"id": "truncated", "parts": parts, "todo": True}] if parts else []
     # With the data itself on stdout the words go to stderr.
     words = ctx.err if handle is None else ctx.out
     if handle is None or cli.speaks(ctx):
-        words.write(shown(found, lang, []) + "\n")
+        words.write(shown(found, lang) + "\n")
+        if nobody:
+            words.write(_hint(found, lang) + "\n")
         if handle is not None:
             done = say(lang, "export.done", path=clean(args.out), runs=len(data["runs"]))
             words.write(done + "\n\n")
@@ -506,9 +667,23 @@ def cmd_export(args: argparse.Namespace, ctx: cli.Context) -> int:
         words.write(say(lang, "export.without") + "\n")
         words.write("  - " + say(lang, "left.files") + "\n")
     else:
-        answer = {"file": args.out, "runs": len(data["runs"]), "truncated": parts}
+        answer = {
+            "file": args.out,
+            "person": found["person"],
+            "known": not nobody,
+            "runs": len(data["runs"]),
+            "truncated": parts,
+        }
         cli._dump(answer, ctx.out)  # noqa: SLF001
+    if nobody and not data["runs"] and not data["state_entries"]:
+        return cli.FINDINGS
     return _status(items)
+
+
+def _value(text: str) -> str:
+    if not text.strip():
+        raise argparse.ArgumentTypeError("must not be empty")
+    return text
 
 
 def register(top: Any) -> None:
@@ -518,15 +693,23 @@ def register(top: Any) -> None:
     out = cli._sub(sub, "export", cmd_export, "everything Flow holds about a person, as a file")  # noqa: SLF001
     gone = cli._sub(sub, "erase", cmd_erase, "erase a person's data, after a confirmation")  # noqa: SLF001
     for p in (out, gone):
-        p.add_argument("person", help="id of the person at the identity provider (sub)")
+        p.add_argument(
+            "person", type=_value, help="id of the person at the identity provider (sub)"
+        )
         p.add_argument("--reference", required=True, help="your case reference")
         p.add_argument(
             "--identifier",
+            type=_value,
             action="append",
             help="mail address, number or other exact value to look for in runs; may be repeated",
         )
     out.add_argument("--out", required=True, help="a new file, or - for standard output")
-    gone.add_argument("--run", type=int, action="append", help="also erase this run of another")
+    gone.add_argument(
+        "--run",
+        type=int,
+        action="append",
+        help="also erase this run of another that names the person",
+    )
     gone.add_argument(
         "--state",
         nargs=2,
