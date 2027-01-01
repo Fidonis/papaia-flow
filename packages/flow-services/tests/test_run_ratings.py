@@ -97,6 +97,11 @@ class Rated:
     receiver: Receiver
     ratings: RunRatings
 
+    @property
+    def sender(self) -> Sender:
+        assert self.ratings.sender is not None
+        return self.ratings.sender
+
     async def finished(self, text: str = MODEL_RUN) -> int:
         run_id = await self.r.start(text, EVENT)
         worker = await self.t.worker(local=models())
@@ -144,7 +149,7 @@ def test_tel_11_a_rating_belongs_to_its_run_and_names_no_person(
             await x.ratings.rate(second, "down")
             await x.ratings.rate(first, "up")
             assert await x.ratings.of(first) == _shown(first, "up")
-            await x.ratings.sender.flush()
+            await x.sender.flush()
             assert x.receiver.taken == [
                 (await x.trace(second), "down"),
                 (await x.trace(first), "up"),
@@ -171,13 +176,13 @@ def test_tel_11_the_last_rating_counts_and_can_be_taken_back(
             # Changed while it waits: only the newest one leaves.
             await x.ratings.rate(run_id, "up")
             await x.ratings.rate(run_id, "down")
-            await x.ratings.sender.flush()
+            await x.sender.flush()
             assert x.receiver.taken == [(trace, "down")]
             # A rating that another one replaced does not leave any more.
             assert not await x.ratings.may_leave(run_id, "up")
             await x.ratings.rate(run_id, "withdrawn")
             assert await x.ratings.of(run_id) == _shown(run_id, None)
-            await x.ratings.sender.flush()
+            await x.sender.flush()
             assert x.receiver.taken[1:] == [(trace, "withdrawn")]
             assert await x.rows() == []
 
@@ -218,7 +223,7 @@ def test_tel_11_only_a_finished_run_with_a_model_and_a_trace_can_be_rated(
             await store(x.r.env.pool, INSTALLATION, tracing.QUALITY)
             await refused(x, run_id)  # its trace ended with the switch
             assert await x.rows() == []
-            await x.ratings.sender.flush()
+            await x.sender.flush()
             assert x.receiver.asked == []
 
     run(body())
@@ -237,9 +242,9 @@ def test_tel_11_off_and_erasing_the_run_drop_a_rating_that_waits(
             assert await x.rows() == []
             await x.ratings.rate(off, "down")
             await store(x.r.env.pool, INSTALLATION, tracing.OFF)
-            await x.ratings.sender.flush()
+            await x.sender.flush()
             assert x.receiver.asked == []
-            assert x.ratings.sender.waiting == 0
+            assert x.sender.waiting == 0
             with pytest.raises(ApiError):
                 await x.ratings.rate(gone, "up")
             assert [row["run_id"] for row in await x.rows()] == [off]
