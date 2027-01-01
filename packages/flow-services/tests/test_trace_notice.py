@@ -49,7 +49,10 @@ async def rigged(dsn: str, mode: str = "off") -> AsyncIterator[Debug]:  # noqa: 
 
 async def _post_restore(r: ApiRig, *, collector: bool = False) -> PostRestored:
     async with r.env.pool.acquire() as con:
-        await con.execute("DROP SCHEMA IF EXISTS flow_delegation CASCADE")
+        await con.execute(
+            "DROP SCHEMA IF EXISTS flow_delegation CASCADE;"
+            " DROP TABLE IF EXISTS public.flow_delegation_migrations"
+        )
         await migrate_delegations(con)
     return await post_restore(r.env.pool, r.env.layer, None, collector=collector)
 
