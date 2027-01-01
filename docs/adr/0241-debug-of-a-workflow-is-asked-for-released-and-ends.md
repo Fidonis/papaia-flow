@@ -52,7 +52,8 @@ platform (ADR 0151, ADR 0205).
    way round: who named the deputy that asks does not release the request.
    flow-control keeps that name with the request, so it also counts when the deputy
    is another one by then. Naming the same deputy once more does not change who
-   named them, and a deputy who named themselves cannot ask. flow-control checks all
+   named them, and a deputy who named themselves cannot ask. Nor does a designation
+   count that was made by who named the asking deputy. flow-control checks all
    this in the transaction of the release. The owner needs no such rule: it is who
    saved the first version, and Flow does not hand that over.
 5. **Not readable means a second person.** The setting goes on with the last

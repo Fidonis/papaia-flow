@@ -217,6 +217,67 @@ def test_tel_05_post_restore_ends_debug_and_says_that_the_traces_are_off(
     run(body())
 
 
+@pytest.mark.parametrize("used", [False, True])
+@pytest.mark.parametrize("collector", [False, True])
+def test_post_restore_leaves_ended_runs_as_they_are(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+    collector: bool,
+    used: bool,
+) -> None:
+    """The database refuses a change of an ended run (``FX001``): a backup with
+    ended, restricted, erased and open runs is restored all the same, with and
+    without a collector, and with and without modes and debug in it."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, _store, _clock):
+            env, layer = r.env, r.env.layer
+            why = {"actor": "P-dpo", "reason": "DSAR-1"}
+            top = await env.ended_run("top", None)
+            ended = [top, await env.ended_run("low", top), await env.ended_run("old", 0)]
+            for above in (None, top, 0):
+                restricted = await env.ended_run("low", above)
+                await layer.restrict_run(restricted, True, **why)
+                erased = await env.ended_run("low", above)
+                assert await layer.erase_run(erased, **why)
+                ended += [restricted, erased]
+            waiting = await _person_run(
+                env, ANNA, StepPlan("read", wait="timer", wait_seconds=600), StepPlan("write")
+            )
+            assert await layer.claim("w", 1) == []  # the wait begins
+            service = await layer.enqueue(plan(StepPlan("a")))
+            if used:
+                await env.sql(
+                    "INSERT INTO flow_api.trace_modes (scope, mode) VALUES"
+                    " ('installation', 'quality')"
+                )
+                await env.sql(
+                    "INSERT INTO flow_api.trace_debug (workflow, reason, requested_by,"
+                    " requested_at, ended, ended_at) VALUES"
+                    " ('low', 'x', 'P-a', clock_timestamp(), 'declined', clock_timestamp()),"
+                    " ('low', 'x', 'P-a', clock_timestamp(), NULL, NULL)"
+                )
+            kept = {i: await env.run_row(i) for i in (*ended, service)}
+            above_waiting = await env.above_run(waiting)
+
+            # Twice: a restore that was interrupted runs its actions again.
+            for debug in (int(used), 0):
+                done = await stack_restore.post_restore(env.pool, layer, None, collector=collector)
+                off = collector or used
+                assert done.traces == trace_modes.Restored(off, debug if off else 0)
+                assert bool(done.notice) is off
+                assert {i: await env.run_row(i) for i in kept} == kept
+            view = await layer.run(waiting)
+            assert (view.state, view.error_class) == ("paused", "identity_revoked")
+            assert await env.above_run(waiting) == above_waiting
+            # An ended run below another one is restricted and erased as before.
+            await layer.restrict_run(ended[1], True, **why)
+            assert await layer.erase_run(ended[1], **why)
+            assert await env.above_run(ended[1]) == top
+
+    run(body())
+
+
 def test_sa11_delegations_of_the_restore_point_hold_until_the_person_grants_again(
     dsn: str,  # noqa: F811
     journal: dict[str, str],
