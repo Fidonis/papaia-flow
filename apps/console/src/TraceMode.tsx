@@ -60,6 +60,7 @@ export function TraceModeCard({ lang, csrf = "", workflow, fetcher, read = trace
   return (
     <Card title={text(lang, "traces.title")} id="settings-traces">
       {stored.installationOff && <p>{text(lang, "traces.installationOff")}</p>}
+      {stored.openDeletions > 0 && <p>{text(lang, "traces.openDeletions", { count: String(stored.openDeletions) })}</p>}
       {csrf === "" || !stored.mayChange ? (
         <p>{text(lang, `traces.mode.${stored.mode}`)}</p>
       ) : (

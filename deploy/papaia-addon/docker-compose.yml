@@ -296,6 +296,9 @@ services:
       # Ratings of results go to the collector with a secret of their own; no
       # worker and no provider has it (ADR 0245). An empty file: no ratings.
       FLOW_TRACE_RATINGS_SECRET_FILE: /run/flow/ratings.secret
+      # So do deletions of the traces of erased runs (ADR 0243). An empty file:
+      # they wait.
+      FLOW_TRACE_DELETIONS_SECRET_FILE: /run/flow/deletions.secret
       # Platform-wide security profile (ADR 0110): kritis refuses weakening settings.
       FLOW_SECURITY_PROFILE: ${PAPAIA_SECURITY_PROFILE:-standard}
       # /metrics for flow-prometheus only (OP-27, ADR 0081).

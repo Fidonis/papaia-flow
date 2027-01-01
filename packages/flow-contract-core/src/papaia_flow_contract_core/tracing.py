@@ -60,6 +60,7 @@ ENV_CERTIFICATE = "FLOW_OTEL_EXPORTER_OTLP_CERTIFICATE"
 ENV_SECRET = "FLOW_OTEL_EXPORTER_OTLP_SECRET_FILE"  # noqa: S105 - name of a variable, no value
 # The secret of Flow for ratings, another one than that of the traces (ADR 0245).
 ENV_RATINGS_SECRET = "FLOW_TRACE_RATINGS_SECRET_FILE"  # noqa: S105 - as above
+ENV_DELETIONS_SECRET = "FLOW_TRACE_DELETIONS_SECRET_FILE"  # noqa: S105 - as above
 USER = "flow"
 _SECRET = re.compile(r"[!-~]{32,128}")
 
@@ -626,16 +627,27 @@ def ratings_from_env(env: Mapping[str, str]) -> tuple[httpx.AsyncClient, str] | 
     """The signed-in client and the address ratings of runs go to (ADR 0245):
     at the collector of the traces, with a secret of their own. None without a
     collector, without that secret, or while a setting is not usable."""
+    return _receiver(env, ENV_RATINGS_SECRET, "/v1/ratings", "ratings of runs are off")
+
+
+def deletions_from_env(env: Mapping[str, str]) -> tuple[httpx.AsyncClient, str] | None:
+    """The same for deletions of traces (ADR 0243)."""
+    return _receiver(env, ENV_DELETIONS_SECRET, "/v1/deletions", "deletions of traces wait")
+
+
+def _receiver(
+    env: Mapping[str, str], variable: str, path: str, without: str
+) -> tuple[httpx.AsyncClient, str] | None:
     endpoint = env.get(ENV_ENDPOINT, "").strip()
-    secret_file = env.get(ENV_RATINGS_SECRET, "").strip()
+    secret_file = env.get(variable, "").strip()
     if not endpoint or not secret_file:
         return None
     try:
-        headers = _sign_in(secret_file, ENV_RATINGS_SECRET)
+        headers = _sign_in(secret_file, variable)
         if not headers:
             return None
         http = _client(env, endpoint, headers)
     except _NoExportError as exc:
-        log.error("ratings of runs are off: %s", exc)
+        log.error("%s: %s", without, exc)
         return None
-    return http, _check_endpoint(endpoint, "/v1/ratings")
+    return http, _check_endpoint(endpoint, path)

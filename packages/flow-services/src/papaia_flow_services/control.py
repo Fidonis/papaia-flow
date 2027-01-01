@@ -173,6 +173,7 @@ from papaia_flow_services.state_store import StateStore
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.tokens import LeaseProofs
 from papaia_flow_services.trace_debug import TraceDebug, second_person_needed
+from papaia_flow_services.trace_deletions import Deletions, tell_waiting
 from papaia_flow_services.trace_known import Known
 from papaia_flow_services.trace_modes import TraceModes
 from papaia_flow_services.trace_sources import LinkCeiling, Sources
@@ -711,6 +712,16 @@ def rate_runs(
     return ratings
 
 
+async def delete_traces(env: Mapping[str, str], pool: asyncpg.Pool) -> Deletions | None:
+    """The traces of erased runs at the collector (ADR 0243); None without a
+    receiver of deletions: what is open waits."""
+    receiver = tracing.deletions_from_env(env)
+    if receiver is None:
+        await tell_waiting(pool)
+        return None
+    return Deletions(pool, *receiver)
+
+
 async def serve(env: dict[str, str]) -> None:  # pragma: no cover - entry point
     """Probe listener (ADR 0110) for the whole life of the process: a
     standby waiting for the leader lock is ready while its database answers."""
@@ -1229,6 +1240,9 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         if "FLOW_COMMAND_PORT" in env:
             commands.traced = traces.modes
             commands.ratings = ratings
+    deletions = await delete_traces(env, pool)
+    if deletions is not None:
+        serving.append(asyncio.create_task(deletions.run(stop)))
     if audit_ingest is not None:
         # The one delivery loop of the audit outbox: in order, a row is
         # deleted only after the audit of the platform acknowledged it.

@@ -8,19 +8,25 @@ decided. Needs ``FLOW_TEST_DSN`` (``make test-db``).
 
 from __future__ import annotations
 
+import datetime as dt
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import asyncpg
+import httpx
 import pytest
-from api_support import ApiRig, api_rig, auth
+from api_support import HELLO, ApiRig, api_rig, auth, follow_four_eyes
 from engine_support import EveryTrace, dsn, run  # noqa: F401 - fixture
 
 from papaia_flow_contract.roles import provision_role
 from papaia_flow_engine import pool as engine_pool
+from papaia_flow_engine import trace_deletions as stored_deletions
 from papaia_flow_engine.pg import PgExecutionLayer
-from papaia_flow_services import own_templates, trace_debug, trace_notice
-from papaia_flow_services.api_store import api_grants
+from papaia_flow_services import own_templates, trace_debug, trace_deletions, trace_notice
+from papaia_flow_services.access_store import AccessStore
+from papaia_flow_services.api import PREFIX
+from papaia_flow_services.api_store import Deployments, api_grants
 from papaia_flow_services.batches import Batches
 from papaia_flow_services.commands import LocalControl
 from papaia_flow_services.control import migrate_schemas
@@ -211,6 +217,65 @@ def test_an_installation_migrated_without_a_grant_gets_it_at_the_next_start(
                 for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE")
             }
             assert held == {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": True}
+
+    run(body())
+
+
+def test_the_traces_are_shown_and_set_with_the_api_role(
+    dsn: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every operation about traces (ADR 0240 to ADR 0246): flow-api reads with
+    its own role, flow-control changes. None fails for a missing privilege."""
+    monkeypatch.setattr(trace_debug, "NOTICE_SHOWN", True)
+
+    async def body() -> None:
+        async with restricted(dsn) as (owner, pool):
+            await owner.apply(HELLO)
+            await follow_four_eyes(owner, "off")
+            api = owner.api
+            api.collector = True
+            run_id = await owner.start()
+            api.access = AccessStore(pool)
+            api.deployments = Deployments(pool)
+            api.layer = PgExecutionLayer(pool, 0)
+            admin = ("flow-admin",)
+
+            async def ask(method: str, path: str, body: object = None) -> httpx.Response:
+                headers = auth(*admin, sub="adm", key=str(uuid.uuid4()))
+                return await owner.http.request(method, PREFIX + path, json=body, headers=headers)
+
+            hello = "/workflows/hello"
+            for path in ("/trace-mode", f"{hello}/trace-mode", f"{hello}/trace-debug"):
+                found = await ask("GET", path)
+                assert found.status_code == 200, (path, found.text)  # noqa: PLR2004
+            asked = await ask("POST", f"{hello}/trace-debug", {"reason": "why"})
+            assert asked.status_code == 201, asked.text  # noqa: PLR2004
+            number = asked.json()["id"]
+            for method, path, body in (
+                ("POST", f"{hello}/trace-debug/{number}/approval", {}),
+                ("GET", f"{hello}/trace-debug", None),
+                ("GET", f"/runs/{run_id}", None),
+                ("GET", "/debug-notice?workflow=hello", None),
+                ("GET", f"/debug-notice?run={run_id}", None),
+                ("POST", f"{hello}/trace-debug/{number}/end", {"released": True}),
+                ("POST", f"{hello}/trace-mode", {"mode": "off"}),
+                ("POST", "/trace-mode", {"mode": "off"}),
+            ):
+                answer = await ask(method, path, body)
+                assert answer.status_code == 200, (path, answer.text)  # noqa: PLR2004
+            # An administrator alone does not see the result of a run.
+            assert (await ask("GET", f"/runs/{run_id}/rating")).status_code == 404  # noqa: PLR2004
+
+    run(body())
+
+
+def test_flow_api_reads_no_trace_that_waits(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with restricted(dsn) as (_owner, pool):
+            assert await trace_deletions.waiting(pool) == 0
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await stored_deletions.due(pool, dt.datetime.now(dt.UTC), lambda _tries: 1)
 
     run(body())
 

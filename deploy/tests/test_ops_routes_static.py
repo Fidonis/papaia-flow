@@ -168,15 +168,20 @@ def test_every_process_can_export_spans_but_is_off_by_default() -> None:
         assert own["read_only"] is True, name
         written = f'"$PKI/{own["volume"]["subpath"]}/otlp.secret" 10001:10001 optional'
         assert f"put_secret PAPAIA_FLOW_OTLP_SECRET {written}" in STACKS["addon"]["pki"], name
-    # Ratings have a secret of their own in the directory of flow-control, which
-    # no worker and no provider mounts (TEL-11, ADR 0245).
-    rating = "FLOW_TRACE_RATINGS_SECRET_FILE"
-    holders = {n: svc for n, svc in services.items() if rating in (svc.get("environment") or {})}
-    assert list(holders) == ["flow-control"]
-    assert holders["flow-control"]["environment"][rating] == "/run/flow/ratings.secret"
-    written = 'put_secret PAPAIA_FLOW_RATINGS_SECRET "$PKI/control/ratings.secret" 10001:10001'
-    assert STACKS["addon"]["pki"].count("put_secret PAPAIA_FLOW_RATINGS_SECRET") == 1
-    assert f"{written} optional" in STACKS["addon"]["pki"]
+    # Ratings and deletions have secrets of their own in the directory of
+    # flow-control, which no worker and no provider mounts (TEL-08, TEL-11;
+    # ADR 0243, ADR 0245).
+    for name in ("RATINGS", "DELETIONS"):
+        setting, file = f"FLOW_TRACE_{name}_SECRET_FILE", f"{name.lower()}.secret"
+        holders = {
+            n: svc for n, svc in services.items() if setting in (svc.get("environment") or {})
+        }
+        assert list(holders) == ["flow-control"]
+        assert holders["flow-control"]["environment"][setting] == f"/run/flow/{file}"
+        written = f'put_secret PAPAIA_FLOW_{name}_SECRET "$PKI/control/{file}" 10001:10001'
+        assert STACKS["addon"]["pki"].count(f"put_secret PAPAIA_FLOW_{name}_SECRET") == 1
+        assert f"{written} optional" in STACKS["addon"]["pki"]
+        assert re.search(rf"^PAPAIA_FLOW_{name}_SECRET=$", ADDON_ENV, re.M)
     mounting = {
         name
         for name, svc in services.items()
@@ -186,7 +191,6 @@ def test_every_process_can_export_spans_but_is_off_by_default() -> None:
         and (v.get("volume") or {}).get("subpath") == "control"
     }
     assert mounting == {"flow-control"}
-    assert re.search(r"^PAPAIA_FLOW_RATINGS_SECRET=$", ADDON_ENV, re.M)
     assert re.search(r"^PAPAIA_FLOW_OTLP_ENDPOINT=$", ADDON_ENV, re.M)
     assert re.search(r"^PAPAIA_FLOW_OTLP_CA=$", ADDON_ENV, re.M)
     assert re.search(r"^PAPAIA_FLOW_OTLP_SECRET=$", ADDON_ENV, re.M)

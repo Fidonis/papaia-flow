@@ -21,6 +21,8 @@ superseded_by: null
 > worker sends the span of a provider's action, so providers hold no secret.
 
 > Amended by ADR 0242 on 2027-01-01: in debug, calls hold content.
+>
+> Amended by ADR 0243 on 2027-01-01: an erased run forgets its trace.
 
 ## Context
 

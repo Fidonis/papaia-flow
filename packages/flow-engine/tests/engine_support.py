@@ -269,6 +269,15 @@ async def record_revoked(pool: Any, run_id: int) -> None:
     )
 
 
+async def queue_traces(pool: Any, numbers: list[int]) -> None:
+    """Traces that wait for their deletion, each of the run of its number."""
+    await pool.execute(
+        "INSERT INTO flow_exec.trace_deletions (trace_id, run_id)"
+        " SELECT lpad(to_hex(n), 32, '0'), n FROM unnest($1::int[]) n",
+        numbers,
+    )
+
+
 async def backdate_wait(pool: Any, run_id: int, at: Any) -> None:
     """Virtual clock for tests above the engine (FA-37 A4): move the start of
     the run's current wait in the journal to ``at``."""

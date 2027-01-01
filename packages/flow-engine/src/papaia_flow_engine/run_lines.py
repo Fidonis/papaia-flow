@@ -25,8 +25,9 @@ class RunOrigin:
     digest: str = ""
     # Up to when who entered something knew of debug (ADR 0246); None: not.
     told_at: dt.datetime | None = None
-    # Its payload was erased, or its processing is restricted.
-    closed: bool = False
+    # Its payload was erased; its processing is restricted.
+    erased: bool = False
+    restricted: bool = False
 
 
 @dataclass(frozen=True)
@@ -56,17 +57,18 @@ async def lines(
         "WITH RECURSIVE line AS ("
         " SELECT run_id AS asked, 0 AS level, run_id, workflow, created_at, above_run,"
         " deployment_digest, flow_exec.told(runs) AS told_at,"
-        " erased_at IS NOT NULL OR restricted AS closed"
+        " erased_at IS NOT NULL AS erased, restricted"
         " FROM flow_exec.runs WHERE run_id = ANY($1::bigint[])"
         " UNION ALL"
         " SELECT line.asked, line.level + 1, above.run_id, above.workflow, above.created_at,"
         " above.above_run, above.deployment_digest, flow_exec.told(above),"
-        " above.erased_at IS NOT NULL OR above.restricted"
+        " above.erased_at IS NOT NULL, above.restricted"
         " FROM line LEFT JOIN flow_exec.runs above"
         # A run above is older; anything else would be a circle.
         "  ON above.run_id = line.above_run AND above.run_id < line.run_id"
         " WHERE line.above_run IS NOT NULL)"
-        " SELECT asked, run_id, workflow, created_at, deployment_digest, told_at, closed"
+        " SELECT asked, run_id, workflow, created_at, deployment_digest, told_at, erased,"
+        " restricted"
         " FROM line ORDER BY asked, level",
         list(runs),
     )
@@ -81,7 +83,8 @@ async def lines(
                 row["created_at"],
                 row["deployment_digest"],
                 row["told_at"],
-                row["closed"],
+                row["erased"],
+                row["restricted"],
             )
             found.setdefault(row["asked"], []).append(origin)
     return {

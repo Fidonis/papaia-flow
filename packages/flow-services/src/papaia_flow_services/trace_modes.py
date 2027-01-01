@@ -38,7 +38,7 @@ from papaia_flow_contract.trace_content import EXCLUDED, HALTED, NO_RELEASE
 from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S, Mode
 from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.run_lines import RunLine, RunOrigin, lines
-from papaia_flow_services import governance, trace_debug, trace_notice
+from papaia_flow_services import governance, trace_debug, trace_deletions, trace_notice
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -152,7 +152,7 @@ async def traced(
 
 def _withheld(line: RunLine, *, halted: bool, told: bool) -> str:
     """Why no content of a run may leave although debug goes on."""
-    if any(origin.closed for origin in (line.own, *line.above)):
+    if any(origin.erased or origin.restricted for origin in (line.own, *line.above)):
         return EXCLUDED
     if halted:
         return HALTED
@@ -170,9 +170,11 @@ class TraceModes:
     halted: Callable[[], bool] = lambda: False
 
     async def of(self, runs: Collection[int]) -> dict[int, Mode]:
-        """The mode of each run that may leave something; the others are missing."""
+        """The mode of each run that may leave something; the others are missing,
+        also one that was erased: its trace is being deleted (ADR 0243)."""
         try:
-            found = await traced(self.pool, runs)
+            lines_of = await traced(self.pool, runs)
+            found = {run: line for run, line in lines_of.items() if not line.own.erased}
             until = await self.debug.standing({run: line.own for run, line in found.items()})
             # Content also needs that everybody was told (ADR 0242).
             told = await trace_notice.told(self.pool, list(until)) if until else frozenset()
@@ -315,7 +317,12 @@ def _mode(call: Call) -> str:
 
 
 async def _shown(api: FlowApi) -> dict[str, Any]:
-    return {"mode": (await stored(api.access.pool))[INSTALLATION]}
+    waiting = await trace_deletions.waiting(api.access.pool)
+    return {
+        "mode": (await stored(api.access.pool))[INSTALLATION],
+        # Traces of erased runs the collector still has (ADR 0243).
+        **({"open_deletions": waiting} if waiting else {}),
+    }
 
 
 async def get_trace_mode(api: FlowApi, call: Call) -> tuple[int, Any]:

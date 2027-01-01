@@ -42,6 +42,11 @@ file mirrors the published releases.
   highest of everything the run has read so far: of the workflow, its trigger, each
   connection and its subflows. Files, credentials and messages of errors are never
   sent. Locked with debug until the people who use a workflow are told.
+- When a run is erased, for a person, after its period or by a command, Flow deletes its
+  trace at the telemetry add-on (ADR 0243). This never holds up the erasure; a collector
+  that is away is asked again. Then the run forgets its trace ids. It needs a secret of its
+  own (`FLOW_TRACE_DELETIONS_SECRET_FILE`); *Einstellungen* and the metric
+  `flow_trace_deletions_open` say how many are open.
 - After a restore the traces are off until an administrator switches them on again
   (ADR 0241): the database does not know what was switched off since the backup.
   An installation that never used them does not change.

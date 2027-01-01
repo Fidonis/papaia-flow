@@ -294,6 +294,13 @@ the result of a run that used a model rate it with a thumb (ADR 0245). Only flow
 holds this secret. What leaves is the trace id and the thumb, never a person.
 Without it there are no thumbs.
 
+With `PAPAIA_FLOW_DELETIONS_SECRET`, which the telemetry add-on issues too, the trace of a
+run is deleted there when Flow erases the run: for a person, after the retention period or
+by a command (ADR 0243). Only flow-control holds this secret. A collector that is away
+holds nobody up; Flow tries again until it is done. *Einstellungen* and the metric
+`flow_trace_deletions_open` say how many are open. Set it together with the collector:
+without it the traces stay there until their own period ends, and the deletions wait in Flow.
+
 The bundle brings no collector: the processes live on internal networks, and a
 collector has to join the metrics networks of the two (`flow-m-control`,
 `flow-m-worker`) as flow-prometheus does. The core is asked to provide it (CORE-P02, ADR 0098).

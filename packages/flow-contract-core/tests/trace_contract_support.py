@@ -33,7 +33,7 @@ def load(name: str) -> Any:
 CONTENT = load("content.json")
 CLASSES: list[str] = CONTENT["data_classes"]
 CONTENT_FIELDS: list[str] = CONTENT["content_fields"]
-SCHEMAS = {name: load(f"{name}.schema.json") for name in ("trace", "rating")}
+SCHEMAS = {name: load(f"{name}.schema.json") for name in ("trace", "rating", "deletion")}
 VALIDATORS = {name: Draft202012Validator(schema) for name, schema in SCHEMAS.items()}
 DEFS = SCHEMAS["trace"]["$defs"]
 ATTRIBUTES: dict[str, Any] = DEFS["attributes"]["properties"]
