@@ -167,12 +167,14 @@ def called(result: StepResult, opened: int, said: str | None = None) -> StepResu
     """``result`` of a call a provider got, open since ``opened``. ``said``: when
     the action ran, as the provider has it. Its error class counts only if
     the contract names it."""
-    output = result.output if isinstance(result.output, dict) else {}
-    named = "succeeded" if result.outcome is Outcome.OK else output.get("class")
-    known = named if named in tracing.ERROR_CLASSES else tracing.OTHER
+    outcome, error = tracing.OK, ""
+    if result.outcome is not Outcome.OK:
+        output = result.output if isinstance(result.output, dict) else {}
+        named = str(output.get("class"))
+        error = named if named in tracing.ERROR_CLASSES else tracing.OTHER
+        outcome = tracing.outcome_of(error)
     start, end = tracing.action_time(said, opened, max(opened, time.time_ns()))
-    ran = ActionRun(start, end, tracing.outcome_of(str(known)), str(known))
-    return dataclasses.replace(result, ran=ran)
+    return dataclasses.replace(result, ran=ActionRun(start, end, outcome, error))
 
 
 STANDIN_LLM_TEXT = "Stand-in summary: fixed text, no model was called."
