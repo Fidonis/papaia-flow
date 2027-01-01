@@ -46,8 +46,10 @@ from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_engine.run_identity import RunIdentity
 from papaia_flow_interpreter.evaluator import Evaluator
+from papaia_flow_services import run_traces
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.batches import Batches
+from papaia_flow_services.run_traces import RunTraces
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.trace_modes import INSTALLATION, TraceModes, scope_of, store
 from papaia_flow_services.worker import ProviderCaller, StepResult
@@ -585,6 +587,78 @@ def test_tel_06_no_word_of_a_provider_is_in_its_span(
         "flow.action": "read_file",
         **({} if error is None else {"error.type": error}),
     }
+
+
+@pytest.mark.parametrize("collector", ["silent", "slow"])
+@pytest.mark.parametrize("sending", [False, True])
+def test_tel_07_a_process_ends_soon_whatever_the_collector_does(
+    monkeypatch: pytest.MonkeyPatch, collector: str, sending: bool
+) -> None:
+    """flow-control and a worker with full queues and a collector that never
+    answers, or answers each request late: together they end within END_S, also
+    when a request is under way at the stop."""
+    assert tracing.END_S + 1 < 5  # noqa: PLR2004 - with room for the other parts
+    monkeypatch.setattr(tracing, "END_S", 0.3)
+    requests = 0
+
+    async def take(_request: httpx.Request) -> httpx.Response:
+        nonlocal requests
+        requests += 1
+        await asyncio.sleep(3600 if collector == "silent" else 0.2)
+        return httpx.Response(200, json={})
+
+    class Layer:
+        async def ending(self, _run_id: int) -> None:
+            await asyncio.sleep(0.2)
+
+    async def shared(_folder: str) -> bool:
+        return False
+
+    async def go() -> float:
+        http = httpx.AsyncClient(transport=httpx.MockTransport(take))
+        exporter = tracing.OtlpExporter(http, "https://otel:4318", modes=quality)
+        tracer = tracing.Tracer("flow-control", exporter)
+        for number in range(tracing.MAX_QUEUE):
+            with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=number + 1):
+                pass
+        modes = TraceModes(None, no_debug(None))  # type: ignore[arg-type]
+        traces = RunTraces(tracer, Layer(), modes, shared)
+        for number in range(run_traces.QUEUE_MAX):
+            traces.finished(number)
+        stop = asyncio.Event()
+        ends = [
+            asyncio.create_task(tracer.run(stop, every_s=0.0 if sending else 60.0)),
+            asyncio.create_task(traces.run(stop)),
+        ]
+        await asyncio.sleep(0.05)
+        assert bool(requests) is sending
+        stop.set()
+        began = asyncio.get_running_loop().time()
+        await asyncio.gather(*ends)
+        return asyncio.get_running_loop().time() - began
+
+    assert asyncio.run(go()) < 1.0
+
+
+def test_tel_07_the_last_spans_are_sent_when_the_collector_answers() -> None:
+    async def go() -> int:
+        collector = Collector()
+        exporter = tracing.OtlpExporter(collector.http, "https://otel:4318", modes=quality)
+        tracer = tracing.Tracer("flow-worker", exporter)
+        for number in range(tracing.MAX_QUEUE):
+            with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=number + 1):
+                pass
+        stop = asyncio.Event()
+        stop.set()
+        await tracer.run(stop)
+        return sum(
+            len(scope["spans"])
+            for body in collector.bodies
+            for resource in body["resourceSpans"]
+            for scope in resource["scopeSpans"]
+        )
+
+    assert asyncio.run(go()) == tracing.MAX_QUEUE
 
 
 # --- the API ----------------------------------------------------------------

@@ -25,6 +25,7 @@ from papaia_flow_services import four_eyes, platform_halt, trace_debug
 from papaia_flow_services.api import PREFIX
 from papaia_flow_services.commands import LocalControl
 from papaia_flow_services.four_eyes import Setting
+from papaia_flow_services.responsibility import Deputies
 from papaia_flow_services.trace_modes import (
     INSTALLATION,
     Restored,
@@ -292,6 +293,61 @@ def test_tel_15_a_second_person_is_not_made_for_the_request(
     run(body())
 
 
+@pytest.mark.parametrize("later", ["kept", "changed", "removed", "named_again"])
+@pytest.mark.parametrize("mode", ["on", "off"])
+def test_tel_15_who_named_the_deputy_does_not_release_their_request(
+    dsn: str,  # noqa: F811
+    later: str,
+    mode: str,
+) -> None:
+    """Also when the deputy is another one by then; without four eyes it does
+    not matter."""
+
+    async def body() -> None:
+        async with rigged(dsn, mode) as d:
+            deputies = Deputies(d.r.env.pool)
+            await deputies.set("hello", "P-dep", actor="P-adm2")
+            if later == "named_again":
+                # Naming the same person once more does not hide who did it first.
+                await deputies.set("hello", "P-dep", actor="P-adm")
+            number = (await d.ask(*OWNER, sub="dep")).json()["id"]
+            if later == "changed":
+                await deputies.set("hello", "P-other", actor="P-adm")
+            if later == "removed":
+                await d.r.env.sql("DELETE FROM flow_api.workflow_deputies")
+            shown = await d.shown(sub="adm2")
+            answer = await d.approve(number, sub="adm2")
+            if mode == "off":
+                assert (shown["may_approve"], answer.status_code) == (True, 200), answer.text
+                return
+            assert shown["may_approve"] is False
+            assert (answer.status_code, answer.json()["code"]) == (403, trace_debug.APPOINTED)
+            assert (await d.approve(number)).status_code == 200
+
+    run(body())
+
+
+def test_tel_15_nobody_makes_themselves_responsible(dsn: str) -> None:  # noqa: F811
+    """A deputy who named themselves asks for nothing; the owner is who saved the
+    first version, also after others saved later ones."""
+
+    async def body() -> None:
+        async with rigged(dsn, "on") as d:
+            await Deputies(d.r.env.pool).set("hello", "P-dep", actor="P-dep")
+            assert (await d.ask(*OWNER, sub="dep")).status_code == 403
+            later = HELLO.replace("duration: 1h", "duration: 2h")
+            saved = await d.r.http.post(
+                PREFIX + "/workflows",
+                json={"definition": later, "state": "draft"},
+                headers=auth(*OWNER, sub="dep", key=str(uuid.uuid4())),
+            )
+            assert saved.status_code == 201, saved.text
+            assert (await d.ask(*OWNER, sub="dep")).status_code == 403
+            assert (await d.ask(*OWNER)).status_code == 201
+
+    run(body())
+
+
 def test_tel_15_without_four_eyes_the_designation_does_not_matter(
     dsn: str,  # noqa: F811
 ) -> None:
@@ -447,10 +503,13 @@ def test_tel_10_a_restore_changes_nothing_where_traces_were_never_used(
                 return
             assert (sent or {})["papaia.mode"] == "quality"
             assert await d.r.env.rows("SELECT * FROM flow_api.trace_modes") == []
-            assert await d.r.env.val(
-                "SELECT count(*) FROM flow_gov.chain"
-                " WHERE body::jsonb ->> 'action' LIKE 'trace%'"
-            ) == 0
+            assert (
+                await d.r.env.val(
+                    "SELECT count(*) FROM flow_gov.chain"
+                    " WHERE body::jsonb ->> 'action' LIKE 'trace%'"
+                )
+                == 0
+            )
 
     run(body())
 

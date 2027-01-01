@@ -150,11 +150,16 @@ class Deputies:
         return found
 
     async def set(self, workflow: str, deputy: str, *, actor: str) -> dict[str, Any]:
-        """flow-control only (command ``set_deputy``)."""
+        """flow-control only (command ``set_deputy``). Naming the same person once
+        more changes nothing: who put them in stays known (ADR 0241)."""
         row = await self.pool.fetchrow(
             "INSERT INTO flow_api.workflow_deputies (workflow, deputy, set_by) VALUES ($1, $2, $3)"
-            " ON CONFLICT (workflow) DO UPDATE SET deputy = $2, set_by = $3,"
-            " set_at = clock_timestamp() RETURNING workflow, deputy, set_by, set_at",
+            " ON CONFLICT (workflow) DO UPDATE SET deputy = $2,"
+            " set_by = CASE WHEN workflow_deputies.deputy = $2"
+            "  THEN workflow_deputies.set_by ELSE $3 END,"
+            " set_at = CASE WHEN workflow_deputies.deputy = $2"
+            "  THEN workflow_deputies.set_at ELSE clock_timestamp() END"
+            " RETURNING workflow, deputy, set_by, set_at",
             workflow,
             deputy,
             actor,

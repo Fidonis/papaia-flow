@@ -48,8 +48,13 @@ platform (ADR 0151, ADR 0205).
 4. **The second person is not made for the request.** While a second person is
    needed, a designation counts only if it was made before the request and not by
    the person who asked. Otherwise an administrator could designate another
-   account after asking and have two names in the audit. flow-control checks it in
-   the transaction of the release.
+   account after asking and have two names in the audit. The same holds the other
+   way round: who named the deputy that asks does not release the request.
+   flow-control keeps that name with the request, so it also counts when the deputy
+   is another one by then. Naming the same deputy once more does not change who
+   named them, and a deputy who named themselves cannot ask. flow-control checks all
+   this in the transaction of the release. The owner needs no such rule: it is who
+   saved the first version, and Flow does not hand that over.
 5. **Not readable means a second person.** The setting goes on with the last
    valid state of the platform catalog while the file cannot be read. For
    debug that is not enough: `Setting.against_one` asks for a second person
