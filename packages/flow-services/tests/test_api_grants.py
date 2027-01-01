@@ -41,6 +41,9 @@ CONTROL_ONLY: dict[str, str] = {
     "erasure_tasks": "purge tasks of the retention run by flow-control",
     # The mail addresses of persons are never read through the API (ADR 0113).
     "notification_addresses": "mail addresses of persons",
+    # flow-api asks flow-control for the rating of a run and never reads it: what
+    # can be rated is decided there (ADR 0245). An erasure removes it there too.
+    "run_ratings": "ratings of results, kept, read and erased by flow-control",
     # State between runs is never read through the API (ADR 0076).
     "state_entries": "state between runs",
     # A parent run and the run of its subflow, delivered by flow-control.
