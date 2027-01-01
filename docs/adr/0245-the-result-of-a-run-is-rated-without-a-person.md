@@ -32,7 +32,9 @@ before the rating is stored for good.
    run, so there is no result to rate yet; the form links to the run.
 3. **Who.** Every person who sees the result of the run by a right of their own. Who sees
    only when it ran, such as an auditor, gets a 404 and can neither read nor change the
-   rating. Service accounts do not rate.
+   rating. An open support view and break-glass are not enough either, although both show
+   the result: they are help for a limited time and no judgement of it. Service accounts
+   do not rate.
 4. **One rating per run.** Everybody who sees the result sees the same one and can change
    it. The same thumb pressed by a second person stays; taking it back is a button of
    its own. The help of the console says so.
