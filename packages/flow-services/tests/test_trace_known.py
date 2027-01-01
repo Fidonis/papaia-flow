@@ -53,7 +53,7 @@ def runs(monkeypatch: pytest.MonkeyPatch) -> Runs:
 
 
 def _known() -> Known:
-    known = Known(None)  # type: ignore[arg-type]
+    known = Known(None)
     known.handed(1, WORKER, {"input": {"q": "x"}}, model=False)
     return known
 
@@ -77,7 +77,7 @@ def test_tel_20_connected_runs_count_as_one(runs: Runs, near: dict[int, Any], as
     members = {1: [1, 2, 3], 3: [3, 4]}[asked]
 
     async def body() -> None:
-        known = Known(None)  # type: ignore[arg-type]
+        known = Known(None)
         known.handed(3, WORKER, {}, model=False)
         found = await known.of(3, WORKER)
         assert found == {"runs": members, "known": [f"geheimhund{n}" for n in members]}
@@ -148,7 +148,7 @@ def test_memory_is_bounded(runs: Runs, monkeypatch: pytest.MonkeyPatch) -> None:
     runs.given = {n: {-1: {}} for n in range(1, 10)}
 
     async def body() -> None:
-        known = Known(None)  # type: ignore[arg-type]
+        known = Known(None)
         for run in range(1, 10):
             known.handed(run, WORKER, {}, model=False)
         assert len(known._runs) == 3  # noqa: PLR2004
@@ -176,7 +176,7 @@ def test_tel_07_flow_control_goes_on_meanwhile(
     longest = 0.0
 
     async def body() -> list[Any]:
-        known, done = Known(None), asyncio.Event()  # type: ignore[arg-type]
+        known, done = Known(None), asyncio.Event()
 
         async def beat() -> None:
             nonlocal longest

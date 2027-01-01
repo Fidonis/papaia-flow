@@ -317,7 +317,7 @@ def counts(name: str, value: Any) -> bool:
     if isinstance(value, Mapping):
         return all(counts(name, item) for item in value.values())
     if isinstance(value, int) and _spoken(name).lower().endswith("token"):
-        return abs(value) < 10 ** (KNOWN_MIN - 1)
+        return len(str(abs(value))) < KNOWN_MIN
     return value is None or isinstance(value, int | float)
 
 

@@ -793,4 +793,4 @@ def test_tel_20_a_model_call_by_class(data_class: str) -> None:
     assert found is not None
     assert set(found.fields) == {INPUT, OUTPUT}
     assert (MARKER in str(found.attributes)) == (data_class in ("public", "internal"))
-    assert trace_content.LIMIT == LIMIT
+    assert trace_content.LONGEST == 2 * LIMIT
