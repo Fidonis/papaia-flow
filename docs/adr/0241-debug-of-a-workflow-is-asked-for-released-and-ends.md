@@ -51,11 +51,14 @@ platform (ADR 0151, ADR 0205).
    account after asking and have two names in the audit. The same holds the other
    way round: who named the deputy that asks does not release the request.
    flow-control keeps that name with the request, so it also counts when the deputy
-   is another one by then. Naming the same deputy once more does not change who
-   named them, and a deputy who named themselves cannot ask. Nor does a designation
-   count that was made by who named the asking deputy. flow-control checks all
-   this in the transaction of the release. The owner needs no such rule: it is who
-   saved the first version, and Flow does not hand that over.
+   is another one by then. Naming the same deputy once more does not hide who put
+   them in: `set_by` is who did it last, as before, and
+   `workflow_deputies.appointed_by` keeps who did it first. If that person is
+   erased, the deputy counts as named by themselves. A deputy who named themselves
+   cannot ask. Nor does a designation count that was made by who named the asking
+   deputy. flow-control checks all this in the transaction of the release. The
+   owner needs no such rule: it is who saved the first version, and Flow does not
+   hand that over.
 5. **Not readable means a second person.** The setting goes on with the last
    valid state of the platform catalog while the file cannot be read. For
    debug that is not enough: `Setting.against_one` asks for a second person

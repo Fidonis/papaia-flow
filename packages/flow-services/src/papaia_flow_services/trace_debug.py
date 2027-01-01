@@ -323,11 +323,12 @@ class TraceDebug:
 async def appointer(
     con: asyncpg.Connection | asyncpg.Pool, workflow: str, person: str
 ) -> str | None:
-    """Who made ``person`` the deputy of ``workflow``; None when they are not, or
-    when they named themselves, which makes nobody responsible."""
+    """Who made ``person`` the deputy of ``workflow``, also if somebody named them
+    once more since; None when they are not the deputy, or when they named
+    themselves, which makes nobody responsible."""
     found: str | None = await con.fetchval(
-        "SELECT set_by FROM flow_api.workflow_deputies"
-        " WHERE workflow = $1 AND deputy = $2 AND set_by <> $2",
+        "SELECT coalesce(appointed_by, set_by) FROM flow_api.workflow_deputies"
+        " WHERE workflow = $1 AND deputy = $2 AND coalesce(appointed_by, set_by) <> $2",
         workflow,
         person,
     )
@@ -399,6 +400,11 @@ async def erase_person(con: asyncpg.Connection, person: str) -> None:
         " requested_by = nullif(requested_by, $1), approved_by = nullif(approved_by, $1),"
         " ended_by = nullif(ended_by, $1), appointed_by = nullif(appointed_by, $1)"
         " WHERE $1 IN (requested_by, approved_by, ended_by, appointed_by)",
+        person,
+    )
+    # Nobody knows any more who put the deputy in: as if they did it themselves.
+    await con.execute(
+        "UPDATE flow_api.workflow_deputies SET appointed_by = deputy WHERE appointed_by = $1",
         person,
     )
 

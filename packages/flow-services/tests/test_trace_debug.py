@@ -293,7 +293,9 @@ def test_tel_15_a_second_person_is_not_made_for_the_request(
     run(body())
 
 
-@pytest.mark.parametrize("later", ["kept", "changed", "removed", "named_again"])
+@pytest.mark.parametrize(
+    "later", ["kept", "changed", "removed", "named_again", "named_twice_more", "named_by_deputy"]
+)
 @pytest.mark.parametrize("mode", ["on", "off"])
 def test_tel_15_who_named_the_deputy_does_not_release_their_request(
     dsn: str,  # noqa: F811
@@ -307,9 +309,14 @@ def test_tel_15_who_named_the_deputy_does_not_release_their_request(
         async with rigged(dsn, mode) as d:
             deputies = Deputies(d.r.env.pool)
             await deputies.set("hello", "P-dep", actor="P-adm2")
-            if later == "named_again":
-                # Naming the same person once more does not hide who did it first.
-                await deputies.set("hello", "P-dep", actor="P-adm")
+            # Naming the same person once more does not hide who did it first.
+            again = {
+                "named_again": ["P-adm"],
+                "named_twice_more": ["P-adm", "P-adm3"],
+                "named_by_deputy": ["P-dep"],
+            }
+            for actor in again.get(later, []):
+                await deputies.set("hello", "P-dep", actor=actor)
             number = (await d.ask(*OWNER, sub="dep")).json()["id"]
             if later == "changed":
                 await deputies.set("hello", "P-other", actor="P-adm")
@@ -323,6 +330,43 @@ def test_tel_15_who_named_the_deputy_does_not_release_their_request(
             assert shown["may_approve"] is False
             assert (answer.status_code, answer.json()["code"]) == (403, trace_debug.APPOINTED)
             assert (await d.approve(number)).status_code == 200
+
+    run(body())
+
+
+def test_naming_a_deputy_once_more_shows_who_did_it_last(dsn: str) -> None:  # noqa: F811
+    """As before debug (ADR 0167), also without a collector; only who releases
+    debug is measured by who put the deputy in."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            deputies = Deputies(r.env.pool)
+
+            async def put_in(person: str) -> str | None:
+                return await trace_debug.appointer(r.env.pool, "hello", person)
+
+            seen = []
+            for actor in ("P-adm", "P-adm2", "P-dep"):
+                named = await deputies.set("hello", "P-dep", actor=actor)
+                assert set(named) == {"workflow", "deputy", "set_by", "set_at"}
+                assert named["set_by"] == actor
+                seen.append(named["set_at"])
+                assert await put_in("P-dep") == "P-adm"
+            assert seen == sorted(set(seen))
+            # Another deputy begins anew, and so does the first one after them.
+            await deputies.set("hello", "P-other", actor="P-adm2")
+            assert (await put_in("P-other"), await put_in("P-dep")) == ("P-adm2", None)
+            await deputies.set("hello", "P-dep", actor="P-dep")
+            await deputies.set("hello", "P-dep", actor="P-adm")
+            assert await put_in("P-dep") is None  # they put themselves in
+            # Who put them in is erased: whoever named them again did not do it.
+            await deputies.set("hello", "P-other", actor="P-adm")
+            await deputies.set("hello", "P-other", actor="P-adm2")
+            async with r.env.pool.acquire() as con, con.transaction():
+                await trace_debug.erase_person(con, "P-adm")
+            assert await put_in("P-other") is None
+            kept = await r.env.rows("SELECT * FROM flow_api.workflow_deputies")
+            assert "P-adm'" not in str(kept)
 
     run(body())
 
