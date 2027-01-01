@@ -49,6 +49,10 @@ _TRIES = 32
 _NAME_MAX = 64
 # A longer value is remembered as a whole only.
 _LEARNT_MAX = 1000
+# Words looked at for the first that is none of an ordinary sentence.
+_FIRST = 20
+_APART = re.compile(r"[\s;,<>&\"']+")
+_SCHEMES = frozenset({"basic", "bearer", "digest", "negotiate", "token"})
 _PAIR_NAMES = frozenset({"name", "key", "field", "header", "id", "parameter", "feld"})
 _PAIR_VALUES = frozenset({"value", "val", "content", "data", "text", "wert", "inhalt"})
 
@@ -193,6 +197,8 @@ class Search:
     known: set[str] = field(default_factory=set)
     # A credential stands in a text it could not be taken out of.
     doubt: bool = False
+    # A call was not looked through at all. Set beside the thread that looks.
+    lost: bool = False
     # Work done so far: characters looked at, and some for each text. Counted, so
     # that the same content is always treated the same, on a slow machine too.
     work: int = 0
@@ -216,6 +222,26 @@ class Search:
                     self.known.add(word)
         if len(self.known) > KNOWN_MOST:
             self.doubt = True
+
+    def take(self, value: Any) -> None:
+        """Learns what stood behind the name of a credential. The line may go on after
+        it, so the first word that is none of an ordinary sentence counts alone too."""
+        text = value[:_LEARNT_MAX] if isinstance(value, str) else ""
+        for part in _APART.split(text)[:_FIRST]:
+            word = part.strip(_AROUND + "`*|")
+            if not any(c.isalnum() for c in word) or word.lower() in FOLLOWERS | _SCHEMES:
+                continue
+            if len(word) >= KNOWN_MIN:
+                self.known.add(word)
+            break
+        self.learn(value)
+
+    def join(self, other: Search) -> None:
+        """Takes over what was found in a run that turned out to belong to this one."""
+        self.known |= other.known
+        self.doubt = self.doubt or other.doubt or len(self.known) > KNOWN_MOST
+        self.lost = self.lost or other.lost
+        self.work += other.work
 
     def without(self, text: str) -> str:
         """``text`` without what is named like a credential or has the form of
@@ -392,7 +418,7 @@ def _cleaned(text: str, search: Search) -> str | None:
         return None
 
     def taken(part: re.Match[str]) -> str:
-        search.learn(part[2])
+        search.take(part[2])
         return part[1] + LEFT_OUT
 
     for form in (_IN_ADDRESS, _IN_PATH):
@@ -434,7 +460,7 @@ def _without_elements(text: str, search: Search) -> str | None:
         end = text.find(f"</{name}>", at)
         if end < 0:
             return None
-        search.learn(text[at:end].strip())
+        search.take(text[at:end].strip())
         # The end tag is taken along, so that its name is not looked at.
         out.append("</>")
         at = end + len(name) + 3
@@ -458,7 +484,7 @@ def _without_fields(text: str, search: Search) -> str | None:
         value = value or (None if found[2] else _QUOTED.match(text, found.end()))
         if value is None:
             return None
-        search.learn(value[0].strip("\"'"))
+        search.take(value[0].strip("\"'"))
         out += [text[at : found.end()], f'"{LEFT_OUT}"']
         at = value.end()
     return "".join([*out, text[at:]])
@@ -505,7 +531,7 @@ def _without_named(  # noqa: PLR0911, PLR0912 - one return per doubt
             return None
         option = _option(text, word.start(), look)
         if option is not None:
-            search.learn(text[option[0] : option[1]].strip("\"'"))
+            search.take(text[option[0] : option[1]].strip("\"'"))
             out += [text[at : option[0]], LEFT_OUT]
             at = look = option[1]
             continue
@@ -513,7 +539,7 @@ def _without_named(  # noqa: PLR0911, PLR0912 - one return per doubt
         beside = _password_beside(text, line.start, word) or _beside(text, look, word[0])
         if beside is not None and (sign is None or beside[0] < _sign_at(sign)):
             # ``Passwort Hund12! Benutzer: erika``: what follows the sign goes as well.
-            search.learn(text[beside[0] : beside[1]])
+            search.take(text[beside[0] : beside[1]])
             out += [text[at : beside[0]], LEFT_OUT]
             at = look = beside[1]
             if sign is not None and _sign_at(sign) < beside[1]:
@@ -542,7 +568,7 @@ def _without_named(  # noqa: PLR0911, PLR0912 - one return per doubt
         look = max(end, look)
         number = counted and _NUMBER.fullmatch(text, start, end) is not None
         if end > start and not (number and not (bare and end - start >= KNOWN_MIN)):
-            search.learn(text[start:end].strip().strip("\"'"))
+            search.take(text[start:end].strip().strip("\"'"))
             out += [text[at:start], LEFT_OUT]
             at = end
     return "".join([*out, text[at:]])

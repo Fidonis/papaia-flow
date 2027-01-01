@@ -175,6 +175,28 @@ def test_tel_20_a_field_of_json_within_a_text(name: str) -> None:
     assert json.loads(answered({"text": count}))[0]["parts"][0]["content"] == count
 
 
+@pytest.mark.parametrize("case", LIST["repeated"], ids=lambda case: str(case["name"]))
+def test_tel_20_the_word_itself_is_known_later(case: dict[str, Any]) -> None:
+    """The line goes on after the credential. ``again``: what is said without its name."""
+    later = "".join(case["again"])
+    for where in ("text", "field"):
+        search = Search()
+        text = "".join(case["text"])
+        if where == "text":
+            _model(text, "harvest", search)
+        else:
+            _look({"config": {"input": {"q": text}}}, {"ok": True}, search)
+        found = [_model("harvest", later, search), _look({}, {"text": later}, search)]
+        for word in case["secret"]:
+            assert word not in str(found), where
+
+
+def test_tel_20_a_field_with_more_than_the_password() -> None:
+    search = Search()
+    plain({"password": "sonnenblume bitte aendern"}, search)
+    assert "sonnenblume" not in str(_model("harvest", "so take sonnenblume", search))
+
+
 def test_a_word_said_with_lautet_is_taken_for_a_credential() -> None:
     assert "nordwind" not in answered({"text": "Der API-Key lautet nordwind, bitte ändern"})
 
@@ -316,7 +338,7 @@ def test_tel_20_what_flow_control_names_is_looked_for() -> None:
     taken = of_call(call, OPEN, model=False, output="geheimhund", succeeded=True)
     assert taken is not None
     search = Search()
-    said = taken.told({"family": 1, "known": ["geheimhund"]})
+    said = taken.told({"runs": [1], "known": ["geheimhund"]})
     for found in (said.look(search), _model("geheimhund", "geheimhund", search)):
         assert found is not None
         assert "geheimhund" not in str(found)
@@ -388,6 +410,15 @@ def test_tel_20_a_text_is_cut_beside_credentials(
         content = answered({"text": whole}, search)
         for word in case["secret"]:
             assert not _holds(content, word), (before, search.doubt)
+
+
+@pytest.mark.parametrize("start", ['password: "', "-----BEGIN PRIVATE KEY-----\n", "password: "])
+def test_tel_20_a_credential_longer_than_a_piece_is_not_shown(start: str) -> None:
+    """No piece after the first says what its words are."""
+    search = Search()
+    found = _model("harvest", "harvest " * 500 + start + "nordwind ostwind " * 20_000, search)
+    assert "nordwind" not in str(found)
+    assert set(_model("harvest", "ostwind", search).fields.values()) == {notice(None)}
 
 
 def test_the_pieces_of_a_text_are_the_text() -> None:
