@@ -540,7 +540,7 @@ exposes:
             signal: {type: string, pattern: "^[A-Za-z0-9._-]{1,64}$"}
             correlation: {type: string, minLength: 1, maxLength: 512}
             payload: {type: object}
-            run_id: {type: integer, minimum: 1, maximum: 9223372036854775807}
+            run_id: {type: integer, minimum: 1, maximum: 9007199254740991}
         output_schema: {type: object}
         data_class_max: confidential
         resource: {type: workflow, id_field: name}
