@@ -164,6 +164,8 @@ Debug stays locked by `trace_debug.NOTICE_SHOWN` until the change that brings th
   not found. Other ways to say a password in a sentence may exist. In a list of names, such as
   `fields` or `required`, a word after the name of a password counts as the next name. A field
   with a clear name does not depend on any of this.
+- More than 64 large calls at once do not find room. Then no content shows of the runs they
+  belong to, nor of the runs connected with these; other runs of the worker are not concerned.
 - A call with more than can be looked at shows nothing, and neither does what follows in the run:
   a credential named behind the limit may stand without its name before it. A table with more
   than about 13,000 rows of four columns is such a call, and so is a long text with the name of

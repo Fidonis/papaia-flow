@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import threading
 import time
 from typing import Any
@@ -303,6 +304,51 @@ def test_tel_07_no_text_of_full_length_holds_up_the_loop(text: str) -> None:
     print(f"full gap {longest * 1000:.0f} ms took {took:.2f} s {text[:20]!r}")  # noqa: T201
     assert len(sent) == 1
     assert longest < 0.5  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("slow", ["copy", "look", "answer", "both"])
+def test_tel_07_the_stop_leaves_nothing_running_behind(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, slow: str
+) -> None:
+    """Whatever is under way at the stop: each span goes once, and no task ends with an
+    error that only shows in the log."""
+    failed: list[dict[str, Any]] = []
+    copy, look = CallContent.trimmed, CallContent.look
+
+    def copying(self: CallContent) -> CallContent:
+        # The first is looked through while the second is copied.
+        time.sleep(0.15 if slow in ("copy", "both") and self.size == 0 and copied else 0)
+        copied.append(1)
+        return copy(self)
+
+    def looking(self: CallContent, search: Search) -> Any:
+        time.sleep(0.1 if slow in ("look", "both") else 0.02)
+        return look(self, search)
+
+    async def ask(_run: int) -> dict[str, Any]:
+        await asyncio.sleep(0.1 if slow == "answer" else 0)
+        return {"runs": [1], "known": []}
+
+    copied: list[int] = []
+    monkeypatch.setattr(CallContent, "trimmed", copying)
+    monkeypatch.setattr(CallContent, "look", looking)
+
+    async def go() -> list[tracing.Span]:
+        asyncio.get_running_loop().set_exception_handler(lambda _loop, what: failed.append(what))
+        sent: list[tracing.Span] = []
+        work = Preparation(sent.append, ask)
+        spans = [_span() for _ in range(8)]
+        for span in spans:
+            work.add(span, _call({"a": "harvest"}))
+        await work.settle(0.05)
+        await asyncio.sleep(0.4)
+        assert sorted(map(id, sent)) == sorted(map(id, spans))
+        return sent
+
+    sent = asyncio.run(go())
+    gc.collect()
+    assert all(span.content is not None for span in sent)
+    assert failed == [] and "never retrieved" not in caplog.text
 
 
 def test_what_waits_is_bounded_by_its_size(monkeypatch: pytest.MonkeyPatch) -> None:

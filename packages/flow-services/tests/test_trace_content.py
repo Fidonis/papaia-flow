@@ -12,6 +12,7 @@ The tests need ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
+import copy
 import dataclasses
 import datetime as dt
 import functools
@@ -47,7 +48,14 @@ from papaia_flow_engine.interface import NOBODY_ENTERED
 from papaia_flow_engine.retry import Outcome
 from papaia_flow_interpreter.evaluator import Evaluator
 from papaia_flow_release.environment import ConnectionBinding
-from papaia_flow_services import trace_debug, trace_known, trace_modes, trace_notice, trace_sources
+from papaia_flow_services import (
+    trace_debug,
+    trace_known,
+    trace_modes,
+    trace_notice,
+    trace_sources,
+    workflow_events,
+)
 from papaia_flow_services.four_eyes import Setting
 from papaia_flow_services.language_model import Gateway
 from papaia_flow_services.subflows import Subflows
@@ -549,6 +557,117 @@ def test_tel_20_an_action_of_a_link_has_the_class_it_may_handle(
 # --- errors, files, secrets, memory -----------------------------------------
 
 
+def test_tel_20_the_connection_counts_beside_the_ceiling_of_a_link(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator, c1="confidential") as d:
+            await d.release()
+            d.links["erp"] = "internal"
+            await d.finish(await d.r.start(definition(ONE), event("start")))
+            (book,) = await d.calls()
+            assert book[RESULT] == notice("confidential")
+            assert "ZEBRA" not in d.text
+
+    run(body())
+
+
+def test_tel_20_the_event_of_another_workflow_is_not_known(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    """Whatever class its trigger names: that is the one of the sender, and says nothing
+    of what the sender took in."""
+    manifest = copy.deepcopy(workflow_events.MANIFEST)
+    manifest["spec"]["triggers"][0]["data_class_hint"] = "internal"
+    text = definition(ONE).replace(
+        "{id: start, type: manual@1}",
+        f"{{id: told, type: {workflow_events.TRIGGER_TYPE}, config: {{workflow: other}}}}",
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.r.registry.register(manifest, trust="platform")
+            await d.release()
+            source = workflow_events.SOURCE_PREFIX + "other"
+            await d.finish(await _by_event(d, text, event("ZEBRA-event", source)))
+            (book,) = await d.calls()
+            assert book[ARGUMENTS] == book[RESULT] == notice(None)
+            assert "ZEBRA" not in d.text
+
+    run(body())
+
+
+@pytest.mark.parametrize(("hint", "level"), [("personal", "personal"), (None, None)])
+def test_tel_20_a_signal_can_be_an_event_of_a_trigger(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    hint: str | None,
+    level: str | None,
+) -> None:
+    """Started by hand, but what the signal brings has the class of the mails."""
+    steps = """
+- {id: reply, type: wait_signal@1, signal: answered, correlation: "x1", timeout: 1h}
+- {id: ship, type: erp/ship@1, connection: c1, input: {text: "${steps.reply.output.text}"}}
+"""
+    text = definition(steps).replace(
+        "{id: start, type: manual@1}",
+        "{id: start, type: manual@1}\n    - {id: mail, type: post/message@1, connection: c2}",
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.r.registry.register(_sender(hint), endpoint="https://post:8443")
+            await d.release()
+            run_id = await d.r.start(text, event("x"))
+            worker = await d.worker()
+            woken: list[int] = []
+            for _ in range(20):
+                await worker.round()
+                await worker.idle()
+                said = {"text": "ZEBRA-signal"}
+                if woken := await d.r.env.layer.deliver_signal("answered", "x1", said):
+                    break
+            assert woken == [run_id]
+            assert await d.r.until(worker, run_id, {"succeeded", "failed"}) == "succeeded"
+            (ship,) = await d.calls()
+            assert ship[ARGUMENTS] == notice(level)
+            assert "ZEBRA" not in d.text
+
+    run(body())
+
+
+def test_tel_20_a_compensation_is_not_known(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same step, asked once as a step and once as a compensation."""
+    of_step = Sources.of_step
+    found: dict[bool, Any] = {}
+
+    async def both(self: Sources, *args: Any, compensation: bool = False) -> Any:
+        for kind in (False, True):
+            found[kind] = await of_step(self, *args, compensation=kind)
+        return found[compensation]
+
+    monkeypatch.setattr(Sources, "of_step", both)
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            await d.release()
+            await d.finish(await d.r.start(definition(ONE), event("harvest")))
+            assert found[False]["input"] == found[False]["output"] == ["internal", False]
+            assert found[True]["input"] == found[True]["output"] == [None, True]
+
+    run(body())
+
+
 def test_tel_20_the_message_of_an_error_is_never_sent(
     dsn: str,  # noqa: F811
     tmp_path: Path,
@@ -896,6 +1015,53 @@ def test_tel_20_a_subflow_has_the_class_of_both_runs(
             assert len(calls) == (1 if released == "below" else 2)
             if data_class != "internal":
                 assert calls[-1][ARGUMENTS] == notice(data_class or None)
+
+    run(body())
+
+
+@pytest.mark.parametrize("how", ["erased", "restricted"])
+def test_tel_05_closing_the_run_above_takes_the_content_of_a_subflow(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+    how: str,
+) -> None:
+    """While the content of the run below waits to be sent."""
+    below = definition(
+        "- {id: get, type: erp/book@1, connection: c1, input: {text: harvest}}\n"
+        "- {id: done, type: end@1, outcome: succeeded}",
+        name="below",
+    )
+
+    async def body() -> None:
+        async with debugging(dsn, tmp_path, evaluator) as d:
+            child = d.r.interp.load(below)
+            d.r.protocol.subflows = subflows = Subflows(
+                d.r.env.pool,
+                d.r.env.layer,
+                _Deployed(),  # type: ignore[arg-type]
+                d.r.interp,
+            )
+            above = definition(
+                f'- {{id: sub, type: subflow@1, digest: "{child.digest}", input: {{}}}}'
+            )
+            await d.release("below")
+            run_id = await d.r.start(above, event("x"))
+            worker = await d.worker()
+            for _ in range(200):
+                if await d.r.state(run_id) in ("succeeded", "failed"):
+                    break
+                await worker.round()
+                await worker.idle()
+                await subflows.deliver()
+            layer = d.r.env.layer
+            if how == "erased":
+                await layer.erase_run(run_id, actor="t", reason="t")
+            else:
+                await layer.restrict_run(run_id, True, actor="t", reason="t")
+            (get,) = await d.calls()
+            assert get[REASON] == "excluded"
+            assert "ZEBRA" not in d.text and "harvest" not in d.text
 
     run(body())
 
