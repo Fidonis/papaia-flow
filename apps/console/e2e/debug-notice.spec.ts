@@ -175,3 +175,21 @@ for (const size of SIZES) {
     expect(await sent(page)).toBeUndefined();
   });
 }
+
+test("TEL-16 once seen, the keyboard of a phone may cover it when the form is sent", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/forms/leave-request");
+  await expect(notice(page)).toBeVisible();
+  await page.waitForTimeout(2700);
+  // Over the whole notice and nothing else, so that the form can still be sent.
+  const covered = await notice(page).evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    const keyboard = document.createElement("div");
+    keyboard.style.cssText = `position: fixed; left: ${r.left}px; top: ${r.top}px; width: ${r.width}px; height: ${r.height}px; z-index: 9999; background: gray`;
+    document.body.append(keyboard);
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === keyboard;
+  });
+  expect(covered).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await sent(page)).toBe("7");
+});

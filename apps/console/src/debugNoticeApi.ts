@@ -9,6 +9,8 @@ export interface DebugNotice {
   readonly ids: readonly number[];
   readonly until: string;
   readonly secondsLeft: number;
+  /** The limit of the release; the text does not name it, but a new one is a new notice. */
+  readonly maxClass: string;
 }
 
 export interface NoticeAnswer {
@@ -25,7 +27,7 @@ function notice(raw: unknown): DebugNotice | null {
     return null;
   }
   const ids = n.ids.filter((id): id is number => Number.isSafeInteger(id));
-  return ids.length === 0 || n.seconds_left <= 0 ? null : { ids, until: n.until, secondsLeft: n.seconds_left };
+  return ids.length === 0 || n.seconds_left <= 0 ? null : { ids, until: n.until, secondsLeft: n.seconds_left, maxClass: String(n.max_class) };
 }
 
 /** undefined: no answer now; what was known stays until its end. null: nothing for this person. */

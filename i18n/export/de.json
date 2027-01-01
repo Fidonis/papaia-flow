@@ -9771,7 +9771,7 @@
   },
   {
     "key": "console.debugNotice.until",
-    "text": "Debug endet spätestens am {when}. Die Aufzeichnung wird spätestens nach 14 Tagen gelöscht.",
+    "text": "Debug endet spätestens am {when}. Die Aufzeichnung wird spätestens nach 14 Tagen gelöscht, in Sicherungen erst mit deren Ablauf.",
     "kind": "text"
   },
   {

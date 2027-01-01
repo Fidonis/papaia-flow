@@ -98,6 +98,46 @@ describe("the notice of debug", () => {
     expect(await named()).toBeUndefined();
   });
 
+  it("TEL-16 stays seen below the keyboard of a phone, also over new answers", async () => {
+    await shown(api({ notice: ON }).fetcher);
+    await seen();
+    see(0);
+    await later(61_000);
+    expect(await named()).toBe("7,9");
+  });
+
+  it.each([
+    ["end", { until: "2027-01-07T12:00:00+00:00" }],
+    ["limit", { max_class: "personal" }],
+  ])("TEL-16 has to be seen anew with another %s", async (_what, change) => {
+    const { state, fetcher } = api({ notice: ON });
+    await shown(fetcher);
+    await seen();
+    see(0);
+    state.answer = { ...state.answer, notice: { ...ON, ...change } };
+    await later(30_000);
+    expect(await named()).toBeUndefined();
+    await seen();
+    expect(await named()).toBe("7,9");
+  });
+
+  it.each([
+    [29, "7,9"],
+    [30, undefined],
+  ])("TEL-16 after %d minutes in the background", async (minutes, expected) => {
+    await shown(api({ notice: { ...ON, seconds_left: 86_400 } }).fetcher);
+    await seen();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await later(minutes * 60_000);
+    hidden.mockReturnValue(false);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    // Right away, before anything else of the page.
+    expect(await named()).toBe(expected);
+    await seen();
+    expect(await named()).toBe("7,9");
+  });
+
   it("TEL-16 does not count the time a page is hidden", async () => {
     await shown(api({ notice: ON }).fetcher);
     see(1);
@@ -158,7 +198,7 @@ describe("the notice of debug", () => {
     expect(details.open).toBe(false);
     await userEvent.click(screen.getByText("Was wird aufgezeichnet?"));
     expect(details.open).toBe(true);
-    for (const part of ["Anweisungen an das Modell", "Ergebnisse von Funktionen", "Zugang zur Telemetrie", "können aber Namen stehen", "08.01.2027", "nach 14 Tagen gelöscht"]) {
+    for (const part of ["Anweisungen an das Modell", "Ergebnisse von Funktionen", "Zugang zur Telemetrie", "können aber Namen stehen", "08.01.2027", "nach 14 Tagen gelöscht, in Sicherungen erst mit deren Ablauf."]) {
       expect(details.textContent).toContain(part);
     }
   });

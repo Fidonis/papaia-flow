@@ -1953,7 +1953,7 @@
   "debugNotice.what": "Inputs, results, instructions to the model and results of functions, to find a fault. Depending on their confidentiality, texts are redacted before.",
   "debugNotice.who": "Whoever has access to the telemetry can read it.",
   "debugNotice.names": "Your account is not named. But texts can name people, also in mails and files the workflow reads by itself.",
-  "debugNotice.until": "Debug ends on {when} at the latest. The recording is deleted after 14 days at the latest.",
+  "debugNotice.until": "Debug ends on {when} at the latest. The recording is deleted after 14 days at the latest, in backups only when they expire.",
   "debugNotice.from": "What somebody enters without having seen this notice is not recorded with its content.",
   "debugNotice.run.content": "This run is recorded with its content.",
   "debugNotice.run.measurements": "Only measurements of this run are recorded, no content.",

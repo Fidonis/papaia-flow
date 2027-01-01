@@ -28,6 +28,8 @@ const DETAILS: CSSProperties = { maxBlockSize: "40vh", overflow: "auto" };
 // is looked at.
 const SEEN_MS = 2000;
 const LOOK_MS = 250;
+// Away for so long, somebody has to see it anew.
+const AWAY_MS = 30 * 60 * 1000;
 
 // Points looked at across each line of the text, and down it.
 const ACROSS = Array.from({ length: 13 }, (_, i) => i / 12);
@@ -101,26 +103,50 @@ export function DebugNotice({ lang, target, fetcher }: DebugNoticeProps) {
   const notice = answer?.notice ?? null;
   const sentence = useRef<HTMLElement>(null);
   const ids = notice?.ids.join(",") ?? "";
+  // What it says: with another end or limit it is another notice.
+  const says = notice === null ? "" : JSON.stringify([ids, notice.until, notice.maxClass]);
+  // Seen once, it stays seen while this page is open, also below the keyboard of a
+  // phone or a dialog that comes up later.
   useEffect(() => {
     const element = sentence.current;
-    if (ids === "" || element === null) {
+    if (says === "" || element === null) {
       return undefined;
     }
     const holder = {};
     let looks = 0;
-    const look = window.setInterval(() => {
-      looks = uncovered(element) ? looks + 1 : 0;
-      // The first look begins the time.
-      if (looks > SEEN_MS / LOOK_MS) {
-        window.clearInterval(look);
-        setSeen(holder, ids.split(",").map(Number));
-      }
-    }, LOOK_MS);
-    return () => {
+    let look: number | undefined;
+    const begin = () => {
       window.clearInterval(look);
       setSeen(holder, []);
+      looks = 0;
+      look = window.setInterval(() => {
+        looks = uncovered(element) ? looks + 1 : 0;
+        // The first look begins the time.
+        if (looks > SEEN_MS / LOOK_MS) {
+          window.clearInterval(look);
+          setSeen(holder, ids.split(",").map(Number));
+        }
+      }, LOOK_MS);
     };
-  }, [ids]);
+    let left: number | null = document.hidden ? Date.now() : null;
+    const away = () => {
+      if (document.hidden) {
+        left ??= Date.now();
+      } else {
+        if (left !== null && Date.now() - left >= AWAY_MS) {
+          begin();
+        }
+        left = null;
+      }
+    };
+    begin();
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      window.clearInterval(look);
+      document.removeEventListener("visibilitychange", away);
+      setSeen(holder, []);
+    };
+  }, [says, ids]);
   const state = answer?.content ?? null;
   return (
     <>

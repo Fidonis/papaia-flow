@@ -63,7 +63,10 @@ A workflow can also run as a part of another one. Its users then never see its n
    read, the details on demand, and no way to close it. It counts as seen only once that whole
    line was visible for 2 seconds on end: the page looks at what lies on top all over its
    text, so the header, a dialog or a message over any part of it does not count. An input
-   can always be sent at once; sent before that, it counts as not told. It names no workflow, because its user may not know the part in debug.
+   can always be sent at once; sent before that, it counts as not told. Once
+   seen, it stays seen while the page is open, so the keyboard of a phone may cover it. It has
+   to be seen anew for another release, another end or limit, a page loaded again, and after
+   30 minutes in the background. It names no workflow, because its user may not know the part in debug.
 7. **It goes with the end.** An open page asks every 30 seconds while it is visible, and at once
    when it becomes visible again. An end by time takes the notice away to the second, whatever
    the clock of the browser says; an end by hand within 30 seconds. Until then it is there
@@ -87,6 +90,7 @@ A workflow can also run as a part of another one. Its users then never see its n
   can name people, and such texts are recorded as their class allows.
 - **Visible, not read.** Flow can tell only that the line was visible for 2 seconds, not that
   somebody read it. Who was typing when it came up may not have noticed it.
+  Something drawn over it that lets the pointer through is not noticed either.
 - A run below that is started again by hand is a run of its own, with its own mode. Its state
   is the least of the line its input came down, and empty if a run of that line is gone.
 - An administrator whose roles the directory does not record gets no message. They see the

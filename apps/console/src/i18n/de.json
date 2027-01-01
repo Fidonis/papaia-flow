@@ -1953,7 +1953,7 @@
   "debugNotice.what": "Eingaben, Ergebnisse, Anweisungen an das Modell und Ergebnisse von Funktionen, zur Fehlersuche. Je nach Vertraulichkeit werden Texte vorher geschwärzt.",
   "debugNotice.who": "Lesen kann es, wer Zugang zur Telemetrie hat.",
   "debugNotice.names": "Ihr Konto wird nicht genannt. In Texten können aber Namen stehen, auch in Mails und Dateien, die der Ablauf selbst liest.",
-  "debugNotice.until": "Debug endet spätestens am {when}. Die Aufzeichnung wird spätestens nach 14 Tagen gelöscht.",
+  "debugNotice.until": "Debug endet spätestens am {when}. Die Aufzeichnung wird spätestens nach 14 Tagen gelöscht, in Sicherungen erst mit deren Ablauf.",
   "debugNotice.from": "Was jemand eingibt, ohne diesen Hinweis gesehen zu haben, wird nicht mit Inhalt aufgezeichnet.",
   "debugNotice.run.content": "Dieser Lauf wird mit Inhalten aufgezeichnet.",
   "debugNotice.run.measurements": "Von diesem Lauf werden nur Messwerte aufgezeichnet, keine Inhalte.",

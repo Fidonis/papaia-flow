@@ -9771,7 +9771,7 @@
   },
   {
     "key": "console.debugNotice.until",
-    "text": "Debug ends on {when} at the latest. The recording is deleted after 14 days at the latest.",
+    "text": "Debug ends on {when} at the latest. The recording is deleted after 14 days at the latest, in backups only when they expire.",
     "kind": "text"
   },
   {
