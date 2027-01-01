@@ -290,7 +290,7 @@ also for runs that are going on or wait. What was sent before stays at the
 collector.
 
 With `PAPAIA_FLOW_RATINGS_SECRET`, which the telemetry add-on issues, people who see
-a run that used a model rate its result with a thumb (ADR 0245). Only flow-control
+the result of a run that used a model rate it with a thumb (ADR 0245). Only flow-control
 holds this secret. What leaves is the trace id and the thumb, never a person.
 Without it there are no thumbs.
 

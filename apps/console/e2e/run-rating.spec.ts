@@ -19,6 +19,11 @@ async function open(page: Page, rateable: boolean): Promise<string[]> {
     }
     await route.fulfill({ json: { run_id: 4, rateable, rating } });
   });
+  // The stand-in withholds the payload of this run; only who sees it rates it.
+  await page.route("**/api/v1/runs/4", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...((await answer.json()) as object), payload_view: "full" } });
+  });
   await page.goto("/runs/4");
   await page.getByRole("button", { name: "Anna Albrecht" }).click();
   await expect(page.getByText("Erfolgreich").first()).toBeVisible();
@@ -38,7 +43,7 @@ for (const width of [320, 390, 1440]) {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Nicht hilfreich" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Hilfe zu „War das Ergebnis hilfreich?“" }).click();
-    await expect(page.getByText("Flow merkt sich nicht, wer bewertet hat.")).toBeVisible();
+    await expect(page.getByText("Flow merkt sich nicht, wer bewertet hat.", { exact: false })).toBeVisible();
     const row = await page.locator(".flow-run-rating").boundingBox();
     expect(row !== null && row.x >= 0 && row.x + row.width <= width).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

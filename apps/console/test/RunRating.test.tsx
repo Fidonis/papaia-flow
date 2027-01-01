@@ -50,12 +50,18 @@ describe("the rating of a run", () => {
     await user.tab();
     await user.keyboard(" ");
     expect([pressed("Hilfreich"), pressed("Nicht hilfreich")]).toEqual(["false", "true"]);
+    // The same thumb again, such as by a second person, stays.
     await user.keyboard(" ");
+    expect([pressed("Hilfreich"), pressed("Nicht hilfreich")]).toEqual(["false", "true"]);
+    await user.tab();
+    await user.keyboard("{Enter}");
     expect([pressed("Hilfreich"), pressed("Nicht hilfreich")]).toEqual(["false", "false"]);
+    expect(screen.queryByRole("button", { name: "Zurücknehmen" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hilfreich" }));
     expect(screen.getByRole("status").textContent).toBe("");
     const changes = fetcher.mock.calls.filter(([, init]) => init?.method === "PUT");
     expect(changes.map(([path, init]) => [path, String(init?.body)])).toEqual(
-      ["up", "down", "withdrawn"].map((rating) => ["/api/v1/runs/7/rating", JSON.stringify({ rating })]),
+      ["up", "down", "down", "withdrawn"].map((rating) => ["/api/v1/runs/7/rating", JSON.stringify({ rating })]),
     );
   });
 

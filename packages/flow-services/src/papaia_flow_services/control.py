@@ -1203,14 +1203,16 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     if loops.watchdog is not None:
         WatchdogMetrics(telemetry.registry, loops.watchdog)
     serving.append(asyncio.create_task(telemetry.run(stop)))
+    rated: Sender | None = None
     traces = trace_runs(
         telemetry, AccessStore(pool), environment.name, layer, protocol, debug=debug
     )
     if traces is not None:
         serving.append(asyncio.create_task(traces.run(stop)))
         ratings = rate_runs(env, pool, layer, traces.modes)
-        if ratings.sender is not None:
-            serving.append(asyncio.create_task(ratings.sender.run(stop)))
+        rated = ratings.sender
+        if rated is not None:
+            serving.append(asyncio.create_task(rated.run(stop)))
         if "FLOW_COMMAND_PORT" in env:
             commands.traced = traces.modes
             commands.ratings = ratings
@@ -1235,9 +1237,14 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
             await loops.siem.close()
         if outbox.prefs is not None:
             await outbox.prefs.aclose()
+        if rated is not None:
+            await rated.last_ask()
         await pool.close()
         await leader.release()
         evaluator.close()
+        if rated is not None:
+            # Last: a receiver that hangs holds up nobody who leads next.
+            await rated.close()
 
 
 def address_keeper(outbox: Notifications) -> Callable[[Person], Awaitable[None]]:

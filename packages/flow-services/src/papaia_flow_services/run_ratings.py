@@ -4,12 +4,13 @@ traces (ADR 0245; trace contract, version 1).
 Only flow-control decides here. A run can be rated while it has succeeded with
 a model, has a trace of its own that may still leave something
 (:mod:`papaia_flow_services.trace_modes`) and there is a receiver of ratings
-(``FLOW_TRACE_RATINGS_SECRET_FILE``). flow-api asks whether the person sees the
-run; the receiver cannot tell.
+(``FLOW_TRACE_RATINGS_SECRET_FILE``). flow-api asks whether the person sees its
+result; the receiver cannot tell.
 
-**No person.** Flow keeps one rating per run, the last one, without who gave it
-or when. The operations are neither stored under the idempotency key of the
-caller nor an entry of the audit: both would name the person beside the run.
+**Not who rated.** Flow keeps one rating per run, the last one, without who gave it
+or when. Whoever knows who sees the run may still guess it. The operations are
+neither stored under the idempotency key of the caller nor an entry of the audit:
+both would name the person beside the run.
 
 **Nobody waits.** What leaves is the trace id and ``up``, ``down`` or
 ``withdrawn``. It waits in the memory of flow-control for at most an hour
@@ -36,6 +37,7 @@ from papaia_flow_definition.schema import MODEL_TYPES
 from papaia_flow_engine.interface import RunNotFoundError, RunView
 from papaia_flow_interpreter.planner import base_type
 from papaia_flow_services import trace_modes
+from papaia_flow_services.guard import payload_view
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -56,8 +58,12 @@ FIRST_PAUSE_S, LONGEST_PAUSE_S = 1.0, 300.0
 # Answers that stay the same however often the rating is sent.
 _REFUSED = frozenset({400, 404, 405, 413, 415, 422})
 
-# Whether the rating of a run may leave now; an error: not known, ask later.
-May = Callable[[int], Awaitable[bool]]
+# After the stop: how long asking what may still leave takes at most, and how
+# long the last try. Together they stay below ``SEND_S``, for which an answer holds.
+LAST_ASK_S, LAST_TRY_S = 1.0, 2.5
+
+# Whether this rating of a run may leave now; an error: not known, ask later.
+May = Callable[[int, str], Awaitable[bool]]
 
 
 @dataclass(frozen=True)
@@ -135,7 +141,7 @@ class Sender:
         traces off holds once it is answered (ADR 0240)."""
         try:
             async with asyncio.timeout(SEND_S):
-                if not await self.may(entry.run_id):
+                if not await self.may(entry.run_id, entry.rating):
                     return "", False
                 body = {"trace_id": trace_id, "rating": entry.rating}
                 answer = await self.http.post(self.url, json=body, timeout=SEND_S)
@@ -146,30 +152,51 @@ class Sender:
         return f"status {answer.status_code}", answer.status_code not in _REFUSED
 
     async def run(self, stop: asyncio.Event) -> None:
-        """Send in the background until ``stop``, then try once more."""
-        pause = FIRST_PAUSE_S
-        stopped = asyncio.create_task(stop.wait())
+        """Send in the background until ``stop``, which also cuts off a request
+        under way: the process gives up the lead only after this returns."""
+        sending = asyncio.create_task(self._loop())
         try:
-            while not stop.is_set():
-                self._added.clear()
-                done = await self.flush()
-                # A new rating does not wait for the end of the pause.
-                added = asyncio.create_task(self._added.wait())
-                await asyncio.wait(
-                    {stopped, added},
-                    timeout=None if done else pause,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                added.cancel()
-                pause = FIRST_PAUSE_S if done else min(pause * 2, LONGEST_PAUSE_S)
+            await stop.wait()
         finally:
-            stopped.cancel()
+            sending.cancel()
+            await asyncio.gather(sending, return_exceptions=True)
+
+    async def _loop(self) -> None:
+        pause = FIRST_PAUSE_S
+        while True:
+            self._added.clear()
+            done = await self.flush()
+            # A new rating does not wait for the end of the pause.
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(None if done else pause):
+                    await self._added.wait()
+            pause = FIRST_PAUSE_S if done else min(pause * 2, LONGEST_PAUSE_S)
+
+    async def last_ask(self) -> None:
+        """After :meth:`run` and while the database is still open: what may leave
+        with the last try. What is not known by then stays."""
+        known: set[tuple[int, str]] = set()
+        with contextlib.suppress(Exception):
+            async with asyncio.timeout(LAST_ASK_S):
+                for entry in list(self._queue.values()):
+                    if await self.may(entry.run_id, entry.rating):
+                        known.add((entry.run_id, entry.rating))
+
+        async def answered(run_id: int, rating: str) -> bool:
+            return (run_id, rating) in known
+
+        self.may = answered
+
+    async def close(self) -> None:
+        """One last try for what waits, once the process no longer leads."""
         with contextlib.suppress(TimeoutError):
-            async with asyncio.timeout(SEND_S):
+            async with asyncio.timeout(LAST_TRY_S):
                 await self.flush()
         if self._queue:
             log.warning("%d ratings of runs lost at the stop", len(self._queue))
-        await self.http.aclose()
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(1):
+                await self.http.aclose()
 
 
 # Held while the rating of one run is kept or removed.
@@ -210,17 +237,23 @@ class RunRatings:
             return None
         return own.trace_id
 
-    async def may_leave(self, run_id: int) -> bool:
-        """Asked right before sending: erased, held or switched off meanwhile?"""
-        return await self._trace(run_id) is not None
+    async def may_leave(self, run_id: int, rating: str) -> bool:
+        """Asked right before sending: erased, held or switched off meanwhile?
+        Nor does a rating leave that another one has replaced, perhaps at the
+        flow-control that leads now."""
+        kept = await self._kept(run_id)
+        return (kept or WITHDRAWN) == rating and await self._trace(run_id) is not None
+
+    async def _kept(self, run_id: int) -> str | None:
+        rating: str | None = await self.pool.fetchval(
+            "SELECT rating FROM flow_api.run_ratings WHERE run_id = $1", run_id
+        )
+        return rating
 
     async def of(self, run_id: int) -> dict[str, Any]:
         if self.sender is None or await self._trace(run_id) is None:
             return _shown(run_id, None, rateable=False)
-        rating = await self.pool.fetchval(
-            "SELECT rating FROM flow_api.run_ratings WHERE run_id = $1", run_id
-        )
-        return _shown(run_id, rating)
+        return _shown(run_id, await self._kept(run_id))
 
     async def rate(self, run_id: int, rating: str) -> dict[str, Any]:
         """Keep ``rating`` for the page of the run and pass it on."""
@@ -316,8 +349,17 @@ OPERATIONS: tuple[dict[str, Any], ...] = (
 )
 
 
+async def _with_result(api: FlowApi, call: Call) -> int:
+    """The run of the path if the caller sees its result, by a right of their
+    own. Who sees only when it ran, such as an auditor, cannot judge it."""
+    view = await api._visible_run(call)
+    if payload_view(call.guard, api._run(view), breakglass=False) != "full":
+        raise ApiError("FLOW-API-NOT-FOUND", "the result is not shown")
+    return int(view.run_id)
+
+
 async def get_run_rating(api: FlowApi, call: Call) -> tuple[int, Any]:
-    run_id = int((await api._visible_run(call)).run_id)
+    run_id = await _with_result(api, call)
     if not api.collector or call.principal.service:
         return 200, _shown(run_id, None, rateable=False)
     args = {"run_id": run_id}
@@ -325,7 +367,7 @@ async def get_run_rating(api: FlowApi, call: Call) -> tuple[int, Any]:
 
 
 async def rate_run(api: FlowApi, call: Call) -> tuple[int, Any]:
-    run_id, rating = int((await api._visible_run(call)).run_id), call.body.get("rating")
+    run_id, rating = await _with_result(api, call), call.body.get("rating")
     if call.principal.service or not call.principal.person_id:
         raise ApiError("FLOW-API-FORBIDDEN", "a rating needs a person")
     if rating not in RATINGS or set(call.body) != {"rating"}:

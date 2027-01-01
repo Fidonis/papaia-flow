@@ -1335,6 +1335,11 @@
     "kind": "text"
   },
   {
+    "key": "console.run.rate.withdraw",
+    "text": "Take back",
+    "kind": "text"
+  },
+  {
     "key": "console.run.rate.thanks",
     "text": "Thank you for your feedback.",
     "kind": "text"
@@ -1346,12 +1351,12 @@
   },
   {
     "key": "console.run.rate.about",
-    "text": "Each run has one rating. Everybody who sees the run sees it and can change it; the last one counts. Press again to take it back.",
+    "text": "Each run has one rating. Everybody who sees the result sees it and can change it or take it back; the last one counts. Once the telemetry is switched off, neither is possible any more.",
     "kind": "text"
   },
   {
     "key": "console.run.rate.person",
-    "text": "The rating goes to the telemetry, without your name and without content. Flow does not keep who rated.",
+    "text": "The rating goes to the telemetry, without your name and without content. Flow does not keep who rated. If only a few people see this run, they may guess it.",
     "kind": "text"
   },
   {

@@ -45,6 +45,7 @@ export function RunRating({ lang, runId, csrf, fetcher }: RunRatingProps) {
   const [note, setNote] = useState<"thanks" | "failed" | null>(null);
   const [sending, setSending] = useState(false);
   const timer = useRef<number>(undefined);
+  const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let live = true;
     setThumb(undefined);
@@ -62,11 +63,10 @@ export function RunRating({ lang, runId, csrf, fetcher }: RunRatingProps) {
   if (thumb === undefined || csrf === "") {
     return null;
   }
-  const press = async (pressed: Thumb) => {
+  const send = async (next: Thumb | null) => {
     if (sending) {
       return;
     }
-    const next = thumb === pressed ? null : pressed;
     window.clearTimeout(timer.current);
     setSending(true);
     setNote(null);
@@ -81,6 +81,9 @@ export function RunRating({ lang, runId, csrf, fetcher }: RunRatingProps) {
       if (answer.thumb !== null) {
         setNote("thanks");
         timer.current = window.setTimeout(() => setNote(null), THANKS_MS);
+      } else {
+        // The button that was pressed goes away.
+        first.current?.focus();
       }
     }
   };
@@ -92,6 +95,7 @@ export function RunRating({ lang, runId, csrf, fetcher }: RunRatingProps) {
           // Never `disabled` while it is sent: the button would lose the focus.
           <button
             key={each}
+            ref={each === "up" ? first : undefined}
             type="button"
             className={classes.btn}
             data-pk-variant="ghost"
@@ -100,12 +104,24 @@ export function RunRating({ lang, runId, csrf, fetcher }: RunRatingProps) {
             title={text(lang, `run.rate.${each}`)}
             aria-pressed={thumb === each}
             aria-disabled={sending || undefined}
-            onClick={() => void press(each)}
+            onClick={() => void send(each)}
           >
             <ThumbSymbol thumb={each} filled={thumb === each} />
           </button>
         ))}
       </span>
+      {thumb !== null && (
+        <button
+          type="button"
+          className={classes.btn}
+          data-pk-variant="ghost"
+          data-pk-size="sm"
+          aria-disabled={sending || undefined}
+          onClick={() => void send(null)}
+        >
+          {text(lang, "run.rate.withdraw")}
+        </button>
+      )}
       <Help lang={lang} id="run-rating-help" about={text(lang, "run.rate")}>
         <p>{text(lang, "run.rate.about")}</p>
         <p>{text(lang, "run.rate.person")}</p>
