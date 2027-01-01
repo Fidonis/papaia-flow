@@ -1773,12 +1773,13 @@ def test_a_run_started_over_the_api_continues_the_trace_of_the_request(
             shown = (await r.http.get(path, headers=auth("flow-user"))).json()
             assert shown["traceparent"] == view.traceparent
             assert "own_trace" not in shown
-            own = "00-" + "ab" * 16 + "-" + "cd" * 8 + "-01"
-            await r.env.sql(
-                "UPDATE flow_exec.runs SET own_trace = $2 WHERE run_id = $1", view.run_id, own
-            )
+            r.env.layer.own_traces = True
+            own = await r.env.layer.run(await r.start())
+            r.env.layer.own_traces = False
+            path = f"{PREFIX}/runs/{own.run_id}"
             shown = (await r.http.get(path, headers=auth("flow-user"))).json()
-            assert shown["traceparent"] == own
+            assert own.own_trace is not None
+            assert shown["traceparent"] == own.own_trace
             assert "own_trace" not in shown
             # Without the middleware there is no span, and no trace is invented.
             plain = await r.env.layer.run(await r.start())
