@@ -45,6 +45,32 @@ file mirrors the published releases.
   Before it enters, approves, refuses or suspends, the command names the
   person it acts for.
   Needs core 1.16.2 for the scope of the client.
+- Requests for workflows: a person asks for a workflow with title,
+  description and the app concerned (`POST /api/v1/workflow-requests`, from
+  Studio through the relay) and reads the state and reason of her own
+  requests (`GET /api/v1/me/workflow-requests`,
+  `GET /api/v1/workflow-requests/{request}`). Authors, deployers and Flow
+  administrators see the inbox in the console below the library
+  (`/workflows/requests`) and accept a request, decline it with a required
+  reason or link the workflow that answers it
+  (`POST /api/v1/workflow-requests/{request}/decision`). Every step enters
+  the governance chain without the texts; at most 20 undecided requests per
+  person; erasure removes a person's requests (ADR 0235).
+- Which workflows use a Studio app: `GET /api/v1/studio-apps/{app}/workflows`
+  lists the workflows with a step served by the app, and
+  `GET /api/v1/catalog-operations/{entry}/{operation}/workflows` those with a
+  step of an operation of the catalog (for example `assign_entry` of
+  `studio.api`), each step with the app its input fixes. Each answer holds
+  only the workflows the caller may see, by the rule of the library, with
+  title, folder, status and the referencing steps; an app nobody uses gives
+  an empty list. Both are relay routes for Studio's gateway (ADR 0234).
+- The state of a run names the step it waits at: `GET /api/v1/runs/{run_id}`
+  carries `waiting_step` with the step's id in the run, its title (its id
+  when it has none) and what it waits for (`approval`, `form`, `signal`,
+  `timer`, `retry`), `null` unless the run waits. A Studio app reads it
+  through the relay to show what a handed-over entry waits for; no value of
+  the run is part of it. The run list finds the title of a step inside a
+  branch the same way (ADR 0236).
 - Editor: large workflows are quicker to find one's way in. "Schritt
   suchen" in the head, or Ctrl+K (Cmd+K on a Mac) outside a field, opens a
   combobox that finds a step by its title, its block or its id, with its

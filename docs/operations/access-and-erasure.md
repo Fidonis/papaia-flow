@@ -79,6 +79,7 @@ You can repeat the command as often as you like. Once nothing is left to do, pap
 - the content of every ended run the person started by hand, with its chunk and subflow runs and files of the runs
 - their notifications, settings and mail address
 - their unsaved drafts
+- their requests for workflows
 - what workflows keep between runs under their id or a value of `--identifier`
 - user name and display name in the directory. The id stays there, so that an old sign-in stays locked. The same
   happens by itself when an account is deleted at the identity provider, with the second reconciliation after that.

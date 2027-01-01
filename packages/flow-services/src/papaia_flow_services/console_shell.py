@@ -159,6 +159,8 @@ PAGE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
         "versions_title",
         "/workflows/{id}/versions",
     ),
+    # The inbox of requests for workflows (ADR 0235), reached from the library.
+    (re.compile(r"/workflows/requests"), "requests_title", "/workflows/requests"),
 )
 # Navigation after the fixed first entry "Übersicht": (group key, ((path,
 # title key, symbol of the kit's sprite), ...)). It equals the rows of

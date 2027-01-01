@@ -167,6 +167,15 @@ def test_a_task_decided_in_studio_is_gone_from_flow_within_60_seconds(
             assert (shown.json()["kind"], shown.json()["app_ref"]) == ("approval", "purchase-app")
             vote = {"outcome": "approved", "parameter_hash": shown.json()["parameter_hash"]}
             await _refusals(s, task_id, vote, run_id)
+            # Issue 291: Studio reads the run as Anna and can say what it
+            # waits for, without any value of the run.
+            state = await http.get(f"{PREFIX}/runs/{run_id}", headers=_studio("anna"))
+            assert state.status_code == 200, state.text  # noqa: PLR2004
+            assert state.json()["waiting_step"] == {
+                "id": "release",
+                "title": "release",
+                "kind": "approval",
+            }
 
             # Ben decides in the app; the run goes on.
             done = await http.post(
@@ -177,6 +186,8 @@ def test_a_task_decided_in_studio_is_gone_from_flow_within_60_seconds(
             assert done.status_code == 200, done.text  # noqa: PLR2004
             assert done.json()["decided"] is True
             assert (await s.owner.env.layer.run(run_id)).state == "succeeded"
+            state = await http.get(f"{PREFIX}/runs/{run_id}", headers=_studio("anna"))
+            assert state.json()["waiting_step"] is None
             await _chained_decisions(s)
 
             # FL-23: Flow's list answers at once; a count kept for at most
@@ -229,7 +240,8 @@ def test_a_rejection_from_a_studio_app_needs_no_comment(
 def test_a_form_step_is_filled_in_from_the_app(dsn: str, tmp_path: Path) -> None:  # noqa: F811
     form_step = PURCHASE.replace(
         "studio_app: {app_ref: purchase-app}",
-        "studio_app: {app_ref: purchase-app}\n      form: {schema: {type: object,"
+        "studio_app: {app_ref: purchase-app}\n      title: Enter the cost centre\n"
+        "      form: {schema: {type: object,"
         " required: [cost_centre], properties: {cost_centre: {type: string, maxLength: 10}}}}",
     )
 
@@ -252,6 +264,14 @@ def test_a_form_step_is_filled_in_from_the_app(dsn: str, tmp_path: Path) -> None
                 await s.api.http.get(f"{PREFIX}/tasks/{task_id}", headers=_studio("ben"))
             ).json()
             assert shown["kind"] == "form" and shown["form"]["required"] == ["cost_centre"]
+            state = (
+                await s.api.http.get(f"{PREFIX}/runs/{run_id}", headers=_studio("anna"))
+            ).json()
+            assert state["waiting_step"] == {
+                "id": "release",
+                "title": "Enter the cost centre",
+                "kind": "form",
+            }
             filled = await s.api.http.post(
                 f"{PREFIX}/tasks/{task_id}/form",
                 json={"form": {"cost_centre": "4711"}, "parameter_hash": shown["parameter_hash"]},

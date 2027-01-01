@@ -911,8 +911,45 @@ NOTICE = {
     "warnings": [],
     "failed_channels": [],
 }
+# Requests for workflows (ADR 0235): one open from Studio, one declined.
+REQUEST = {
+    "id": 3,
+    "title": "Eingangsrechnungen prüfen",
+    "description": "Jede Rechnung von Lieferanten vor der Zahlung.",
+    "app_ref": "purchase-app",
+    "origin": "Studio / Einkauf",
+    "state": "open",
+    "reason": None,
+    "workflow": None,
+    "created_at": "2026-12-30T08:00:00+00:00",
+    "decided_at": None,
+}
+DECLINED = {
+    **REQUEST,
+    "id": 2,
+    "title": "Urlaub eintragen",
+    "description": "",
+    "app_ref": None,
+    "state": "declined",
+    "reason": "Der Ablauf Urlaubsantrag tut das schon.",
+    "decided_at": "2026-12-30T09:00:00+00:00",
+}
+REQUESTS = {
+    "requests": [
+        {
+            **REQUEST,
+            "requested_by": "P-anna",
+            "requested_by_name": "Anna Berger",
+            "decided_by_name": "",
+        }
+    ],
+    "open": 1,
+}
+MY_REQUESTS = {"requests": [DECLINED], "open_max": 20}
 ROUTES: dict[str, Any] = {
     "/api/v1/library": LIBRARY,
+    "/api/v1/workflow-requests": REQUESTS,
+    "/api/v1/me/workflow-requests": MY_REQUESTS,
     "/api/v1/catalogue": CATALOGUE,
     "/api/v1/workflows/leave-request/draft": DRAFT,
     "/api/v1/start/templates": TEMPLATES,
@@ -949,6 +986,8 @@ ROUTES: dict[str, Any] = {
 # The same routes with nothing in them; None answers 404 (no such run or approval).
 EMPTY: dict[str, Any] = {
     "/api/v1/library": {"workflows": [], "folders": []},
+    "/api/v1/workflow-requests": {"requests": [], "open": 0},
+    "/api/v1/me/workflow-requests": {"requests": [], "open_max": 20},
     "/api/v1/catalogue": {"entries": []},
     "/api/v1/workflows/leave-request/draft": None,
     "/api/v1/start/templates": {"templates": []},
