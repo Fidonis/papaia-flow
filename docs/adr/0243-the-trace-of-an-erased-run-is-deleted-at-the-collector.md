@@ -39,7 +39,8 @@ send each deletion twice.
    way when the collector was killed. Only then the order goes, and the run forgets
    `own_trace` and `traceparent`. That is the third change a finished run takes, besides
    erasure and restriction. Every step stands in the database and outlives a restart; a
-   stop cuts off the request.
+   stop cuts off the request. Traces, deletions and ratings have all ended 4 seconds after the
+   stop (`tracing.ALL_ENDED_S`).
 4. **One trace does not hold up the others.** After any other answer, a timeout or a broken
    connection the ids go behind the others, and after each failure half as many go
    together, down to one. They are tried on for good, at most every five minutes, and never

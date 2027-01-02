@@ -46,6 +46,8 @@ SECOND_AFTER = dt.timedelta(minutes=5)
 REQUEST_S = 90.0
 # Seconds between two looks for what other processes erased.
 LOOK_S = 10.0
+# How long the stop waits for the database, and then for the connection.
+CLOSE_S = 0.3
 FIRST_PAUSE_S, LONGEST_PAUSE_S = 1.0, 300.0
 # From so many failures on a trace counts as one that cannot be deleted.
 STUCK_TRIES = 12
@@ -118,14 +120,17 @@ class Deletions:
 
     async def run(self, stop: asyncio.Event) -> None:
         """In the background until ``stop``, which cuts off a request under way:
-        its traces stay and go after the next start."""
+        its traces stay and go after the next start. Nothing waits longer than
+        :data:`CLOSE_S` each for the database and the connection."""
         sending = asyncio.create_task(self._loop())
         try:
             await stop.wait()
         finally:
             sending.cancel()
-            await asyncio.gather(sending, return_exceptions=True)
-            await self.http.aclose()
+            await asyncio.wait({sending}, timeout=CLOSE_S)
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(CLOSE_S):
+                    await self.http.aclose()
 
     async def _loop(self) -> None:
         pause = FIRST_PAUSE_S

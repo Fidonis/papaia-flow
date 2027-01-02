@@ -7,10 +7,12 @@ The tests need ``FLOW_TEST_DSN``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import logging
-from collections.abc import AsyncIterator, Callable, Iterator
+import time
+from collections.abc import AsyncIterator, Callable, Collection, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -33,6 +35,7 @@ from papaia_flow_services.api import PREFIX
 from papaia_flow_services.control import delete_traces
 from papaia_flow_services.ops_metrics import ControlMetrics
 from papaia_flow_services.retention import RunPurge, RunRetention
+from papaia_flow_services.run_ratings import Sender
 from papaia_flow_services.trace_deletions import MAX_IDS, SECOND_AFTER, Deletions, together
 from papaia_flow_services.trace_modes import INSTALLATION, TraceModes, store
 
@@ -436,3 +439,89 @@ def test_the_message_has_the_form_of_the_contract() -> None:
     )
     for wrong in refused:
         assert violations("deletion", wrong)
+
+
+class Hangs(httpx.AsyncBaseTransport):
+    """A receiver that answers nothing and does not even let go of its connection."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+
+    async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
+        self.asked += 1
+        await asyncio.sleep(3600)
+        raise AssertionError
+
+    async def aclose(self) -> None:
+        await asyncio.sleep(3600)
+
+
+def test_tel_07_every_sender_has_ended_four_seconds_after_the_stop(dsn: str) -> None:  # noqa: F811
+    """Traces, deletions and ratings at their worst, in the order of flow-control: all three
+    end, the lead is given up, and only then the ratings try once more."""
+
+    async def quality(runs: Collection[int]) -> dict[int, tracing.Mode]:
+        return dict.fromkeys(runs, tracing.Mode())
+
+    async def slow(_run: int, _rating: str) -> bool:
+        await asyncio.sleep(0.05)
+        return True
+
+    async def body() -> None:
+        async with engine(dsn) as env:
+            await _queued(env, *range(1, 2001))
+            hangs = [Hangs(), Hangs(), Hangs()]
+            traced_by, orders, rated = (httpx.AsyncClient(transport=one) for one in hangs)
+            exporter = tracing.OtlpExporter(traced_by, "https://otel:4318", modes=quality)
+            tracer = tracing.Tracer("flow-control", exporter)
+            deletions = Deletions(env.pool, orders, URL)
+            ratings = Sender(rated, "https://otel:4318/v1/ratings", slow)
+            for n in range(1, tracing.MAX_QUEUE + 1):
+                with tracer.span(tracing.STEP, tracing.TraceContext.new(), run=n):
+                    pass
+                if n <= 1000:  # noqa: PLR2004 - the bound of the ratings
+                    ratings.add(n, trace(n), "up")
+            stop, loop = asyncio.Event(), asyncio.get_running_loop()
+            senders = (tracer.run(stop, every_s=0.0), deletions.run(stop), ratings.run(stop))
+            every = asyncio.gather(*senders)
+            async with asyncio.timeout(10):
+                while not all(one.asked for one in hangs):  # noqa: ASYNC110 - stand-ins
+                    await asyncio.sleep(0.01)
+            began = loop.time()
+            stop.set()
+            await every
+            led = loop.time() - began
+            await ratings.close()
+            took = loop.time() - began
+            print(f"led {led:.2f} s, ended after {took:.2f} s")  # noqa: T201 - a measurement
+            assert led < tracing.END_S + 0.5
+            assert took <= tracing.ALL_ENDED_S
+            # Nothing of the deletions is lost.
+            assert await trace_deletions.waiting(env.pool) == 2000  # noqa: PLR2004
+
+    run(body())
+
+
+def test_tel_07_the_stop_does_not_wait_for_a_database_that_hangs(
+    dsn: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def stubborn(*_args: Any) -> Any:
+        while True:
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.sleep(1)
+                return None
+
+    async def body() -> None:
+        async with engine(dsn) as env:
+            monkeypatch.setattr(stored, "due", stubborn)
+            stop = asyncio.Event()
+            work = asyncio.create_task(Deletions(env.pool, Receiver().http, URL).run(stop))
+            await asyncio.sleep(0.05)
+            began = time.monotonic()
+            stop.set()
+            await work
+            assert time.monotonic() - began < 0.8  # noqa: PLR2004 - both bounds and some air
+
+    run(body())
+

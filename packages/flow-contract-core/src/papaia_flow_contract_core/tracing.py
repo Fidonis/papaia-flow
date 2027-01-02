@@ -145,6 +145,9 @@ SEND_S = 5.0
 # How long a process that ends may still work for its traces, all in all: it
 # holds up nobody, and flow-control keeps the leadership until it has ended.
 END_S = 3.0
+# By when after the stop everything flow-control sends to the collector has ended: traces,
+# deletions and ratings, which may try once more after it has given up the leadership.
+ALL_ENDED_S = 4.0
 # The collector bounds the parts of a request; 256 spans stay well below.
 MAX_BATCH = 256
 # Bytes of content in a request and in the queue. A span beyond the second
