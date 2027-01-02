@@ -233,6 +233,10 @@ file mirrors the published releases.
   `flow-doctor` accepts a network the core makes for such a pair (label
   `de.fidonis.papaia.link`, internal, isolated, two members) and names the
   driver option a plain `internal: true` network lacks (ADR 0198 addendum).
+- Add-on: the manifest declares the service account `svc-flow-mail` for runs
+  that call an add-on with service-only actions (no realm role, no audience).
+  It needs a kit that lists the name, and a core that carries it, first
+  (ADR 0239).
 - Expressions: `entryLink(link)` takes the address of an entry of an app
   (`<origin>/a/<app>/<page>/<entry>`) apart into `app`, `page` and `entry`
   (ADR 0227). An example workflow gives an order of a Studio app to a

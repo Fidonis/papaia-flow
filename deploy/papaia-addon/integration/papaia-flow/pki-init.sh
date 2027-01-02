@@ -276,6 +276,9 @@ mkdir -p "$PKI/control/idp-notify"
 # without a key file no copy is left and such a run gets no token.
 flow-pki idp-account svc-flow-knowledge --from /knowledge-account/private-key.pem \
     --out "$PKI/control/idp-identities" >/dev/null
+# Key of the service account svc-flow-mail (ADR 0239), copied the same way.
+flow-pki idp-account svc-flow-mail --from /mail-account/private-key.pem \
+    --out "$PKI/control/idp-identities" >/dev/null
 # The audit client certificate of papaia-flow, copied on every start, so a
 # certificate the core issues or replaces takes effect with the next start.
 # Without it Flow starts all the same and keeps its audit rows in the outbox.

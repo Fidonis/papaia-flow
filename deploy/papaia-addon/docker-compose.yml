@@ -169,6 +169,15 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The key folder of the service account svc-flow-mail (ADR 0239),
+      # created by the realm sync like the one above and copied the same way:
+      # a workflow that calls an add-on with service-only actions runs as it.
+      - type: bind
+        source: ${PAPAIA_CONFIG_DIR:?set in .env}/security/service-accounts/svc-flow-mail
+        target: /mail-account
+        read_only: true
+        bind:
+          create_host_path: false
       # The installation key erasure-hmac of the core, copied for the journal
       # service.
       - type: bind
