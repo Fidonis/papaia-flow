@@ -62,6 +62,9 @@ class Setting:
     # Whether the platform catalog can be read right now. ``catalog`` goes on
     # with the last valid state when it cannot; None: nothing to read.
     readable: Callable[[], bool] | None = None
+    # Has the platform catalog read anew if it changed. ``on`` goes by the last
+    # round of flow-control, which is not enough for content that leaves now.
+    look: Callable[[], object] | None = None
 
     def on(self) -> bool:
         return self.kritis or (self.catalog is not None and bool(self.catalog()))
@@ -70,6 +73,8 @@ class Setting:
         """Why one person is not enough for a decision that lasts, such as a
         release of debug (ADR 0241): ``four_eyes``, or ``unreadable`` while nobody
         can say; empty when one person is."""
+        if self.look is not None:
+            self.look()
         if self.on():
             return "four_eyes"
         return "unreadable" if self.readable is not None and not self.readable() else ""

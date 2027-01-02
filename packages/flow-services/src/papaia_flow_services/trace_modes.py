@@ -34,10 +34,11 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 
 from papaia_flow_access.matrix import Action
+from papaia_flow_contract.trace_content import EXCLUDED, HALTED, NO_RELEASE
 from papaia_flow_contract.tracing import MODES, OFF, QUALITY, SEND_S, Mode
 from papaia_flow_engine.interface import RunStart
 from papaia_flow_engine.run_lines import RunLine, RunOrigin, lines
-from papaia_flow_services import governance, trace_debug
+from papaia_flow_services import governance, trace_debug, trace_deletions, trace_notice
 from papaia_flow_services.problems import ApiError
 
 if TYPE_CHECKING:
@@ -149,6 +150,15 @@ async def traced(
     return {run: line for run, line in found.items() if all(map(stands, (line.own, *line.above)))}
 
 
+def _withheld(line: RunLine, *, halted: bool, told: bool) -> str:
+    """Why no content of a run may leave although debug goes on."""
+    if any(origin.erased or origin.restricted for origin in (line.own, *line.above)):
+        return EXCLUDED
+    if halted:
+        return HALTED
+    return "" if told else NO_RELEASE
+
+
 @dataclass
 class TraceModes:
     """The modes as flow-control follows them; only with an OTLP endpoint."""
@@ -156,16 +166,29 @@ class TraceModes:
     pool: asyncpg.Pool
     # Releases on top of ``quality`` (ADR 0241).
     debug: trace_debug.TraceDebug
+    # Whether the platform is halted, read at the moment.
+    halted: Callable[[], bool] = lambda: False
 
     async def of(self, runs: Collection[int]) -> dict[int, Mode]:
-        """The mode of each run that may leave something; the others are missing."""
+        """The mode of each run that may leave something; the others are missing,
+        also one that was erased: its trace is being deleted (ADR 0243)."""
         try:
-            found = await traced(self.pool, runs)
+            lines_of = await traced(self.pool, runs)
+            found = {run: line for run, line in lines_of.items() if not line.own.erased}
             until = await self.debug.standing({run: line.own for run, line in found.items()})
+            # Content also needs that everybody was told (ADR 0242).
+            told = await trace_notice.told(self.pool, list(until)) if until else frozenset()
+            # Read last: a halt of this moment counts.
+            halted = bool(until) and self.halted()
         except Exception as exc:  # noqa: BLE001 - unknown means nothing is sent
             log.warning("trace modes not read: %s", type(exc).__name__)
             return {}
-        return {run: Mode(until.get(run)) for run in found}
+        return {
+            run: Mode(until.get(run), _withheld(line, halted=halted, told=run in told))
+            if run in until
+            else Mode()
+            for run, line in found.items()
+        }
 
     @staticmethod
     async def settled() -> None:
@@ -294,7 +317,12 @@ def _mode(call: Call) -> str:
 
 
 async def _shown(api: FlowApi) -> dict[str, Any]:
-    return {"mode": (await stored(api.access.pool))[INSTALLATION]}
+    waiting = await trace_deletions.waiting(api.access.pool)
+    return {
+        "mode": (await stored(api.access.pool))[INSTALLATION],
+        # Traces of erased runs the collector still has (ADR 0243).
+        **({"open_deletions": waiting} if waiting else {}),
+    }
 
 
 async def get_trace_mode(api: FlowApi, call: Call) -> tuple[int, Any]:

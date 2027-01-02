@@ -32,7 +32,7 @@ import asyncpg
 import httpx
 
 from papaia_flow_access.matrix import Action
-from papaia_flow_contract.tracing import SEND_S, TraceContext
+from papaia_flow_contract.tracing import ALL_ENDED_S, SEND_S, TraceContext
 from papaia_flow_definition.schema import MODEL_TYPES
 from papaia_flow_engine.interface import RunNotFoundError, RunView
 from papaia_flow_interpreter.planner import base_type
@@ -60,8 +60,10 @@ _REFUSED = frozenset({400, 404, 405, 413, 415, 422})
 
 # After the stop, counted from it: asking what may still leave runs beside the last
 # work for the traces (``tracing.END_S``) and ends before it. The last try ends
-# within ``SEND_S``, for which an answer holds, whatever the traces took.
-LAST_ASK_S, LAST_TRY_UNTIL_S, CLOSE_S = 1.0, 4.5, 0.4
+# so that with :data:`CLOSE_S` all of it has ended after ``tracing.ALL_ENDED_S``, which is
+# within ``SEND_S``, for which an answer holds.
+LAST_ASK_S, CLOSE_S = 1.0, 0.3
+LAST_TRY_UNTIL_S = ALL_ENDED_S - CLOSE_S - 0.1
 
 # Whether this rating of a run may leave now; an error: not known, ask later.
 May = Callable[[int, str], Awaitable[bool]]

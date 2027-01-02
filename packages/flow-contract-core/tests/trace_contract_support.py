@@ -33,7 +33,7 @@ def load(name: str) -> Any:
 CONTENT = load("content.json")
 CLASSES: list[str] = CONTENT["data_classes"]
 CONTENT_FIELDS: list[str] = CONTENT["content_fields"]
-SCHEMAS = {name: load(f"{name}.schema.json") for name in ("trace", "rating")}
+SCHEMAS = {name: load(f"{name}.schema.json") for name in ("trace", "rating", "deletion")}
 VALIDATORS = {name: Draft202012Validator(schema) for name, schema in SCHEMAS.items()}
 DEFS = SCHEMAS["trace"]["$defs"]
 ATTRIBUTES: dict[str, Any] = DEFS["attributes"]["properties"]
@@ -336,15 +336,15 @@ async def quality(runs: Collection[int]) -> dict[int, tracing.Mode]:
     return dict.fromkeys(runs, tracing.Mode())
 
 
-def conforming(bodies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def conforming(bodies: list[dict[str, Any]], now: int = 1) -> list[dict[str, Any]]:
     """The spans of all requests by start time, each with its ``service``;
     fails unless every one conforms to the schema and passes the reference
-    rule unchanged."""
+    rule unchanged at ``now`` (Unix seconds; it counts for content only)."""
     out = []
     for body in bodies:
         flat = flatten(body)
         assert violations("trace", flat) == []
-        assert filtered(flat, 1, "internal") == flat
+        assert filtered(flat, now, "internal") == flat
         for resource in flat["resourceSpans"]:
             service = resource["resource"]["attributes"]["service.name"]
             for scope in resource["scopeSpans"]:

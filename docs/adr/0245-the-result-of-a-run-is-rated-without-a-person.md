@@ -54,7 +54,8 @@ before the rating is stored for good.
    switched off. The same holds for one another rating has replaced.
    At the stop of flow-control a request under way is cut off. Asking what may still leave
    runs beside the last work for the traces. The lead is given up, and only then there is
-   one last try. All of it, the traces included, ends within 5 seconds of the stop.
+   one last try. All of it, the traces included, ends within 4 seconds of the stop, and so
+   do the deletions of ADR 0243.
 9. **The console thanks** and never says that the rating was stored.
 10. **The platform halt does not stop it.** A rating starts nothing and holds no content.
 

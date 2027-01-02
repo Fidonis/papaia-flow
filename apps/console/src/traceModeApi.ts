@@ -12,6 +12,8 @@ export interface TraceMode {
   /** The whole installation is off, whatever the workflow says. */
   readonly installationOff: boolean;
   readonly mayChange: boolean;
+  /** Traces of erased runs the collector still has (ADR 0243). */
+  readonly openDeletions: number;
 }
 
 export type ModeSaved = { readonly ok: true; readonly value: TraceMode } | { readonly ok: false; readonly text: string };
@@ -24,7 +26,12 @@ function read(body: Record<string, unknown>): TraceMode | null {
   if (body.mode !== "off" && body.mode !== "quality") {
     return null;
   }
-  return { mode: body.mode, installationOff: body.installation === "off", mayChange: body.may_change !== false };
+  return {
+    mode: body.mode,
+    installationOff: body.installation === "off",
+    mayChange: body.may_change !== false,
+    openDeletions: typeof body.open_deletions === "number" ? body.open_deletions : 0,
+  };
 }
 
 export async function traceMode(lang: Language, workflow?: string, fetcher?: Fetch): Promise<TraceMode | null> {

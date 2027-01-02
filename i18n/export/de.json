@@ -9700,6 +9700,11 @@
     "kind": "text"
   },
   {
+    "key": "console.traces.openDeletions",
+    "text": "Traces gelöschter Läufe, deren Löschung bei der Telemetrie noch nicht abgeschlossen ist: {count}. Flow versucht es weiter.",
+    "kind": "text"
+  },
+  {
     "key": "console.traces.save",
     "text": "Speichern",
     "kind": "text"

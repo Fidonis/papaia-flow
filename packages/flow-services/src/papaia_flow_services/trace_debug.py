@@ -16,8 +16,8 @@ lapses after 7 days. Why it ended is kept; the reason is forgotten 90 days after
 the end. Only runs created after the release belong to it, and the runs of its
 subflows do not.
 
-**Not in use yet**: see :data:`NOTICE_SHOWN`. Spans carry the release, but no
-content.
+**Not in use yet**: see :data:`NOTICE_SHOWN`. Spans carry the release, and those
+of model and tool calls their content (ADR 0242).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Final
 import asyncpg
 
 from papaia_flow_access.matrix import Action
-from papaia_flow_engine.run_lines import RunOrigin
+from papaia_flow_engine.run_lines import RunOrigin, lines
 from papaia_flow_services import four_eyes, governance
 from papaia_flow_services.problems import ApiError
 
@@ -187,6 +187,15 @@ class TraceDebug:
             if release is not None and run.created_at >= release["approved_at"]:
                 out[number] = int(release["expires_at"].timestamp())
         return out
+
+    async def released_at(self, run_id: int) -> dt.datetime | None:
+        """When the release in force for the workflow of ``run_id`` was given."""
+        line = (await lines(self.pool, [run_id])).get(run_id)
+        found: dt.datetime | None = await self.pool.fetchval(
+            "SELECT approved_at FROM flow_api.trace_debug WHERE workflow = $1 AND ended_at IS NULL",
+            line.own.workflow if line is not None else None,
+        )
+        return found
 
     async def settle(self) -> int:
         """Write down what has ended by itself, so that it stays ended whatever

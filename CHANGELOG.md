@@ -36,6 +36,17 @@ file mirrors the published releases.
   the four-eyes setting and ended; it ends by itself after 7 days (ADR 0241). **It
   is locked in this version:** Flow does not yet tell the people who use a
   workflow that debug is on. Until then nothing of it is visible or has an effect.
+- In debug the traces of a workflow hold what went into its model and tool calls and
+  what came out, up to the data class `internal` (ADR 0242). Flow replaces a text by a
+  notice before it is sent when its class is higher or not known. The class is the
+  highest of everything the run has read so far: of the workflow, its trigger, each
+  connection and its subflows. Files, credentials and messages of errors are never
+  sent. Locked with debug until the people who use a workflow are told.
+- When a run is erased, for a person, after its period or by a command, Flow deletes its
+  trace at the telemetry add-on (ADR 0243). This never holds up the erasure; a collector
+  that is away is asked again. Then the run forgets its trace ids. It needs a secret of its
+  own (`FLOW_TRACE_DELETIONS_SECRET_FILE`); *Einstellungen* and the metric
+  `flow_trace_deletions_open` say how many are open.
 - After a restore the traces are off until an administrator switches them on again
   (ADR 0241): the database does not know what was switched off since the backup.
   An installation that never used them does not change.

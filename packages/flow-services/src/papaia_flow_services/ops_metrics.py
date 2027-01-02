@@ -27,7 +27,7 @@ from typing import Any
 import asyncpg
 
 from papaia_flow_contract.metrics import LabelRefusedError, Registry, check_value
-from papaia_flow_engine import ops
+from papaia_flow_engine import ops, trace_deletions
 from papaia_flow_engine.interface import ExecutionLayer
 from papaia_flow_services import dead_letters, platform_audit
 from papaia_flow_services.blocklog import BLOCK_ACTIONS, BlockLog
@@ -189,6 +189,13 @@ class ControlMetrics:
             "flow_audit_outbox_oldest_seconds",
             "Age of the oldest row for the audit of the platform not yet acknowledged.",
         )
+        self.trace_deletions = r.gauge(
+            "flow_trace_deletions_open",
+            "Traces of erased runs not yet deleted for good at the collector (ADR 0243).",
+        )
+        self.trace_deletions_age = r.gauge(
+            "flow_trace_deletions_oldest_seconds", "Age of the oldest of them."
+        )
         r.collector("control", self.collect)
 
     async def collect(self) -> None:
@@ -201,8 +208,14 @@ class ControlMetrics:
             await self._audit_outbox(con)
             await self._notifications(con)
             await self._link_events(con)
+        await self._trace_deletions()
         if self.layer is not None:
             await self._review_rates()
+
+    async def _trace_deletions(self) -> None:
+        found = await trace_deletions.still_open(self.pool)
+        self.trace_deletions.set(found.count)
+        self.trace_deletions_age.set(found.age_s)
 
     async def _audit_outbox(self, con: asyncpg.Connection) -> None:
         """Pending rows of the outbox and the age of the oldest (PLT-19); 0

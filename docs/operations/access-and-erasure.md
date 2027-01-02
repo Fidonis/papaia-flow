@@ -81,6 +81,9 @@ You can repeat the command as often as you like. Once nothing is left to do, pap
 - their unsaved drafts
 - their requests for workflows
 - their name and their reason at requests for debug of traces
+- the traces of these runs at the telemetry add-on. Flow sends the deletion in the background and tries again
+  while the add-on is away; *Einstellungen > Telemetrie* says how many are open. It needs the secret
+  `PAPAIA_FLOW_DELETIONS_SECRET`
 - what workflows keep between runs under their id or a value of `--identifier`
 - user name and display name in the directory. The id stays there, so that an old sign-in stays locked. The same
   happens by itself when an account is deleted at the identity provider, with the second reconciliation after that.

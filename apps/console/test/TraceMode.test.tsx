@@ -55,6 +55,14 @@ describe("the mode of the traces", () => {
     expect(screen.queryByRole("button", { name: "Speichern" })).toBeNull();
   });
 
+  it("TEL-08 says how many deletions are open, and nothing without one", async () => {
+    await shown(api({ mode: "quality", open_deletions: 3 }));
+    expect(screen.getByText(/noch nicht abgeschlossen ist: 3\./)).toBeTruthy();
+    cleanup();
+    await shown(api({ mode: "quality" }));
+    expect(screen.queryByText(/noch nicht abgeschlossen/)).toBeNull();
+  });
+
   it("explains on demand and repeats why it was refused", async () => {
     await shown(api({ mode: "quality" }, true));
     const help = screen.getByRole("button", { name: "Hilfe zu „Modus“" });

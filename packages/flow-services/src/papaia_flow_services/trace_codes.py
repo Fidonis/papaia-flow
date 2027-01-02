@@ -131,6 +131,23 @@ def _error(code: object, *classes: object) -> tuple[str, bool]:
     return listed or next((c for c in named if c), OTHER), refused
 
 
+def listed(word: str) -> bool:
+    """Whether ``word`` is a class or a code from a list, and so no word of a
+    provider."""
+    return bool(_named(word, CLASSES) or _named(word, catalogue("en")))
+
+
+def words_of(error: Any) -> dict[str, str]:
+    """Class and code of the error of a step, from the lists alone."""
+    outer = error if isinstance(error, Mapping) else {}
+    detail = outer.get("detail")
+    inner = detail if isinstance(detail, Mapping) else {}
+    code = next((c for c in (inner.get("code"), outer.get("code")) if c), None)
+    named = _named(inner.get("class"), CLASSES) or _named(outer.get("class"), CLASSES)
+    out = {"class": named or OTHER}
+    return {**out, "code": str(code)} if _named(code, catalogue("en")) else out
+
+
 def of_step(outcome: str, output: Any, *, halted: bool = False) -> tuple[str, str]:
     """Of an attempt of a step, a model call or a tool call. ``halted``: the
     halt of the platform ended it."""

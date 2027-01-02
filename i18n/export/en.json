@@ -9700,6 +9700,11 @@
     "kind": "text"
   },
   {
+    "key": "console.traces.openDeletions",
+    "text": "Traces of erased runs whose deletion at the telemetry is not complete yet: {count}. Flow keeps trying.",
+    "kind": "text"
+  },
+  {
     "key": "console.traces.save",
     "text": "Save",
     "kind": "text"

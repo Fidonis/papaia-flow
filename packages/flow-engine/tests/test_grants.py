@@ -7,6 +7,7 @@ import pytest
 from engine_support import dsn, engine, plan, run  # noqa: F401 - fixture
 
 from papaia_flow_engine import pool as engine_pool
+from papaia_flow_engine import trace_deletions
 from papaia_flow_engine.grants import run_read_grants
 from papaia_flow_engine.pg import PgExecutionLayer
 from papaia_flow_engine.run_lines import lines
@@ -34,6 +35,7 @@ def test_reader_role_reads_runs_and_writes_nothing(dsn: str) -> None:  # noqa: F
                 assert [r.run_id for r in await view.runs()] == [run_id]
                 assert await view.journal(run_id) is not None
                 assert await view.audit(run_id) == []
+                assert await trace_deletions.count_open(reader) == 0
                 with pytest.raises(asyncpg.InsufficientPrivilegeError):
                     await view.cancel(run_id, actor="x", reason="y")
                 # The state towards debug (ADR 0246): read, and never written.
@@ -51,6 +53,8 @@ def test_reader_role_reads_runs_and_writes_nothing(dsn: str) -> None:  # noqa: F
                         "SELECT * FROM flow_exec.attempt_marks",
                         "SELECT * FROM flow_exec.leadership",
                         "SELECT * FROM flow_exec.transitions",
+                        "SELECT * FROM flow_exec.trace_deletions",
+                        "SELECT flow_exec.forget_trace(repeat('0', 32))",
                     ):
                         with pytest.raises(asyncpg.InsufficientPrivilegeError):
                             await con.execute(forbidden)

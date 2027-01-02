@@ -20,6 +20,10 @@ superseded_by: null
 > Amended by ADR 0240 on 2027-01-01: a run can be switched off, and the
 > worker sends the span of a provider's action, so providers hold no secret.
 
+> Amended by ADR 0242 on 2027-01-01: in debug, calls hold content.
+>
+> Amended by ADR 0243 on 2027-01-01: an erased run forgets its trace.
+
 ## Context
 
 Flow could send spans of its HTTP requests, steps and provider actions. They

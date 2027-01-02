@@ -84,6 +84,9 @@ Sie können den Befehl beliebig oft wiederholen. Steht nichts mehr unter „Das 
 - ihre ungespeicherten Entwürfe
 - ihre Anfragen nach Abläufen
 - ihr Name und ihre Begründung an Anfragen nach Debug der Telemetrie
+- die Traces dieser Läufe im Telemetrie-Add-on. Flow meldet die Löschung im Hintergrund und versucht es erneut,
+  solange das Add-on nicht erreichbar ist; *Einstellungen > Telemetrie* zeigt, wie viele noch offen sind. Dafür ist das
+  Geheimnis `PAPAIA_FLOW_DELETIONS_SECRET` nötig
 - was Abläufe sich unter ihrer Kennung oder einem Wert aus `--identifier` von Lauf zu Lauf merken
 - Benutzername und Anzeigename im Verzeichnis. Die Kennung bleibt dort, damit eine alte Anmeldung gesperrt bleibt.
   Dasselbe geschieht von selbst, wenn ein Konto im Anmeldedienst gelöscht ist, mit dem zweiten Abgleich danach.

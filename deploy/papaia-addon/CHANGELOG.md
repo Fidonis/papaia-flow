@@ -32,6 +32,9 @@ All notable changes to the papaia Flow add-on bundle.
   them on again under *Einstellungen* (ADR 0241).
 - New: `PAPAIA_FLOW_RATINGS_SECRET`, the secret of Flow for ratings at the telemetry
   add-on (ADR 0245). Empty, as it is at first, results of runs cannot be rated.
+- New: `PAPAIA_FLOW_DELETIONS_SECRET`, the secret of Flow for deletions at the telemetry
+  add-on (ADR 0243). Set it where you set a collector: while it is empty, the traces of
+  erased runs stay there until their own period ends.
 - `provider-link` may use 512 MiB of memory (before: 256 MiB): it holds a file
   of the run while it hands it to an action (ADR 0228).
 
