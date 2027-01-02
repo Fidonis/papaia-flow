@@ -101,6 +101,9 @@ _REAUTH_ERRORS = frozenset({"invalid_grant", "invalid_token"})
 # longer accepts the account (locked, disabled or deleted). Its runs halt
 # with identity_revoked and never act as another identity (FLO-28-A5).
 _LOCKED_ERRORS = frozenset({"invalid_client", "unauthorized_client", "invalid_grant"})
+# Keycloak's answer to a renewal when it holds no consent of the person for a
+# scope, for example because the client began to ask for it after the grant.
+_NO_CONSENT = "Client no longer has requested consent from user"
 _HTTP_BAD = 400
 
 
@@ -251,6 +254,17 @@ def _scope(audience: str, platform: bool) -> str:
 
 def _forbidden(claims: dict[str, Any], mapping: ClaimMapping = DEFAULT_MAPPING) -> bool:
     return mapping.administrative(claims)
+
+
+def _session_over(body: object) -> bool:
+    """Whether the refusal of a renewal says that the offline session ended:
+    only then is the delegation over."""
+    if not isinstance(body, dict):
+        return False
+    error = body.get("error")
+    return error == "invalid_grant" or (
+        error == "invalid_scope" and body.get("error_description") == _NO_CONSENT
+    )
 
 
 @dataclass
@@ -414,12 +428,15 @@ class KeycloakExchange:
             raise DelegationError("unavailable", str(answer.status_code))
         try:
             body = answer.json()
-        except json.JSONDecodeError as exc:
-            raise DelegationError("unavailable", "no JSON") from exc
+        except ValueError as exc:  # also a page in another encoding
+            raise DelegationError("unavailable", f"{answer.status_code}, no JSON") from exc
         if answer.status_code >= _HTTP_BAD:
             error = str(body.get("error", "")) if isinstance(body, dict) else ""
-            # invalid_grant: the offline session ended at the IdP.
-            raise DelegationError("reauth", error[:64])
+            if _session_over(body):
+                raise DelegationError("reauth", error[:64])
+            # A wrong client key, too many requests or a proxy in between say
+            # nothing about the session: the delegation is kept.
+            raise DelegationError("unavailable", f"{answer.status_code} {error[:64]}".strip())
         access = body.get("access_token") if isinstance(body, dict) else None
         renewal = body.get("refresh_token") if isinstance(body, dict) else None
         if not isinstance(access, str) or not isinstance(renewal, str):

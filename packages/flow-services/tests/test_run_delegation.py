@@ -166,6 +166,45 @@ def test_an_ended_offline_session_needs_a_new_sign_in_and_a_failing_idp_is_unava
     assert caught.value.reason == "unavailable"
 
 
+_NO_CONSENT = {
+    "error": "invalid_scope",
+    "error_description": "Client no longer has requested consent from user",
+}
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "reason"),
+    [
+        (400, {"error": "invalid_grant"}, "reauth"),
+        (400, _NO_CONSENT, "reauth"),
+        (400, {"error": "invalid_scope", "error_description": "Invalid scopes: x"}, "unavailable"),
+        (401, {"error": "invalid_client"}, "unavailable"),
+        (400, {"error": "unauthorized_client"}, "unavailable"),
+        (429, {"error": "slow_down"}, "unavailable"),
+        (404, {"message": "no route"}, "unavailable"),
+        (403, ["invalid_grant"], "unavailable"),
+    ],
+)
+def test_only_an_ended_session_ends_the_delegation(status: int, body: Any, reason: str) -> None:
+    """Any other refusal is an error of the moment at the identity provider."""
+    idp = FakeIdp()
+    idp.answer = (status, body)
+    with pytest.raises(DelegationError) as caught:
+        asyncio.run(_exchange(idp).renew(OFFLINE, subject=ANNA))
+    assert caught.value.reason == reason
+
+
+def test_a_page_of_a_proxy_ends_no_delegation() -> None:
+    exchange = _exchange(FakeIdp())
+    page = "<h1>Zugriff verweigert, bitte später</h1>".encode("latin-1")
+    exchange.http = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _request: httpx.Response(403, content=page))
+    )
+    with pytest.raises(DelegationError) as caught:
+        asyncio.run(exchange.renew(OFFLINE, subject=ANNA))
+    assert caught.value.reason == "unavailable"
+
+
 def test_revocation_goes_to_the_revocation_endpoint_rfc_7009() -> None:
     idp = FakeIdp()
     seen: list[str] = []

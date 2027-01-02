@@ -26,6 +26,7 @@ from test_oidc import token
 
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_engine.interface import InvalidTransitionError, StepPlan
+from papaia_flow_services import run_delegation
 from papaia_flow_services.commands import LocalControl
 from papaia_flow_services.control import owner_ready
 from papaia_flow_services.delegation_page import (
@@ -326,7 +327,10 @@ def test_many_starts_renew_once_in_twelve_hours(dsn: str) -> None:  # noqa: F811
             assert idp.renewals == 0  # the grant was a use
             clock.now += dt.timedelta(hours=1)
             # A used offline token is refused by the IdP: of ten at once only one renews.
-            found = await asyncio.gather(*(store.started(ANNA, renewer=idp) for _ in range(10)))
+            twin = dataclasses.replace(store)  # as a second process
+            found = await asyncio.gather(
+                *(s.started(ANNA, renewer=idp) for s in (store, twin) for _ in range(5))
+            )
             assert all(found)
             assert idp.seen == [OFFLINE]
             # A step redeems each time, and its use counts for the starts after it.
@@ -339,28 +343,161 @@ def test_many_starts_renew_once_in_twelve_hours(dsn: str) -> None:  # noqa: F811
     run(body())
 
 
-def test_an_idp_that_refuses_ends_it_and_one_that_is_silent_stops_no_start(
-    dsn: str,  # noqa: F811
-) -> None:
-    class Silent(Idp):
-        async def renew(self, refresh_token: str, *, subject: str) -> Renewed:
-            raise DelegationError("unavailable", "ConnectError")
+class Failing(Idp):
+    """The IdP of now: refuses, does not answer, or answers after a while."""
 
+    def __init__(self, reason: str = "", wait_s: float = 0.0) -> None:
+        super().__init__()
+        self.reason, self.wait_s = reason, wait_s
+        self.asked = 0
+
+    async def renew(self, refresh_token: str, *, subject: str) -> Renewed:
+        self.asked += 1
+        await asyncio.sleep(self.wait_s)
+        if self.reason:
+            raise DelegationError(self.reason, "of the moment")
+        return await super().renew(refresh_token, subject=subject)
+
+
+def test_an_error_of_the_moment_at_the_idp_stops_no_start(dsn: str) -> None:  # noqa: F811
     async def body() -> None:
         async with rig(dsn) as (_r, store, clock):
             granted = await store.grant(ANNA, OFFLINE, auth_time=_fresh())
             clock.now += dt.timedelta(days=1)
-            found = await store.started(ANNA, renewer=Silent())
-            assert found is not None and found.last_redeemed_at is None
-            assert found.idle_expires_at == granted.idle_expires_at
-            idp = Idp()
-            assert await store.started(ANNA, renewer=idp)  # the next start tries again
+            silent, idp = Failing("unavailable"), Idp()
+            assert await _start(store, silent) == 1
+            (row,) = await store.of_person(ANNA)
+            assert (row.state, row.last_redeemed_at) == ("active", None)
+            assert row.idle_expires_at == granted.idle_expires_at
+            # No start asks again for a minute; then the next one does.
+            clock.now += dt.timedelta(seconds=59)
+            assert await _start(store, silent) == 1
+            assert silent.asked == 1
+            clock.now += dt.timedelta(seconds=1)
+            assert await _start(store, idp) == 1
             assert idp.seen == [OFFLINE]
+
+    run(body())
+
+
+def test_an_idp_that_ended_the_session_ends_the_delegation(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            await store.grant(ANNA, OFFLINE, auth_time=_fresh())
             clock.now += dt.timedelta(days=1)
-            idp.refuse = True
-            assert await store.started(ANNA, renewer=idp) is None
+            with pytest.raises(ApiError) as caught:
+                await _start(store, Failing("reauth"))
+            assert caught.value.code == "FLOW-DELEGATION-REQUIRED"
             (row,) = await store.of_person(ANNA)
             assert (row.state, row.reason) == ("expired", "idp_refused")
+
+            # Granted anew right after the refusal: the start goes on with it.
+            await store.grant(ANNA, OFFLINE, auth_time=clock.now.timestamp() - 10)
+            clock.now += dt.timedelta(days=1)
+            refused = store._renew_for_start
+
+            async def then_granted(*args: Any) -> None:
+                await refused(*args)
+                new = "offline-material-of-anna.second"
+                await store.grant(ANNA, new, auth_time=clock.now.timestamp() - 10)
+
+            patched: Any = store
+            patched._renew_for_start = then_granted
+            assert await _start(store, Failing("reauth")) == 1
+
+    run(body())
+
+
+@pytest.mark.parametrize("persons", [1, 20])
+def test_starts_go_on_while_the_idp_hangs(dsn: str, persons: int) -> None:  # noqa: F811
+    """Twenty starts at once: none waits for more than one answer of the IdP, and
+    a person can end the delegation meanwhile."""
+    hangs_s = 1.0
+
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            names = [f"P-{n}" for n in range(persons)]
+            for name in (*names, "P-other"):
+                await store.grant(name, OFFLINE, auth_time=_fresh())
+            clock.now += dt.timedelta(days=1)
+            idp = Failing("unavailable", wait_s=hangs_s)
+            began: list[float] = []
+            t0 = time.monotonic()
+
+            async def start(name: str) -> None:
+                assert await store.started(name, renewer=idp) is not None
+                began.append(time.monotonic() - t0)
+
+            starts = [asyncio.create_task(start(names[n % persons])) for n in range(20)]
+            await asyncio.sleep(0.2)
+            async with asyncio.timeout(hangs_s / 2):
+                assert len(await store.revoke_person("P-other", by="P-other", reason="person")) == 1
+            await asyncio.gather(*starts)
+            # Few ask, the others go on at once.
+            assert idp.asked == min(persons, run_delegation.START_RENEWALS)
+            assert max(began) < hangs_s * 1.8
+            assert len([b for b in began if b < hangs_s / 2]) == 20 - idp.asked
+            # And for a minute nobody waits again.
+            t0 = time.monotonic()
+            await asyncio.gather(*(start(name) for name in names))
+            assert time.monotonic() - t0 < hangs_s / 2
+
+    run(body())
+
+
+def test_a_renewal_is_written_down_when_its_start_is_broken_off(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            clock.now += dt.timedelta(days=1)
+            idp = Failing(wait_s=0.2)
+            for broken_off in (
+                store.started(ANNA, renewer=idp),
+                store.redeem(ANNA, renewer=idp, audience="notes-mcp"),
+            ):
+                with pytest.raises(TimeoutError):
+                    async with asyncio.timeout(0.05):
+                        await broken_off
+                await asyncio.sleep(0.4)
+            (row,) = await store.of_person(ANNA)
+            assert row.redemptions == 2  # noqa: PLR2004
+            clock.now += dt.timedelta(days=1)
+            assert await _start(store, idp) == 1
+            assert idp.seen[-1] == "offline-material-of-anna.renewal-2"
+
+    run(body())
+
+
+def test_a_renewal_whose_answer_was_lost_needs_a_new_grant(dsn: str) -> None:  # noqa: F811
+    """What is left: the IdP took the old offline token and its answer never came."""
+
+    class Rotating(Idp):
+        lose = True
+        used: set[str] = set()  # noqa: RUF012 - one IdP
+
+        async def renew(self, refresh_token: str, *, subject: str) -> Renewed:
+            if refresh_token in self.used:
+                raise DelegationError("reauth", "invalid_grant")
+            self.used.add(refresh_token)
+            if self.lose:
+                raise DelegationError("unavailable", "ReadTimeout")
+            return await super().renew(refresh_token, subject=subject)
+
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            idp = Rotating()
+            await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            clock.now += dt.timedelta(days=1)
+            assert await _start(store, idp) == 1
+            idp.lose = False
+            clock.now += dt.timedelta(minutes=2)
+            with pytest.raises(ApiError) as caught:
+                await _start(store, idp)
+            assert caught.value.code == "FLOW-DELEGATION-REQUIRED"
+            new = "offline-material-of-anna.second"
+            await store.grant(ANNA, new, auth_time=clock.now.timestamp() - 10)
+            clock.now += dt.timedelta(days=1)
+            assert await _start(store, idp) == 1
 
     run(body())
 

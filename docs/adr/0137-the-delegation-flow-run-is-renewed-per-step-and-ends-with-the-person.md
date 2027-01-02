@@ -170,13 +170,27 @@ delegation is valid as long as the person uses workflows (ADR 0139).
    The entry is `run_delegation.redeemed` with the audience `flow-engine`.
 3. **At most every 12 hours.** A later use, by a start or a step, makes the
    renewal unnecessary. 12 hours are less than the shortest idle time, one day.
-4. **Refusals.** An IdP that refuses ends the delegation (`idp_refused`), and the
-   start is refused with 409 `FLOW-DELEGATION-REQUIRED`. Before, such a run
-   started and failed at its first step that needed a token, or never noticed.
-   An IdP that does not answer stops no start; the next one tries again.
-5. **No use:** a start without the person. A schedule or an event of a workflow in
+4. **Refusals.** Only an IdP that says the offline session is over
+   (`invalid_grant`, or that it holds no consent of the person) ends the delegation
+   (`idp_refused`), for a start and for a step; the start is refused with 409
+   `FLOW-DELEGATION-REQUIRED`. Before, such a run started and failed at its first
+   step that needed a token, or never noticed. Every other error is one of the
+   moment, also a wrong client key or too many requests: the delegation stays, the
+   start goes on, a step is tried again. Before, every refusal in JSON with a
+   status from 400 to 499 ended the delegation.
+5. **An IdP that hangs holds no start up for long.** At most two starts renew at
+   a time, and none waits for a renewal of somebody else: the others go on with
+   the delegation as it is. After no answer no start asks for 60 seconds.
+6. **A renewal runs to its end** when its caller is broken off: the IdP takes an
+   offline token once, so the new one has to be written down. What is left: the
+   IdP renews and its answer is lost on the way, or flow-control is restarted in
+   that moment. Then the next renewal is refused, and the person grants the
+   delegation again.
+7. **A start by a module with the person's token counts as well;** Flow cannot tell
+   whether the person is there. The maximum age bounds it.
+8. **No use:** a start without the person. A schedule or an event of a workflow in
    mode `owner` would keep a forgotten delegation alive. Steps of such runs that
-   redeem count as before.
+   redeem count as before. The grant page says that such a start does not count.
 
 What the idle end protects stays: a delegation nobody uses ends after the same
 days. What ends one in use is the maximum age, which a use never moves, and every
