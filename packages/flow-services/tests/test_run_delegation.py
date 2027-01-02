@@ -309,7 +309,12 @@ class _Vault:
 class _Store:
     def __init__(self, active: bool) -> None:
         self.has = active
+        self.used: list[str] = []
         self.bound: list[tuple[int, str, str]] = []
+
+    async def started(self, sub: str, *, renewer: Any) -> Any:
+        self.used.append(sub)
+        return await self.active(sub)
 
     async def active(self, sub: str) -> Any:
         return object() if self.has else None
@@ -318,8 +323,11 @@ class _Store:
         self.bound.append((run_id, sub, sid))
 
 
-def _control(store: _Store) -> Any:
-    return types.SimpleNamespace(delegations=store, _vault=_Vault)
+def _control(store: _Store, renewer: Any = None) -> Any:
+    control: Any = object.__new__(commands.LocalControl)
+    control.delegations, control.delegation_renewer = store, renewer
+    control._vault = _Vault
+    return control
 
 
 def test_a_person_run_without_a_delegation_does_not_start() -> None:
@@ -345,6 +353,26 @@ def test_a_person_run_records_the_session_it_was_started_from() -> None:
     run_id = asyncio.run(commands.LocalControl._start_delegated(_control(store), "t", ANNA, begin))
     assert run_id == 42  # noqa: PLR2004
     assert store.bound == [(42, ANNA, "sess-1")]
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_the_start_of_a_person_run_is_a_use_of_the_delegation(active: bool) -> None:
+    """Whatever its steps do (addendum to ADR 0137)."""
+    store, started = _Store(active), []
+
+    async def begin() -> int:
+        assert store.used == [ANNA]  # an ended delegation is found before the run exists
+        started.append(1)
+        return 7
+
+    begun = commands.LocalControl._start_delegated(_control(store, object()), "t", ANNA, begin)
+    if active:
+        assert asyncio.run(begun) == 7  # noqa: PLR2004
+    else:
+        with pytest.raises(ApiError) as caught:
+            asyncio.run(begun)
+        assert caught.value.code == "FLOW-DELEGATION-REQUIRED"
+    assert (store.used, started) == ([ANNA], [1] if active else [])
 
 
 def test_renewed_hides_both_tokens() -> None:

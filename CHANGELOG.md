@@ -247,6 +247,12 @@ file mirrors the published releases.
 
 ### Fixed
 
+- A start a person makes is a use of their delegation `flow.run`, whatever the
+  steps of the workflow do (addendum to ADR 0137). Before, only a step that asks
+  for a token of the person counted: with other workflows the delegation ended
+  after `FLOW_DELEGATION_IDLE_DAYS` (90 days, 7 under `kritis`) although the
+  person started runs every day, and then no run started any more. The maximum
+  age is unchanged, and a schedule or an event of an owner is no use.
 - The smoke accepts its check identities when the token carries no user name, as
   the tokens of the platform do. Flow then takes the name from its directory of
   persons by the person's id, also for the session of the console; before,

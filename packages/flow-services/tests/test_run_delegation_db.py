@@ -11,6 +11,7 @@ import dataclasses
 import datetime as dt
 import json
 import time
+import types
 import urllib.parse
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -25,6 +26,8 @@ from test_oidc import token
 
 from papaia_flow_engine import pool as engine_pool
 from papaia_flow_engine.interface import InvalidTransitionError, StepPlan
+from papaia_flow_services.commands import LocalControl
+from papaia_flow_services.control import owner_ready
 from papaia_flow_services.delegation_page import (
     CALLBACK_PATH,
     PATH,
@@ -33,6 +36,7 @@ from papaia_flow_services.delegation_page import (
     SignedIn,
 )
 from papaia_flow_services.directory import Directory, Person
+from papaia_flow_services.problems import ApiError
 from papaia_flow_services.run_delegation import (
     DelegationError,
     DelegationVault,
@@ -247,6 +251,133 @@ def test_expiry_and_an_idp_refusal_end_the_delegation_without_material(dsn: str)
                 )
                 == 0
             )
+
+    run(body())
+
+
+async def _start(store: RunDelegations, idp: Idp) -> int:
+    """Anna starts a run with her token, by the command of flow-control."""
+
+    class Vault:
+        async def check(self, _token: str, _person: str) -> Any:
+            return types.SimpleNamespace(sid=None)
+
+    async def begin() -> int:
+        return 1
+
+    control: Any = object.__new__(LocalControl)
+    control.delegations, control.delegation_renewer = store, idp
+    control._vault = Vault
+    return int(await control._start_delegated("t", ANNA, begin))
+
+
+@pytest.mark.parametrize("limits", [Limits(), Limits(7, 30)])
+def test_starts_alone_keep_the_delegation_until_its_maximum_age(
+    dsn: str,  # noqa: F811
+    limits: Limits,
+) -> None:
+    """Workflows whose steps never ask for a token of the person: she starts
+    one every day, and no step redeems the delegation."""
+
+    async def body() -> None:
+        async with rig(dsn, limits) as (r, store, clock):
+            idp = Idp()
+            granted = await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            for day in range(1, limits.max_days):
+                clock.now = granted.granted_at + dt.timedelta(days=day)
+                assert await _start(store, idp) == 1, f"ended on day {day}"
+                (found,) = await store.of_person(ANNA)
+                assert found.last_redeemed_at == clock.now
+                assert found.idle_expires_at == min(
+                    clock.now + dt.timedelta(days=limits.idle_days), granted.max_expires_at
+                )
+                # The offline session at the IdP has an idle time too.
+                assert idp.renewals == day
+            clock.now = granted.max_expires_at
+            with pytest.raises(ApiError) as caught:
+                await _start(store, idp)
+            assert caught.value.code == "FLOW-DELEGATION-REQUIRED"
+            assert idp.renewals == limits.max_days - 1
+            assert "offline-material" not in await _dump(r.env)
+
+    run(body())
+
+
+def test_a_forgotten_delegation_still_ends_and_no_start_revives_it(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            idp = Idp()
+            granted = await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            clock.now = granted.idle_expires_at
+            assert await store.started(ANNA, renewer=idp) is None
+            assert idp.seen == []
+            assert await store.started("P-cem", renewer=idp) is None
+
+    run(body())
+
+
+def test_many_starts_renew_once_in_twelve_hours(dsn: str) -> None:  # noqa: F811
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            idp = Idp()
+            await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            clock.now += dt.timedelta(hours=11)
+            assert await store.started(ANNA, renewer=idp)
+            assert idp.renewals == 0  # the grant was a use
+            clock.now += dt.timedelta(hours=1)
+            # A used offline token is refused by the IdP: of ten at once only one renews.
+            found = await asyncio.gather(*(store.started(ANNA, renewer=idp) for _ in range(10)))
+            assert all(found)
+            assert idp.seen == [OFFLINE]
+            # A step redeems each time, and its use counts for the starts after it.
+            clock.now += dt.timedelta(hours=11)
+            await store.redeem(ANNA, renewer=idp, audience="notes-mcp")
+            clock.now += dt.timedelta(hours=11)
+            assert await store.started(ANNA, renewer=idp)
+            assert idp.renewals == 2  # noqa: PLR2004
+
+    run(body())
+
+
+def test_an_idp_that_refuses_ends_it_and_one_that_is_silent_stops_no_start(
+    dsn: str,  # noqa: F811
+) -> None:
+    class Silent(Idp):
+        async def renew(self, refresh_token: str, *, subject: str) -> Renewed:
+            raise DelegationError("unavailable", "ConnectError")
+
+    async def body() -> None:
+        async with rig(dsn) as (_r, store, clock):
+            granted = await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            clock.now += dt.timedelta(days=1)
+            found = await store.started(ANNA, renewer=Silent())
+            assert found is not None and found.last_redeemed_at is None
+            assert found.idle_expires_at == granted.idle_expires_at
+            idp = Idp()
+            assert await store.started(ANNA, renewer=idp)  # the next start tries again
+            assert idp.seen == [OFFLINE]
+            clock.now += dt.timedelta(days=1)
+            idp.refuse = True
+            assert await store.started(ANNA, renewer=idp) is None
+            (row,) = await store.of_person(ANNA)
+            assert (row.state, row.reason) == ("expired", "idp_refused")
+
+    run(body())
+
+
+def test_a_start_without_the_person_is_no_use(dsn: str) -> None:  # noqa: F811
+    """A schedule or an event of a workflow in mode 'owner' asks only whether
+    there is a delegation: it keeps no forgotten one alive."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, store, clock):
+            granted = await store.grant(ANNA, OFFLINE, auth_time=_fresh())
+            clock.now += dt.timedelta(days=89)
+            outbox: Any = None
+            assert await owner_ready(r.env.pool, store, outbox, ANNA, "w")
+            (row,) = await store.of_person(ANNA)
+            assert row.last_redeemed_at is None
+            assert row.idle_expires_at == granted.idle_expires_at
 
     run(body())
 
