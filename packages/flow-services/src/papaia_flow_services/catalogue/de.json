@@ -1336,8 +1336,8 @@
  },
  "FLOW-LINK-PERSON-ONLY": {
   "text": "Dieser Schritt aus dem Plattformkatalog läuft nur als Person.",
-  "cause": "Der Schritt ruft eine Schnittstelle eines anderen Moduls über REST auf. Ein solcher Aufruf trägt immer das Token der Person, für die der Lauf handelt, nie ein Dienstkonto; hier handelt der Lauf als Dienst-Identität, oder das Modul bietet die Operation nur Dienst-Identitäten an. Es wurde nichts gesendet.",
-  "next": "Den Ablauf als die Person laufen lassen, die ihn startet, oder als seine Besitzerin (run_as caller oder owner), oder den Schritt in den Abschnitt der Person legen."
+  "cause": "Der Schritt ruft eine Schnittstelle eines anderen Moduls über REST auf. Ein solcher Aufruf trägt das Token der Person, für die der Lauf handelt. Ein Dienstkonto ruft ihn nur auf, wenn das Modul ausschließlich Dienst-Identitäten anbietet, eine Audience nennt, dieses Konto unter den zugelassenen Aufrufern führt und der Schritt in einem Lauf als dieses Konto handelt; ein Testlauf tut das nie. Hier handelt der Lauf als Dienst-Identität, die das nicht erfüllt, oder das Modul bietet auch Personen an. Es wurde nichts gesendet.",
+  "next": "Den Ablauf als die Person laufen lassen, die ihn startet, oder als seine Besitzerin (run_as caller oder owner), oder den Schritt in den Abschnitt der Person legen. Bei einem Modul mit reinen Dienstoperationen den Betrieb bitten, die Kopplung des Kontos mit dem Modul zu bestätigen; ein Testlauf kann sie nicht aufrufen."
  },
  "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
   "text": "Die Entscheidung nennt nicht das interne Ziel des Vorschlags.",

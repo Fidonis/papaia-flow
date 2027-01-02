@@ -698,14 +698,14 @@ class LocalControl:
             raise _error(exc.code, exc.reason) from exc
         except (TypeError, ValueError) as exc:
             raise _error("FLOW-API-INVALID-REQUEST", str(exc)) from exc
-        if start.identity is None:
-            # No run without a named identity (FL-14, D-06), checked here
-            # as well as in the execution layer.
-            raise _error(MISSING, "no run identity")
         # Only what flow-control finds out itself counts (ADR 0246).
         start = dataclasses.replace(
             start, told_at=await self.notices.told_at(start.deployment_digest, _shown(args))
         )
+        if start.identity is None:
+            # No run without a named identity (FL-14, D-06), checked here
+            # as well as in the execution layer.
+            raise _error(MISSING, "no run identity")
         await self._refuse_stopped()
         if start.run_mode == "caller":
             # The person's token opens the section (SE-39 b, ADR 0055); it is

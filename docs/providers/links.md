@@ -75,6 +75,13 @@ Rules a declaration must meet, or it has no effect and Flow records
   [data_class]`, a field Flow fills with the class of the run; a section
   uses `base_url` (see "REST operations of the catalog" in
   docs/operations/links.md).
+- `audience` on an action with `identity: service` is valid only with `via:
+  rest` and `server` (a REST operation of the platform catalog whose entry
+  offers service identities only, ADR 0239): the bridge then sends the run
+  token of the service account for that audience, never a secret, and never
+  over `http://`. Such an action asks for no connection secret. Only the
+  derivation from the platform catalog may declare it: an add-on's own `flow:`
+  section with it is no link (`link.invalid`, reason `run_token`).
 - A string field of `input_schema` with `contentEncoding: base64` also takes a
   file of the run; the bridge fills it with the content. Its `maxLength`
   bounds the file (see "Files in an action" in docs/operations/links.md).

@@ -507,10 +507,9 @@ def test_tel_07_the_stop_does_not_wait_for_a_database_that_hangs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def stubborn(*_args: Any) -> Any:
-        while True:
-            with contextlib.suppress(asyncio.CancelledError):
-                await asyncio.sleep(1)
-                return None
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.sleep(3600)
+        await asyncio.sleep(1)  # the driver waits for the server before it gives up
 
     async def body() -> None:
         async with engine(dsn) as env:
@@ -524,4 +523,3 @@ def test_tel_07_the_stop_does_not_wait_for_a_database_that_hangs(
             assert time.monotonic() - began < 0.8  # noqa: PLR2004 - both bounds and some air
 
     run(body())
-

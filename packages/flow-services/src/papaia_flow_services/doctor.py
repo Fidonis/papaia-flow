@@ -101,6 +101,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -140,6 +141,15 @@ BRIDGE_NAME = "com.docker.network.bridge.name"
 # (provider, role of the other members). A provider an add-on brings has none
 # of these; the label of its second network is its own name (ADR 0229).
 NETWORK_LABEL = "de.fidonis.flow.network"
+# The network the core makes for one pair of this module and an installed
+# add-on whose service the link bridge calls (ADR 0198, amendment): label
+# value ``<module>:<add-on>``, internal, exactly two members, the bridge and
+# the service of the add-on.
+LINK_LABEL = "de.fidonis.papaia.link"
+LINK_PAIR = re.compile(r"[a-z0-9][a-z0-9_.-]{0,62}:[a-z0-9][a-z0-9_.-]{0,62}")
+# The driver option a network of a provider needs besides ``internal``: the
+# Docker host gets no address on it. ``internal: true`` alone leaves it unset.
+ISOLATED_OPTION = "com.docker.network.bridge.gateway_mode_ipv4"
 SECOND_NETWORKS = {
     # The relay of notifications inside the installation (ADR 0120).
     "notice": ("http", "notice-relay"),
@@ -234,6 +244,72 @@ def _second_networks(provider: str, networks: list[dict[str, Any]], addon: bool)
     return out
 
 
+def _link_pairs(networks: list[dict[str, Any]]) -> dict[str, str]:
+    """Networks of ``networks`` that carry the label :data:`LINK_LABEL`, with
+    its value. They are the core's, made for one add-on each."""
+    return {
+        n["Name"]: str((n.get("Labels") or {})[LINK_LABEL])
+        for n in networks
+        if LINK_LABEL in (n.get("Labels") or {})
+    }
+
+
+def _named(addon: str, value: str) -> bool:
+    """Whether ``value`` (a compose project, a service or a container name)
+    names the add-on: equal, or the add-on as one component of a name made of
+    hyphens (``papaia-mail``, ``mail-api``)."""
+    parts = value.lower().split("-")
+    want = addon.lower().split("-")
+    return any(parts[i : i + len(want)] == want for i in range(len(parts) - len(want) + 1))
+
+
+def _pair(  # noqa: PLR0913 - the facts of one network
+    run: Docker, net: dict[str, Any], label: str, bridge: str, project: str
+) -> list[str]:
+    """What a network of :func:`_link_pairs` must meet beyond
+    :func:`_closed` (internal, no address of the Docker host) and
+    :func:`_bridge`: a label value ``<module>:<add-on>``, exactly two
+    members, the link bridge ``bridge`` and the service of the add-on, and
+    that service is no container of Flow's own compose project ``project``
+    and belongs to the add-on the label names (by its compose project,
+    service or container name)."""
+    name = net["Name"]
+    errors = _bridge(net)
+    if not LINK_PAIR.fullmatch(label):
+        errors.append(
+            f"network {name} has the label {LINK_LABEL}={label!r}; the value is <module>:<add-on>"
+        )
+    members = {i: m["Name"] for i, m in (net.get("Containers") or {}).items()}
+    if len(members) != 2 or bridge not in members:  # noqa: PLR2004 - the bridge and one service
+        errors.append(
+            f"network {name} carries the label {LINK_LABEL} and must have exactly two members,"
+            f" the link bridge and the service of the add-on; it has {sorted(members.values())}"
+        )
+        return errors
+    (other,) = _inspect(run, "container", [i for i in members if i != bridge])
+    labels = other["Config"]["Labels"]
+    of = labels.get(PROJECT_LABEL) or ""
+    if not of or of == project:
+        errors.append(
+            f"network {name}: its second member {other['Name'].lstrip('/')} is "
+            + (
+                "a container of Flow's own compose project"
+                if of
+                else "no container of a compose project"
+            )
+            + "; it must be the service of the add-on"
+        )
+    elif LINK_PAIR.fullmatch(label):
+        addon = label.split(":", 1)[1]
+        names = (of, labels.get(SERVICE_LABEL) or "", other["Name"].lstrip("/"))
+        if not any(_named(addon, v) for v in names):
+            errors.append(
+                f"network {name}: its second member {other['Name'].lstrip('/')} (project {of})"
+                f" does not name the add-on {addon!r} of the label"
+            )
+    return errors
+
+
 def _bridge(net: dict[str, Any]) -> list[str]:
     """What a network an add-on writes itself must meet beyond :func:`_closed`;
     on a provider's first network Flow sets it."""
@@ -326,7 +402,8 @@ def _closed(net: dict[str, Any]) -> list[str]:
     if mode != "isolated":
         errors.append(
             f"network {net['Name']} gives the Docker host an address "
-            f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable"
+            f"(gateway_mode_ipv4={mode or 'nat'}); host services are reachable;"
+            f" create it with the driver option {ISOLATED_OPTION}=isolated"
         )
     return errors
 
@@ -393,7 +470,7 @@ def check(project: str, run: Docker = docker, now: dt.datetime | None = None) ->
     return Report(egress=[f"Docker could not be read, nothing is checked: {failure}"])
 
 
-def _look(project: str, run: Docker, now: dt.datetime) -> Report:
+def _look(project: str, run: Docker, now: dt.datetime) -> Report:  # noqa: PLR0915 - one pass over the containers
     ids = run("ps", "-q", "--filter", f"label=com.docker.compose.project={project}").split()
     containers = _inspect(run, "container", ids)
     own = {c["Id"] for c in containers}
@@ -441,7 +518,8 @@ def _look(project: str, run: Docker, now: dt.datetime) -> Report:
         nets = list(c["NetworkSettings"]["Networks"])
         inspected = _inspect(run, "network", nets)
         second = _second_networks(provider, inspected, addon)
-        if len(nets) - len(second) != 1 or len(second) > 1:
+        pairs = _link_pairs(inspected) if not addon and provider == LINK_PROVIDER else {}
+        if len(nets) - len(second) - len(pairs) != 1 or len(second) > 1:
             hint = f", and one more labelled {NETWORK_LABEL}={provider} (ADR 0229)" if addon else ""
             errors.append(
                 f"attached to {len(nets)} networks {sorted(nets)}; exactly one allowed{hint}"
@@ -449,6 +527,9 @@ def _look(project: str, run: Docker, now: dt.datetime) -> Report:
         for net in inspected:
             name = net["Name"]
             errors.extend(_closed(net))
+            if name in pairs:
+                errors += _pair(run, net, pairs[name], c["Id"], project)
+                continue
             if addon and name in second:
                 found, legs = _addon_network(
                     run, c, net, _platform_projects(project, containers, provider, nets)

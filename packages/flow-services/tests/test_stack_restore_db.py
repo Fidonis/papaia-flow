@@ -27,8 +27,15 @@ from test_subject_rights import restore_payload
 
 from papaia_flow_engine.interface import ReviewDecision, StepPlan
 from papaia_flow_engine.retry import Outcome
-from papaia_flow_services import erasure_journal, stack_restore, trace_modes
+from papaia_flow_services import (
+    erasure_journal,
+    limits,
+    stack_restore,
+    trace_debug,
+    trace_modes,
+)
 from papaia_flow_services.erasure_copy import LocalCopy
+from papaia_flow_services.responsibility import Deputies
 from papaia_flow_services.retention import RunPurge
 from papaia_flow_services.run_delegation import DelegationError, DelegationVault, Sealer
 
@@ -432,6 +439,45 @@ async def _journaled(pool: Any, journal: dict[str, str], ident: int) -> int:
         return await recorder.record(
             con, Kind.ERASE, object_ref=f"run:{ident}", sub=ADA, reason="art17"
         )
+
+
+def test_who_named_a_deputy_is_forgotten_again_and_nothing_else_of_them(
+    dsn: str,  # noqa: F811
+    journal: dict[str, str],
+) -> None:
+    """ADR 0241: a person the backup knows only because they named a deputy. The
+    replay lets debug forget them; what it did not touch before debug stays."""
+
+    async def body() -> None:
+        async with rig(dsn) as (r, _store, _clock):
+            pool = r.env.pool
+            deputies = Deputies(pool)
+            await deputies.set("hello", "P-dep", actor=ADA)
+            (bucket, *_) = limits.person_buckets(ADA)
+            await pool.execute(
+                "INSERT INTO flow_api.rate_buckets (subject, tokens) VALUES ($1, 1)", bucket
+            )
+            recorder = erasure_journal.from_env(journal)
+            assert recorder is not None
+            async with pool.acquire() as con, con.transaction():
+                await recorder.record(
+                    con,
+                    Kind.ERASE_SUBJECT,
+                    object_ref=erasure_journal.PERSON,
+                    sub=ADA,
+                    reason="art17",
+                )
+            await pool.execute("DELETE FROM flow_api.erasure_applied")  # the backup
+
+            assert (await _replay(r.env, journal)).applied == 1
+
+            assert await trace_debug.appointer(pool, "hello", "P-dep") is None
+            await deputies.set("hello", "P-dep", actor=BERT)
+            (row,) = await pool.fetch("SELECT * FROM flow_api.workflow_deputies")
+            assert ADA not in row.values()
+            assert await pool.fetchval("SELECT count(*) FROM flow_api.rate_buckets") == 1
+
+    run(body())
 
 
 def test_without_a_target_the_local_copy_is_applied_again(

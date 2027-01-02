@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from api_support import HELLO, ApiRig, api_rig, auth, follow_four_eyes
 from engine_support import dsn, run  # noqa: F401 - fixture
+from test_subject_requests import configure
 from trace_contract_support import CONTENT, Collector, conforming
 
 from papaia_flow_contract import tracing
@@ -117,6 +118,21 @@ async def rigged(dsn: str, mode: str = "off") -> AsyncIterator[Debug]:  # noqa: 
         out = Debug(r, control, TraceModes(r.env.pool, control.trace_debug))
         control.trace_debug.clock = lambda: out.moment
         yield out
+
+
+async def erase(d: Debug, person: str, whole: bool) -> None:
+    """Erase ``person``: the whole request of a data subject, or debug only."""
+    if not whole:
+        async with d.r.env.pool.acquire() as con, con.transaction():
+            await trace_debug.erase_person(con, person)
+        return
+    configure(d.r)
+    done = await d.r.http.post(
+        PREFIX + "/data-subjects/requests",
+        json={"kind": "erasure", "person_id": person, "run_ids": [], "reference": "DSAR-41"},
+        headers=auth("flow-reviewer", key=str(uuid.uuid4()), sub="dpo"),
+    )
+    assert done.status_code == 201, done.text
 
 
 @pytest.fixture(autouse=True)
@@ -293,7 +309,9 @@ def test_tel_15_a_second_person_is_not_made_for_the_request(
     run(body())
 
 
-@pytest.mark.parametrize("later", ["kept", "changed", "removed", "named_again"])
+@pytest.mark.parametrize(
+    "later", ["kept", "changed", "removed", "named_again", "named_twice_more", "named_by_deputy"]
+)
 @pytest.mark.parametrize("mode", ["on", "off"])
 def test_tel_15_who_named_the_deputy_does_not_release_their_request(
     dsn: str,  # noqa: F811
@@ -307,9 +325,14 @@ def test_tel_15_who_named_the_deputy_does_not_release_their_request(
         async with rigged(dsn, mode) as d:
             deputies = Deputies(d.r.env.pool)
             await deputies.set("hello", "P-dep", actor="P-adm2")
-            if later == "named_again":
-                # Naming the same person once more does not hide who did it first.
-                await deputies.set("hello", "P-dep", actor="P-adm")
+            # Naming the same person once more does not hide who did it first.
+            again = {
+                "named_again": ["P-adm"],
+                "named_twice_more": ["P-adm", "P-adm3"],
+                "named_by_deputy": ["P-dep"],
+            }
+            for actor in again.get(later, []):
+                await deputies.set("hello", "P-dep", actor=actor)
             number = (await d.ask(*OWNER, sub="dep")).json()["id"]
             if later == "changed":
                 await deputies.set("hello", "P-other", actor="P-adm")
@@ -323,6 +346,49 @@ def test_tel_15_who_named_the_deputy_does_not_release_their_request(
             assert shown["may_approve"] is False
             assert (answer.status_code, answer.json()["code"]) == (403, trace_debug.APPOINTED)
             assert (await d.approve(number)).status_code == 200
+
+    run(body())
+
+
+def test_naming_a_deputy_once_more_shows_who_did_it_last(dsn: str) -> None:  # noqa: F811
+    """As before debug (ADR 0167), also without a collector; only who releases
+    debug is measured by who put the deputy in."""
+
+    async def body() -> None:
+        async with api_rig(dsn) as r:
+            deputies = Deputies(r.env.pool)
+
+            async def put_in(person: str) -> str | None:
+                return await trace_debug.appointer(r.env.pool, "hello", person)
+
+            seen = []
+            for actor in ("P-adm", "P-adm2", "P-dep"):
+                named = await deputies.set("hello", "P-dep", actor=actor)
+                assert set(named) == {"workflow", "deputy", "set_by", "set_at"}
+                assert named["set_by"] == actor
+                seen.append(named["set_at"])
+                assert await put_in("P-dep") == "P-adm"
+            assert seen == sorted(set(seen))
+            # Another deputy begins anew, and so does the first one after them.
+            await deputies.set("hello", "P-other", actor="P-adm2")
+            assert (await put_in("P-other"), await put_in("P-dep")) == ("P-adm2", None)
+            await deputies.set("hello", "P-dep", actor="P-dep")
+            await deputies.set("hello", "P-dep", actor="P-adm")
+            assert await put_in("P-dep") is None  # they put themselves in
+            # Who put them in is erased: whoever named them again did not do it.
+            for before in (["P-adm", "P-adm2"], ["P-adm"]):
+                await deputies.set("hello", "P-dep", actor="P-adm2")
+                for actor in before:
+                    await deputies.set("hello", "P-other", actor=actor)
+                async with r.env.pool.acquire() as con, con.transaction():
+                    await trace_debug.erase_person(con, "P-adm")
+                assert await put_in("P-other") is None
+                # Named again after the erasure: no column says who was erased.
+                await deputies.set("hello", "P-other", actor="P-adm2")
+                (row,) = await r.env.rows("SELECT * FROM flow_api.workflow_deputies")
+                assert (row["set_by"], row["appointed_by"]) == ("P-adm2", "P-other")
+                assert "P-adm" not in row.values()
+                assert await put_in("P-other") is None
 
     run(body())
 
@@ -711,6 +777,71 @@ def test_tel_15_an_erased_person_is_gone_and_their_request_withdrawn(
             )
             assert "P-adm" not in str(last)
             assert (await d.approve(number, sub="adm2")).json()["code"] == trace_debug.CLOSED
+
+    run(body())
+
+
+@pytest.mark.parametrize("whole", [True, False])
+@pytest.mark.parametrize("asked", ["before", "after"])
+def test_tel_15_erasing_who_named_both_sides_opens_no_way(
+    dsn: str,  # noqa: F811
+    asked: str,
+    whole: bool,
+) -> None:
+    """P-adm names the deputy and the officer and is erased, by the whole request
+    (``whole``) or in debug only, before or after the deputy asks."""
+
+    async def body() -> None:
+        async with rigged(dsn, "on") as d:
+            pool = d.r.env.pool
+            deputies = Deputies(pool)
+            await deputies.set("hello", "P-dep", actor="P-adm")
+            await d.r.api.access.designate("dpo", "P-new", "/", actor="P-adm")
+            number = 0
+            if asked == "before":
+                number = (await d.ask(*OWNER, sub="dep")).json()["id"]
+                refused = await d.approve(number, "flow-user", sub="new")
+                assert refused.json()["code"] == trace_debug.DESIGNATION
+            await erase(d, "P-adm", whole)
+            if asked == "before":
+                answer = await d.approve(number, "flow-user", sub="new")
+                assert answer.json()["code"] == trace_debug.CLOSED, answer.text
+                latest = await d.shown(sub="adm2")
+                assert latest["latest"]["state"] == "declined"
+                # One entry, before the one of the refused release.
+                (gone,) = [e for e in await d.chain() if e["action"] == "trace_debug.lapsed"]
+                assert gone["detail"]["why"] == "person_erased"
+                assert "P-adm" not in str(gone)
+            # Nobody knows who named the deputy, also if they are named once more.
+            assert (await d.ask(*OWNER, sub="dep")).status_code == 403
+            await deputies.set("hello", "P-dep", actor="P-adm2")
+            assert (await d.ask(*OWNER, sub="dep")).status_code == 403
+            (row,) = await d.r.env.rows("SELECT * FROM flow_api.workflow_deputies")
+            assert "P-adm" not in row.values()
+            # A deputy somebody else names anew asks, and the officer the erased
+            # person designated is independent of who did.
+            await deputies.set("hello", "P-dep2", actor="P-adm2")
+            assert (await d.ask(*OWNER, sub="dep2")).status_code == 201
+
+    run(body())
+
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_tel_15_a_release_goes_on_when_who_named_the_deputy_is_erased(
+    dsn: str,  # noqa: F811
+    whole: bool,
+) -> None:
+    async def body() -> None:
+        async with rigged(dsn, "on") as d:
+            await Deputies(d.r.env.pool).set("hello", "P-dep", actor="P-adm")
+            number = (await d.ask(*OWNER, sub="dep")).json()["id"]
+            assert (await d.approve(number, "flow-user", sub="dpo")).status_code == 200
+            run_id = await d.r.start()
+            await erase(d, "P-adm", whole)
+            assert (await d.shown(sub="adm2"))["latest"]["state"] == "active"
+            assert (await d.sent(run_id) or {})["papaia.mode"] == "debug"
+            (row,) = await d.r.env.rows("SELECT * FROM flow_api.trace_debug")
+            assert "P-adm" not in row.values()
 
     run(body())
 

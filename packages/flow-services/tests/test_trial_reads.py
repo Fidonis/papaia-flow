@@ -995,6 +995,52 @@ async def test_a_reading_rest_action_of_a_catalog_link_gets_its_address() -> Non
     assert (job["kind"], job["effect"]) == (KIND, "read")
 
 
+@sync
+async def test_a_reading_step_of_a_test_run_never_names_the_account_of_the_gate() -> None:
+    """ADR 0239: a reading step of a test run as a service account asks the
+    registry without the account, so a REST action of an entry that offers
+    service identities only stays refused with the right of use alone."""
+    reads, custody, _ = _reads()
+    asked: list[dict[str, Any]] = []
+
+    async def refusal(*args: Any, **kwargs: Any) -> str:
+        asked.append(kwargs)
+        return "link_person"
+
+    reads.link_refusal = refusal
+    trial_id = await _open(custody)
+    with pytest.raises(ApiError) as refused:
+        await reads.handlers()["trial_read"](
+            _args(trial_id, identity_kind="service", identity=ACCOUNT, service_accounts=[ACCOUNT])
+        )
+    assert (refused.value.code, refused.value.detail) == ("FLOW-TRIAL-READ-REFUSED", "link_person")
+    assert asked and all("identity" not in kwargs for kwargs in asked)
+    assert isinstance(reads.auth.exchange, Source)
+    assert reads.auth.exchange.calls == []
+
+
+@sync
+async def test_a_read_the_link_refuses_at_the_claim_gets_no_token() -> None:
+    """ADR 0239: the registry is asked again at the claim; what it allowed
+    when the read was queued does not give a token if it refuses now."""
+    reads, custody, _ = _reads()
+    answers = iter(["", "link_person"])
+
+    async def refusal(*args: Any, **kwargs: Any) -> str:
+        return next(answers)
+
+    reads.link_refusal = refusal
+    trial_id = await _open(custody)
+    queued = await reads.handlers()["trial_read"](
+        _args(trial_id, identity_kind="service", identity=ACCOUNT, service_accounts=[ACCOUNT])
+    )
+    assert await reads.claim("worker/default/w1") is None
+    assert isinstance(reads.auth.exchange, Source)
+    assert reads.auth.exchange.calls == []
+    done = await _until_done(reads, queued["read"])
+    assert done["state"] == "failed"
+
+
 # -- the context of the run for a provider that declares it (ADR 0230) ----------------------
 
 

@@ -21,7 +21,7 @@ from api_support import HELLO, ApiRig, api_rig, auth, reset_api
 from engine_support import dsn, require_dsn, run  # noqa: F401 - fixture
 from interpreter_support import definition
 from services_support import Rig, rig
-from test_emergency import BEA, SUE, post
+from test_emergency import BEA, SUE, get, post
 from test_run_traces import EVENT, PERSON, Traced, models, no_debug, traced
 from trace_contract_support import quality, violations
 
@@ -633,7 +633,6 @@ def test_tel_11_a_view_opened_for_help_is_not_enough_to_rate(
     async def body() -> None:
         async with rating_api(dsn) as (r, _, run_id):
             assert (await _rate(r, run_id, "up", "flow-user")).status_code == 200
-            who: dict[str, Any]
             if way == "support view":
                 role, who = "flow-user", SUE
                 await r.api.access.bind(
@@ -649,10 +648,9 @@ def test_tel_11_a_view_opened_for_help_is_not_enough_to_rate(
                 confirm = f"/breakglass/{made.json()['id']}/confirm"
                 opened = await post(r, confirm, {"reason": "ok"}, "flow-admin", sub="adm")
             assert opened.status_code < 300, opened.text  # noqa: PLR2004
-            url = f"{PREFIX}/runs/{run_id}"
-            shown = await r.http.get(url, headers=auth(role, **who))
+            shown = await get(r, f"/runs/{run_id}", role, **who)
             assert shown.json()["payload_view"] == "full"
-            asked = await r.http.get(url + "/rating", headers=auth(role, **who))
+            asked = await get(r, f"/runs/{run_id}/rating", role, **who)
             assert asked.status_code == 404
             assert (await _rate(r, run_id, "down", role, **who)).status_code == 404
             kept = await r.env.rows("SELECT rating FROM flow_api.run_ratings")
