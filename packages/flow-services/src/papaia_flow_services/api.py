@@ -3492,7 +3492,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
 
     async def _start(self, call: Call, start: RunStart) -> Any:
         # A repeated run takes over the state of the earlier one instead (ADR 0246).
-        args = start_args(start) | {"notices": trace_notice.shown(call)}
+        args: dict[str, Any] = start_args(start) | {"notices": trace_notice.shown(call)}
         # OP-29: the run continues the trace of the request that starts it.
         span = tracing.current()
         if start.traceparent is None and span is not None:

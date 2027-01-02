@@ -266,6 +266,7 @@ def app_for(name: str, env: dict[str, str]) -> Any:
 
 
 LINK_PLATFORM_CA_ENV = link_bridge.PLATFORM_CA_SETTING
+LINK_DIRECT_PEER_ENV = "FLOW_LINK_DIRECT_PEER"
 
 
 def platform_context(env: dict[str, str]) -> ssl.SSLContext | None:
@@ -341,6 +342,18 @@ def link_app(env: dict[str, str]) -> Any:
         platform=None
         if trust is None
         else httpx.AsyncClient(verify=trust, timeout=timeout, follow_redirects=False),
+        # The address of a catalog entry of the add-on is called direct, with the
+        # platform CA and without the proxy of the environment: its service is
+        # on a network of its own that only the bridge and that service share
+        # (ADR 0198, amendment). Any other address keeps the client above.
+        direct=None
+        if trust is None
+        else httpx.AsyncClient(
+            verify=trust, timeout=timeout, follow_redirects=False, trust_env=False
+        ),
+        # The one service name of that add-on (FLOW_LINK_DIRECT_PEER): only a
+        # catalog address with exactly this host is called direct.
+        direct_peer=env.get(LINK_DIRECT_PEER_ENV, "").strip().lower(),
         artifacts=artifact_client(manifest["metadata"]["name"], env, manifest),
     )
 

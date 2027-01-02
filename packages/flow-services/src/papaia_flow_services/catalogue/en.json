@@ -1336,8 +1336,8 @@
  },
  "FLOW-LINK-PERSON-ONLY": {
   "text": "This step of the platform catalog runs only as a person.",
-  "cause": "The step calls an interface of another module over REST. Such a call always carries the token of the person the run acts for, never a service account, and the run acts as a service identity here, or the module offers the operation to service identities only. Nothing was sent.",
-  "next": "Let the workflow run as the person who starts it or as its owner (run_as caller or owner), or put the step into the section of the person."
+  "cause": "The step calls an interface of another module over REST. Such a call carries the token of the person the run acts for. A service account calls it only when the module offers service identities only, names an audience, names that account among the callers it admits, and the step runs as that account in a run; a test run never does. Here the run acts as a service identity that does not meet this, or the module offers persons too. Nothing was sent.",
+  "next": "Let the workflow run as the person who starts it or as its owner (run_as caller or owner), or put the step into the section of the person. For a module with service-only operations ask operations to confirm the pairing of the account with the module; a test run cannot call it."
  },
  "FLOW-NOTIFY-CHANNEL-TARGET-CHANGED": {
   "text": "The decision does not name the internal target of the proposal.",

@@ -508,7 +508,7 @@ def _aliased(text: str) -> bool | None:
     )
 
 
-def read_addon(directory: Path) -> tuple[str, dict[str, Any] | None, str, bytes] | None:  # noqa: PLR0911, C901 - one return per finding
+def read_addon(directory: Path) -> tuple[str, dict[str, Any] | None, str, bytes] | None:  # noqa: PLR0911, PLR0912, C901 - one return per finding
     """The ``flow:`` section of the add-on in ``directory``: (version,
     resolved declaration or None when it is not sound, reason, raw file).
     None when the add-on has no manifest or no section."""
@@ -537,6 +537,10 @@ def read_addon(directory: Path) -> tuple[str, dict[str, Any] | None, str, bytes]
         return version, None, "name", raw
     if link.declaration_errors(declaration):
         return version, None, "schema", raw
+    if link.service_run_token_actions(declaration):
+        # The run token of a service account is for actions derived from the
+        # platform catalog, which the callers of the entry decide (ADR 0239).
+        return version, None, "run_token", raw
     resolved = _resolve(directory, declaration)
     if resolved is None:
         return version, None, "schema_file", raw
@@ -602,6 +606,10 @@ class Links:
     # Signing secrets the platform core provisions, by link (ADR 0204); they
     # replace the stored ones of those links.
     provisioned: Callable[[], Mapping[str, event_secrets.Provisioned]] = dict
+    # Whether the platform catalog lets the service account (second argument)
+    # call the REST operations of the entry behind a provider (first) with its
+    # own token (ADR 0239); nothing is admitted without it.
+    admits: Callable[[str, str], bool] = lambda _provider, _account: False
     clock: Callable[[], float] = time.time
     _invalid: dict[str, str] = field(default_factory=dict)
     _shadowed: set[str] = field(default_factory=set)
@@ -1300,6 +1308,7 @@ class Links:
         mode: str,
         *,
         resource: bool = True,
+        identity: str = "",
     ) -> str:
         """Why a step of ``provider`` gets no call (a key of
         :data:`REFUSAL_CODES`), or ``""``. A link of the platform catalog
@@ -1310,7 +1319,10 @@ class Links:
         refused. ``resource`` says
         whether the installation lists the provider as a resource of run
         tokens: an action that forwards the run's token gets no call
-        without one (ADR 0123), whoever the run acts as."""
+        without one (ADR 0123), whoever the run acts as. ``identity`` is the
+        service account the step runs as; only a claim of a run names it
+        (ADR 0239), so a test run's read never passes the exception to the
+        rule that a REST action of the catalog runs as a person."""
         if not provider:
             return ""
         row = await self.pool.fetchrow(
@@ -1338,7 +1350,18 @@ class Links:
             # the description that was approved, whether a new declaration
             # waits, was rejected or cannot be made.
             return "link_changed"
-        if (
+        if link.carries_run_token(action) and action["identity"] == "service":
+            # The run token of a service account exists on one path only: a
+            # catalog action of an entry that admits the account. Whatever a
+            # stored declaration of another source says, it gets no call
+            # (ADR 0239).
+            if not (
+                from_catalog
+                and action.get("via") == "rest"
+                and self._service_call(provider, action, mode, identity)
+            ):
+                return "link_person"
+        elif (
             from_catalog
             and action.get("via") == "rest"
             and (action["identity"] != "person" or mode == "service")
@@ -1371,6 +1394,22 @@ class Links:
             return None
         action = link.actions(row["approved_declaration"]).get(capability, {})
         return str(action.get("data_class_max") or "")
+
+    def _service_call(
+        self, provider: str, action: Mapping[str, Any], mode: str, identity: str
+    ) -> bool:
+        """ADR 0239: a REST action of the catalog may be called by a service
+        account when every condition holds: the entry offers service
+        identities only (the action says ``service``, a person's entry is
+        ``person``), it declares an audience, the step runs as ``service``
+        and the entry admits the account of the run among its callers."""
+        return (
+            action["identity"] == "service"
+            and "audience" in action
+            and mode == "service"
+            and bool(identity)
+            and self.admits(provider, identity)
+        )
 
     async def handover(self, provider: str | None, capability: str | None) -> dict[str, Any]:
         """What flow-control hands over with a call of an approved REST action

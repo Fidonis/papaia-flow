@@ -155,3 +155,58 @@ network of Flow's own provider `link` only. Both names are fixed service names
 of the core, not entries of the catalog the bundle picks (FLO-26-A5): the
 static test spares exactly these two and still refuses every other mention. The
 trust rules of decisions 2 to 4 already cover any single service name.
+
+## Addendum (2027-01-01): the service of an installed add-on
+
+An installed add-on whose entry the core grants a service identity to this
+module is reached over a network of its own: the core creates it for the pair
+of this module and the add-on, labels it `de.fidonis.papaia.link` (value
+`<module>:<add-on>`), makes it internal and isolated, and gives it exactly two
+members, `provider-link` and the service of the add-on that serves `https`
+with a certificate of the platform PKI for its own service name. The core
+attaches the bridge to it from outside, and the catalog hands
+`https://<service>:<port>/` (ADR 0239).
+
+1. **The address of the catalog is called direct.** The bridge keeps two
+   clients for an address inside (`https`, one service name): the one it had,
+   which follows `HTTPS_PROXY` and `NO_PROXY` of the environment, and one
+   without the proxy. Only an address that flow-control hands over with the
+   call from the entry of the catalog, whose host is exactly the one service
+   named in `FLOW_LINK_DIRECT_PEER`, uses the second. An address in
+   `FLOW_LINK_SERVERS` or declared as `base_url` keeps the first, exactly as
+   before, so an address in the operator's hands cannot be changed into a
+   direct call to another service on the networks of the bridge. Both check the
+   certificate against the platform CA and the name, and nothing else; without
+   the bundle, or with a certificate of another CA or for another name, the call
+   is refused with `tls:` before anything is sent.
+2. **What the proxy did not add.** flow-egress lets a provider reach the hosts
+   of its list and of its approved connections, refuses the ranges of provider
+   networks and the protected hosts, pins the resolved address and writes one
+   line per connection. The service of the add-on is on a network that only
+   the bridge and that service share: nothing else can reach it, the proxy could
+   not reach it either, and no approved connection names it. What the direct
+   call loses is the line per connection, so the bridge writes one per direct
+   call (`flow.link-bridge`, event `link_direct`: target name and port,
+   correlation id, outcome, status, bytes sent and received), never a token and
+   never a body.
+3. **The static names stay.** `NO_PROXY` keeps `flow-ingress`, `qdrant-mcp-tls`
+   and `qdrant-ingest-tls`: the two core fronts are reached by addresses the
+   operator names in `FLOW_LINK_SERVERS`, which keep the first client, so the
+   proxy bypass is still what lets them work.
+4. **`flow-doctor`.** A further network of the provider `link` is accepted when
+   it carries the label, is internal with `gateway_mode_ipv4=isolated`, and has
+   exactly two members of which one is the bridge and the other a container
+   of another compose project that names the add-on of the label. A network made with
+   `internal: true` alone does not pass: the driver option
+   `com.docker.network.bridge.gateway_mode_ipv4=isolated` is what keeps the
+   Docker host from getting an address on it, and the message names it. Any
+   other second network, label or member stays an error.
+
+The boundary: one bridge serves one add-on, so it names one expected service;
+a catalog address with another host, or any address while the setting is empty,
+keeps the client that follows the proxy, which has no route to it, and the step
+fails as not connected without anything reaching that address. This keeps a
+catalog entry of one add-on from pointing the bridge, with that add-on's token
+and input, at the service of another one on a second pair network; it does not
+stop an add-on whose own entry names the expected service, which is the pairing
+the core made.
