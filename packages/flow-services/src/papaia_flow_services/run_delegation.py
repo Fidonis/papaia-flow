@@ -18,6 +18,10 @@ sealed and written back, and the access token of ``flow-engine`` goes to the
 exchange for the audience of the step. No access token is stored, so after a
 wait the step has a token issued after the wait (FLO-29-A1).
 
+A start the person makes is a use as well (:meth:`RunDelegations.started`), also
+of a workflow whose steps never ask for a token of the person: it renews the
+offline token when the last use is at least :data:`USE_EVERY` old.
+
 A delegation ends by revocation (the person, a lock in the directory, an
 emergency stop), by its idle time or its maximum age (``delegations.idle_days``
 / ``delegations.max_days``, default 90 / 180 days, at most 365, under
@@ -40,10 +44,10 @@ import logging
 import os
 import re
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 import asyncpg
 from cryptography.exceptions import InvalidTag
@@ -55,6 +59,8 @@ from papaia_flow_services import erasure_journal, governance, names, security_pr
 
 log = logging.getLogger("papaia.flow.delegation")
 
+_T = TypeVar("_T")
+
 PACKAGE = "papaia_flow_services.delegation_migrations"
 TABLE = "flow_delegation_migrations"
 
@@ -65,6 +71,13 @@ MODULE = "flow"
 FRESH_S = 300  # D-09: a grant needs a sign-in at most 5 minutes old
 CLOCK_SKEW_S = 5
 REVOKE_WAIT_S = 5.0  # RFC 7009 call per token at the end of a delegation
+# A start renews at most this often. Well below the shortest idle time of one day,
+# so that no day of use is lost.
+USE_EVERY = dt.timedelta(hours=12)
+# So that starts go on while the IdP hangs: so many of them renew at a time, the
+# others go on without, and after no answer none tries for a while.
+START_RENEWALS = 2
+START_PAUSE = dt.timedelta(seconds=60)
 KEY_BYTES = 32
 NONCE_BYTES = 12
 TOKEN_MAX = 16 * 1024
@@ -345,6 +358,14 @@ _ACTIVE_ROWS = {
 }
 
 
+_TO_RENEW = (
+    "SELECT delegation_id, sealed_refresh, idle_expires_at, max_expires_at,"
+    " coalesce(last_redeemed_at, granted_at) AS used_at"
+    " FROM flow_delegation.delegations WHERE sub = $1 AND state = 'active' FOR UPDATE"
+)
+_TO_RENEW_IF_FREE = _TO_RENEW + " SKIP LOCKED"
+
+
 def _now() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
@@ -360,6 +381,10 @@ class RunDelegations:
     revoke_wait_s: float = REVOKE_WAIT_S
     # After a grant: the person's runs a restore halted go on (Ä-22, ADR 0160).
     on_granted: Callable[[str], Awaitable[object]] | None = None
+    # Renewals under way; those of starts among them, and until when no start tries.
+    _running: set[asyncio.Task[Any]] = field(default_factory=set, init=False, repr=False)
+    _starting: int = field(default=0, init=False, repr=False)
+    _paused_until: dt.datetime | None = field(default=None, init=False, repr=False)
 
     def _sealer(self) -> Sealer:
         if self.sealer is None:
@@ -577,18 +602,73 @@ class RunDelegations:
         """Renew the delegation of the person for one step and return the
         access token of ``flow-engine``. The offline token is renewed and
         written back under the row lock; the access token is not stored."""
+        renewed = await self._to_its_end(self._renew(sub, renewer=renewer, audience=audience))
+        assert renewed is not None  # noqa: S101 - only with unused_since
+        return renewed.access_token
+
+    async def _to_its_end(self, renewal: Coroutine[Any, Any, _T]) -> _T:
+        """A renewal goes on when its caller is broken off: the IdP takes the old
+        offline token once, so its answer has to be written down."""
+        task = asyncio.ensure_future(renewal)
+        self._running.add(task)
+        task.add_done_callback(self._running.discard)
+        return await asyncio.shield(task)
+
+    async def started(self, sub: str, *, renewer: Renewer) -> Delegation | None:
+        """The active delegation of a person who starts a run now, or None.
+
+        The start is a use, whatever the steps of the workflow do. Moving the
+        idle end alone would not do: the IdP ends the offline session after an
+        idle time of its own. So a start renews it there, at most once per
+        :data:`USE_EVERY`; the access token is dropped. An IdP that says the
+        session is over ends the delegation, as for a step. One that does not
+        answer stops no start: the delegation is as good as before, and a later
+        start tries again."""
+        found = await self.active(sub)
+        if found is None:
+            return None
+        now = self.clock()
+        if (
+            (found.last_redeemed_at or found.granted_at) > now - USE_EVERY
+            or self._starting >= START_RENEWALS
+            or (self._paused_until is not None and now < self._paused_until)
+        ):
+            return found
+        self._starting += 1
+        await self._to_its_end(self._renew_for_start(sub, renewer, now - USE_EVERY))
+        # As it is now: ended by the IdP, or granted anew meanwhile.
+        return await self.active(sub)
+
+    async def _renew_for_start(self, sub: str, renewer: Renewer, before: dt.datetime) -> None:
+        try:
+            await self._renew(sub, renewer=renewer, audience=CLIENT_ID, unused_since=before)
+        except DelegationError as exc:
+            if exc.reason == "unavailable":
+                self._paused_until = self.clock() + START_PAUSE
+                log.warning("a start did not renew its delegation: %s", exc)
+        finally:
+            self._starting -= 1
+
+    async def _renew(
+        self,
+        sub: str,
+        *,
+        renewer: Renewer,
+        audience: str,
+        unused_since: dt.datetime | None = None,
+    ) -> Renewed | None:
+        """Renew under the row lock. With ``unused_since``, for a start, only a
+        delegation without a later use that nobody else holds; None when another
+        start or step is or was faster."""
         check_subject(sub)
         sealer = self._sealer()
         now = self.clock()
         ended: DelegationError | None = None
         renewed: Renewed | None = None
         async with self.pool.acquire() as con, con.transaction():
-            row = await con.fetchrow(
-                "SELECT delegation_id, sealed_refresh, idle_expires_at, max_expires_at"
-                " FROM flow_delegation.delegations WHERE sub = $1 AND state = 'active'"
-                " FOR UPDATE",
-                sub,
-            )
+            row = await con.fetchrow(_TO_RENEW if unused_since is None else _TO_RENEW_IF_FREE, sub)
+            if unused_since is not None and (row is None or row["used_at"] > unused_since):
+                return None
             if row is None:
                 raise await self._missing(con, sub)
             row_id = row["delegation_id"]
@@ -624,7 +704,7 @@ class RunDelegations:
                 await self._audit(con, "redeemed", row_id, ACTOR, audience=audience)
         if renewed is None:
             raise ended or DelegationError("reauth", "the delegation ended")
-        return renewed.access_token
+        return renewed
 
     async def _expire(
         self, con: asyncpg.Connection, row_id: uuid.UUID, now: dt.datetime, reason: str

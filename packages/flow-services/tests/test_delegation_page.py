@@ -205,6 +205,7 @@ def test_the_card_shows_the_lifetime_in_force_and_never_once() -> None:
         assert "Vollmacht für Ihre Abläufe" in html
         # 90 days idle, at most 180 days from today (Sunday 22 Nov 2026).
         assert "mindestens alle 90 Tage nutzen, höchstens bis Freitag, 21. Mai 2027." in html
+        assert "Ein Start nach Zeitplan oder durch ein Ereignis zählt dabei nicht." in html
         assert "Vollmacht erteilen" in html and "Abbrechen" in html
         assert "einmalig" not in html.lower()
         # The page asks for no password: that is done once at the IdP.
@@ -229,6 +230,7 @@ def test_card_and_receipt_follow_changed_lifetime_settings_without_code_change()
         english = await r.http.get(PATH, headers={"accept-language": "en-GB,en;q=0.8"})
         assert "Delegation for your workflows" in english.text
         assert "at least every 365 days, at most until Monday, 22 November 2027." in english.text
+        assert "A start by a schedule or an event does not count." in english.text
 
     _run(body())
 

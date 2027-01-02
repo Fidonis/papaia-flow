@@ -731,8 +731,7 @@ class LocalControl:
             # no session, only the owner's active delegation.
             if start.identity.subject != start.started_by:
                 raise _error(OWNER_ONLY, "only the owner starts a run as the owner")
-            if self.delegations is None or await self.delegations.active(start.started_by) is None:
-                raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
+            await self._use_delegation(start.started_by)
             run_id = await self._within_quota(start)
         else:
             run_id = await self._within_quota(start)
@@ -747,14 +746,26 @@ class LocalControl:
         assert self.delegations is not None  # noqa: S101 - checked by the caller
         principal = await self._vault().check(token, person)
         try:
-            if await self.delegations.active(person) is None:
-                raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
+            await self._use_delegation(person)
             run_id = await begin()
             if principal.sid:
                 await self.delegations.bind_session(run_id, person, principal.sid)
         except DelegationError as exc:
             raise _error("FLOW-API-INVALID-REQUEST", exc.reason) from exc
         return run_id
+
+    async def _use_delegation(self, person: str) -> None:
+        """A start the person makes needs the active delegation and is a use of
+        it (addendum to ADR 0137). Not for what starts without the person: a
+        schedule or an event of an owner keeps no forgotten delegation alive."""
+        if self.delegations is None:
+            found = None
+        elif self.delegation_renewer is None:
+            found = await self.delegations.active(person)
+        else:
+            found = await self.delegations.started(person, renewer=self.delegation_renewer)
+        if found is None:
+            raise _error("FLOW-DELEGATION-REQUIRED", "delegation_required")
 
     async def _within_quota(self, start: RunStart) -> int:
         """A start by a person or a service identity counts against the
