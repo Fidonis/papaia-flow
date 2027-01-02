@@ -363,6 +363,10 @@ it show "–".
 - While debug is on, `/forms/<name>`, `/tasks/approvals/<id>` and `/runs/<id>` carry a
   notice at the top (ADR 0246). It cannot be closed. What is entered without it is not
   recorded with its content. The page of a run says whether its content is recorded.
+- Debug with content is meant for an installation with one `flow-worker`, as the bundle
+  has it. Several workers do not know each other's connection settings. A text
+  that holds a credential in a form that is not clear hides itself and the rest of the
+  run (ADR 0242).
 
 ## Deliveries
 

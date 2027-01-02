@@ -730,6 +730,54 @@ async def _shared(_folder: str) -> bool:
     return False
 
 
+def test_tel_05_the_wiring_hands_on_the_halt_and_the_ceiling_of_links(
+    dsn: str,  # noqa: F811
+    tmp_path: Path,
+    evaluator: Evaluator,
+) -> None:
+    class Watch:
+        on = False
+
+        def active(self) -> bool:
+            return self.on
+
+    async def ceiling(provider: str, capability: str) -> str | None:
+        return f"{provider}/{capability}"
+
+    async def body() -> None:
+        async with rig(dsn, tmp_path, evaluator) as r:
+            exporter = tracing.OtlpExporter(Collector().http, "https://collector:4318")
+            telemetry = Telemetry(
+                "flow-control", Metrics(), tracing.Tracer("flow-control", exporter)
+            )
+            watch = Watch()
+            r.protocol.halt = watch  # type: ignore[assignment]
+            traces = trace_runs(
+                telemetry,
+                AccessStore(r.env.pool),
+                "dev",
+                r.env.layer,
+                r.protocol,
+                debug=no_debug(r.env.pool),
+                link_ceiling=ceiling,
+            )
+            assert traces is not None and traces.sources is not None
+            assert traces.modes.halted() is False
+            watch.on = True
+            assert traces.modes.halted() is True
+            assert traces.sources.link_ceiling is ceiling
+            assert traces.known is not None
+
+    run(body())
+
+
+def test_tel_05_the_process_reads_four_eyes_anew_and_knows_the_links() -> None:
+    source = " ".join(inspect.getsource(control._serve).split())
+    assert "look=catalog.reader.refresh if catalog is not None else None" in source
+    assert "TraceDebug(pool, loops.four_eyes.against_one)" in source
+    assert "debug=debug, link_ceiling=link_registry.ceiling" in source
+
+
 def test_tel_03_the_process_of_flow_control_uses_that_wiring() -> None:
     source = inspect.getsource(control._serve)
     assert "traces = trace_runs(" in source

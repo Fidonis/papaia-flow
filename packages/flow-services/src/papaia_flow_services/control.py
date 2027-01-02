@@ -173,7 +173,9 @@ from papaia_flow_services.state_store import StateStore
 from papaia_flow_services.subflows import Subflows
 from papaia_flow_services.tokens import LeaseProofs
 from papaia_flow_services.trace_debug import TraceDebug, second_person_needed
+from papaia_flow_services.trace_known import Known
 from papaia_flow_services.trace_modes import TraceModes
+from papaia_flow_services.trace_sources import LinkCeiling, Sources
 from papaia_flow_services.trial_reads import TrialReads, exchange_audit
 from papaia_flow_services.watchdog import Watchdog, WatchdogMetrics
 from papaia_flow_services.workflow_settings import pin_runs
@@ -673,6 +675,7 @@ def trace_runs(
     protocol: WorkerProtocol,
     *,
     debug: TraceDebug,
+    link_ceiling: LinkCeiling | None = None,
 ) -> RunTraces | None:
     """The traces of the runs (ADR 0237), only with an OTLP endpoint: without
     one no run gets a trace of its own and everything is as before."""
@@ -685,8 +688,11 @@ def trace_runs(
     def routed(model: str) -> bool:
         return protocol.llm is not None and protocol.llm.routes.route(model) is not None
 
-    modes = TraceModes(access.pool, debug)
-    traces = RunTraces(telemetry.tracer, layer, modes, private, routed)
+    modes = TraceModes(access.pool, debug, lambda: platform_halt.active(protocol.halt))
+    sources = Sources(
+        access.pool, protocol.interpreter, protocol.registry, protocol.connections, link_ceiling
+    )
+    traces = RunTraces(telemetry.tracer, layer, modes, private, routed, sources, Known(access.pool))
     telemetry.tracer.exporter.modes = modes.of
     protocol.traces = traces
     layer.own_traces = modes
@@ -1167,6 +1173,7 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
         catalog=catalog.four_eyes if catalog is not None else None,
         release_at_install=link_registry.install.enabled,
         readable=(lambda: catalog.status.ok) if catalog is not None else None,
+        look=catalog.reader.refresh if catalog is not None else None,
     )
     # A release of debug by one person follows it at every moment (ADR 0241).
     debug = loops.trace_debug = TraceDebug(pool, loops.four_eyes.against_one)
@@ -1208,7 +1215,13 @@ async def _serve(env: dict[str, str], state: ProcessState) -> None:  # noqa: PLR
     serving.append(asyncio.create_task(telemetry.run(stop)))
     rated: Sender | None = None
     traces = trace_runs(
-        telemetry, AccessStore(pool), environment.name, layer, protocol, debug=debug
+        telemetry,
+        AccessStore(pool),
+        environment.name,
+        layer,
+        protocol,
+        debug=debug,
+        link_ceiling=link_registry.ceiling,
     )
     if traces is not None:
         serving.append(asyncio.create_task(traces.run(stop)))

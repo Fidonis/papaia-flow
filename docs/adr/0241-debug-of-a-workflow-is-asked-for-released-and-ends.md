@@ -15,6 +15,8 @@ superseded_by: null
 
 # ADR 0241: Debug of a workflow is asked for, released and ends by itself
 
+> Amended by ADR 0242 on 2027-01-01: spans hold content in debug.
+>
 > Amended by ADR 0246 on 2027-01-01: who uses the workflow is told, only what they
 > entered after that can be recorded, and who can release debug is notified.
 

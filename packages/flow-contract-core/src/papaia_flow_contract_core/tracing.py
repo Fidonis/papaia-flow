@@ -21,7 +21,10 @@
   with a parent except ``flow.run``, and attributes from a fixed list that
   carry codes and numbers only: no payload, no argument, no person (SE-61,
   OP-28). A value that is no code is sent as ``other``. An error is recorded
-  by its code or class name, never by its text.
+  by its code or class name, never by its text. Only in debug a model or tool
+  call also has its :class:`~papaia_flow_contract_core.trace_content.Content`,
+  judged before it came here and asked about once more when it is sent
+  (ADR 0242).
 
 The export is best effort: a full queue drops spans and a failed request
 loses its batch; neither ever delays a step.
@@ -46,6 +49,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+
+from papaia_flow_contract_core.trace_content import MAX_CLASS, NO_RELEASE, Content
 
 log = logging.getLogger("papaia.flow.tracing")
 
@@ -82,7 +87,7 @@ OFF, QUALITY = "off", "quality"
 MODES = frozenset({OFF, QUALITY})
 # A release for a limited time on top of ``quality`` (ADR 0241). Flow knows only
 # the one for everybody, up to the class ``internal``.
-DEBUG, DEBUG_SCOPE, DEBUG_MAX_CLASS = "debug", "central", "internal"
+DEBUG, DEBUG_SCOPE, DEBUG_MAX_CLASS = "debug", "central", MAX_CLASS
 
 # Attributes that carry a code, with their longest length.
 CODES: Mapping[str, int] = {
@@ -141,6 +146,10 @@ SEND_S = 5.0
 END_S = 3.0
 # The collector bounds the parts of a request; 256 spans stay well below.
 MAX_BATCH = 256
+# Bytes of content in a request and in the queue. A span beyond the second
+# keeps its measurements and loses its content.
+MAX_BATCH_BYTES = 2 * 1024 * 1024
+MAX_QUEUE_BYTES = 32 * 1024 * 1024
 
 
 class AttributeRefusedError(ValueError):
@@ -248,9 +257,28 @@ def usable_endpoint(env: Mapping[str, str]) -> bool:
 @dataclass(frozen=True)
 class Mode:
     """What a run may leave now: ``quality``, and with ``debug_until`` (Unix
-    seconds) the release of debug it belongs to."""
+    seconds) the release of debug it belongs to. ``withheld`` says why no
+    content may be shown although debug goes on, such as the halt of the
+    platform."""
 
     debug_until: int | None = None
+    withheld: str = ""
+
+    def wire(self) -> dict[str, int | str | None]:
+        """As flow-control answers it to a worker, also to one that does not
+        know ``withheld`` yet."""
+        out: dict[str, int | str | None] = {"debug_until": self.debug_until}
+        return {**out, "withheld": self.withheld} if self.withheld else out
+
+    @property
+    def records(self) -> bool:
+        """Whether content of the run may be recorded now."""
+        return self.debug_until is not None and not self.withheld
+
+    def content(self, content: Content) -> Content:
+        """What of ``content`` may leave now."""
+        reason = NO_RELEASE if self.debug_until is None else self.withheld
+        return content.withheld(reason) if reason else content
 
     @property
     def fields(self) -> dict[str, str | int]:
@@ -277,6 +305,8 @@ class Span:
     error_type: str = ""
     # The run it belongs to. It asks for the mode and is never sent.
     run: int = 0
+    # Only of a model or tool call in debug, judged already (ADR 0242).
+    content: Content | None = None
 
     def set(self, key: str, value: object) -> None:
         """A value that is no code becomes ``other``; a number out of bounds
@@ -303,6 +333,8 @@ class Span:
         values = {**self.attributes, **mode.fields, "papaia.outcome": self.outcome}
         if self.error_type:
             values["error.type"] = self.error_type
+        if self.content is not None:
+            values |= mode.content(self.content).attributes
         out: dict[str, Any] = {
             "traceId": self.context.trace_id,
             "spanId": self.context.span_id,
@@ -349,6 +381,10 @@ def _check_endpoint(endpoint: str, path: str = "/v1/traces") -> str:
 Modes = Callable[[Collection[int]], Awaitable[Mapping[int, Mode]]]
 
 
+def _weight(span: Span) -> int:
+    return span.content.size if span.content is not None else 0
+
+
 @dataclass
 class OtlpExporter:
     """Batches finished spans and posts them as OTLP/HTTP JSON.
@@ -365,6 +401,7 @@ class OtlpExporter:
     failed: int = 0
     modes: Modes | None = None
     _queue: deque[tuple[str, Span]] = field(default_factory=deque)
+    _bytes: int = 0
 
     def __post_init__(self) -> None:
         self.url = _check_endpoint(self.endpoint)
@@ -373,13 +410,29 @@ class OtlpExporter:
         if len(self._queue) >= self.max_queue:
             self.dropped += 1
             return
+        if self._bytes + _weight(span) > MAX_QUEUE_BYTES:
+            span.content = None
+        self._bytes += _weight(span)
         self._queue.append((service, span))
+
+    def _batch(self) -> list[tuple[str, Span]]:
+        """The next spans, as many as a request takes; at least one."""
+        batch: list[tuple[str, Span]] = []
+        size = 0
+        while self._queue and len(batch) < MAX_BATCH:
+            weight = _weight(self._queue[0][1])
+            if batch and size + weight > MAX_BATCH_BYTES:
+                break
+            size += weight
+            batch.append(self._queue.popleft())
+        self._bytes -= size
+        return batch
 
     async def flush(self) -> int:
         """Sends what is queued; returns the number of spans delivered."""
         sent = 0
         while self._queue:
-            batch = [self._queue.popleft() for _ in range(min(MAX_BATCH, len(self._queue)))]
+            batch = self._batch()
             try:
                 async with asyncio.timeout(SEND_S):
                     problem, count = await self._send(batch)
