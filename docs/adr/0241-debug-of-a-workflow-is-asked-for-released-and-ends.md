@@ -15,6 +15,9 @@ superseded_by: null
 
 # ADR 0241: Debug of a workflow is asked for, released and ends by itself
 
+> Amended by ADR 0246 on 2027-01-01: who uses the workflow is told, only what they
+> entered after that can be recorded, and who can release debug is notified.
+
 ## Context
 
 The modes of the traces (ADR 0240) record measurements or nothing. To find a
@@ -111,14 +114,13 @@ platform (ADR 0151, ADR 0205).
   right before sending, and the modes flow-control reads when it hands out a step.
 - The change that adds the notice sets the constant and its test.
 - The data protection officer needs a role in the folder to open the page of
-  the workflow in the console; over the API the designation is enough.
+  the workflow in the console; `/workflows/<name>/debug` needs none (ADR 0246).
 - **The limit of two persons.** Flow tells accounts apart, not people. Somebody who
   has two accounts that both may release passes for two persons. Accounts are the
   matter of the identity provider. A second administrator is taken as independent,
   whoever gave them the right in the folder.
 - If the platform catalog cannot be read when flow-control starts, a release by one
   person ends for good. Two persons, or one once it can be read, begin anew.
-- Nobody is notified of a request yet.
 - Migration `0061` of flow-api adds one empty table.
 
 ## Alternatives considered

@@ -28,6 +28,16 @@ export type NoticeAnswer =
 
 const PATH = "/api/v1/me/notifications";
 const TARGET = /^\/tasks\/[a-z]{1,20}\/[0-9]{1,18}$/;
+const WORKFLOW = /^[a-z][a-z0-9-]{0,62}$/;
+
+/** What the button of the notice opens. A message links to the notice itself; from
+ * there a request for debug leads to the page where it is released (ADR 0246). */
+function target(row: Record<string, unknown>): string | null {
+  if (row.kind === "trace_debug") {
+    return typeof row.workflow === "string" && WORKFLOW.test(row.workflow) ? `/workflows/${row.workflow}/debug` : null;
+  }
+  return typeof row.href === "string" && TARGET.test(row.href) ? row.href : null;
+}
 
 export function parseNotice(value: unknown): Notice | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -47,7 +57,7 @@ export function parseNotice(value: unknown): Notice | null {
     read: row.read === true,
     nobody: row.nobody_reached === true,
     withheld: row.withheld === true,
-    target: typeof row.href === "string" && TARGET.test(row.href) ? row.href : null,
+    target: target(row),
   };
 }
 

@@ -128,6 +128,7 @@ from papaia_flow_services import (
     submission_preview,
     trace_debug,
     trace_modes,
+    trace_notice,
     trial,
     workflow_events,
     workflow_requests,
@@ -1973,6 +1974,7 @@ EXTENSIONS: dict[str, Callable[[FlowApi, Call], Awaitable[tuple[int, Any]]]] = {
     **trace_modes.HANDLERS,
     **trace_debug.HANDLERS,
     **run_ratings.HANDLERS,
+    **trace_notice.HANDLERS,
     **api_limits.HANDLERS,
     **channels.HANDLERS,
     **me_settings.HANDLERS,
@@ -1997,6 +1999,7 @@ OPERATIONS += tuple(Op(**spec) for spec in workflow_settings.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trace_modes.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in trace_debug.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in run_ratings.OPERATIONS)
+OPERATIONS += tuple(Op(**spec) for spec in trace_notice.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in api_limits.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in channels.OPERATIONS)
 OPERATIONS += tuple(Op(**spec) for spec in me_settings.OPERATIONS)
@@ -3488,7 +3491,8 @@ class FlowApi(NotificationApi, DeadLettersApi):
             load_deployment(self.interpreter, dep, digest)
 
     async def _start(self, call: Call, start: RunStart) -> Any:
-        args = start_args(start)
+        # A repeated run takes over the state of the earlier one instead (ADR 0246).
+        args: dict[str, Any] = start_args(start) | {"notices": trace_notice.shown(call)}
         # OP-29: the run continues the trace of the request that starts it.
         span = tracing.current()
         if start.traceparent is None and span is not None:
@@ -4313,6 +4317,7 @@ class FlowApi(NotificationApi, DeadLettersApi):
                 "groups": groups,
                 "roles": roles,
                 "actor": self._actor(call),
+                "notices": trace_notice.shown(call),
             },
             call.command,
         )
@@ -6300,7 +6305,12 @@ def _passed(request: Request) -> dict[str, str]:
 
 
 # ``if-none-match``: the first save of a new workflow draft (ADR 0166).
-PASSED_HEADERS = ("if-match", "if-none-match", relay_routes.ORIGIN_HEADER)
+PASSED_HEADERS = (
+    "if-match",
+    "if-none-match",
+    relay_routes.ORIGIN_HEADER,
+    trace_notice.HEADER,
+)
 
 
 def error_response(error: ApiError, lang: str = "en") -> JSONResponse:

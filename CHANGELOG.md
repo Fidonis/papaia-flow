@@ -45,6 +45,12 @@ file mirrors the published releases.
   who gave it. flow-control passes it on to the telemetry add-on with the trace id
   and a secret of its own (`FLOW_TRACE_RATINGS_SECRET_FILE`). Without the secret,
   in the mode "Aus" and for runs without a trace there are no thumbs.
+- While debug of a workflow is on, a notice says so above every form, task and run it
+  can reach, also of a workflow that runs it as a subflow (ADR 0246;
+  `/debug-notice`). Content can leave a run only if everybody who entered something in
+  Flow had the notice on their page before; runs started by mail, events, webhooks,
+  the API, chat or another application leave measurements only. Who can release debug
+  gets a message about a request, which leads to `/workflows/<name>/debug`.
 - Providers no longer send traces. The worker sends the span of an action, also
   of a provider on the back channel, as the service `flow-provider` (ADR 0240).
   Providers get neither the endpoint nor the CA or the secret of a collector, and

@@ -20,5 +20,5 @@ def run_read_grants(role: str) -> list[str]:
     return [
         f"GRANT USAGE ON SCHEMA flow_exec TO {role}",
         f"GRANT SELECT ON flow_exec.runs, flow_exec.queue, flow_exec.step_states,"
-        f" flow_exec.journal, flow_exec.audit TO {role}",
+        f" flow_exec.journal, flow_exec.audit, flow_exec.told_restores TO {role}",
     ]

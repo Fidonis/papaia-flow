@@ -18,6 +18,8 @@ import { MePage } from "./MePage";
 import { NoticePage } from "./NoticePage";
 import { NoticesPage } from "./Notices";
 import { RequestsPage } from "./Requests";
+import { DebugNotice } from "./DebugNotice";
+import { DebugPage } from "./DebugPage";
 
 // The editor and the run view draw on the canvas of the graph library, whose
 // stylesheets are the console's only ones. They are loaded with their page,
@@ -42,6 +44,8 @@ const NOTICE = /^\/notifications\/([0-9]{1,18})$/;
 const RELEASE = /^\/tasks\/releases\/([0-9]{1,18})$/;
 const TEST_RUN = /^\/workflows\/([A-Za-z0-9._-]{1,128})\/test$/;
 const VERSIONS = /^\/workflows\/([A-Za-z0-9._-]{1,128})\/versions$/;
+// Debug of one workflow (ADR 0246).
+const DEBUG = /^\/workflows\/([a-z][a-z0-9-]{0,62})\/debug$/;
 // The editor (FL-04, ADR 0166): a workflow name as the definition schema has it.
 const EDIT = /^\/workflows\/([a-z][a-z0-9-]{0,62})\/edit$/;
 
@@ -122,7 +126,12 @@ function Page({
   }
   const task = APPROVAL.exec(path)?.[1];
   if (task !== undefined) {
-    return <ApprovalPage lang={lang} taskId={task} csrf={csrf} decision={new URLSearchParams(search).get("decision")} />;
+    return (
+      <>
+        <DebugNotice lang={lang} target={{ task }} />
+        <ApprovalPage lang={lang} taskId={task} csrf={csrf} decision={new URLSearchParams(search).get("decision")} />
+      </>
+    );
   }
   const run = REAUTH.exec(path)?.[1];
   if (run !== undefined) {
@@ -145,13 +154,27 @@ function Page({
   if (versioned !== undefined) {
     return <VersionsPage lang={lang} workflow={versioned} csrf={csrf} />;
   }
+  const debugged = DEBUG.exec(path)?.[1];
+  if (debugged !== undefined) {
+    return <DebugPage lang={lang} workflow={debugged} csrf={csrf} />;
+  }
   const form = FORM.exec(path)?.[1];
   if (form !== undefined) {
-    return <FormPage lang={lang} name={form} csrf={csrf} person={user} />;
+    return (
+      <>
+        <DebugNotice lang={lang} target={{ workflow: form }} />
+        <FormPage lang={lang} name={form} csrf={csrf} person={user} />
+      </>
+    );
   }
   const runId = runIdOf(path);
   if (runId !== null) {
-    return <RunPage lang={lang} runId={runId} csrf={csrf} />;
+    return (
+      <>
+        <DebugNotice lang={lang} target={{ run: runId }} />
+        <RunPage lang={lang} runId={runId} csrf={csrf} />
+      </>
+    );
   }
   // No page of the console takes this address: say so and lead back.
   return (

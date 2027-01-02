@@ -156,7 +156,7 @@ class TraceDebug:
     _seen: str = field(default="", init=False)
     _times: int = field(default=0, init=False)
 
-    def _against(self) -> str:
+    def against(self) -> str:
         found = self.against_one()
         if found:
             self._seen, self._times = found, self._times + 1
@@ -178,7 +178,7 @@ class TraceDebug:
             " AND (NOT self_approved OR $3)",
             sorted({run.workflow for run in runs.values()}),
             self.clock(),
-            not (self._against() or self._seen),
+            not (self.against() or self._seen),
         )
         releases = {r["workflow"]: r for r in rows}
         out = {}
@@ -191,7 +191,7 @@ class TraceDebug:
     async def settle(self) -> int:
         """Write down what has ended by itself, so that it stays ended whatever
         the clock or the setting says later."""
-        against = self._against() or self._seen
+        against = self.against() or self._seen
         times = self._times
         if not await self.pool.fetchval(
             "SELECT EXISTS (SELECT 1 FROM flow_api.trace_debug WHERE ended_at IS NULL)"
@@ -287,7 +287,7 @@ class TraceDebug:
             # Without the person who asked nobody can tell a second one.
             if row is None or row["approved_at"] is not None or row["requested_by"] is None:
                 raise ApiError(CLOSED, workflow)
-            second = bool(self._against())
+            second = bool(self.against())
             rule = four_eyes.person_rule(second, earlier=[row["requested_by"]], approver=person)
             if not rule.allowed:
                 raise ApiError(SAME_PERSON, "the person who asked cannot release it")
@@ -295,7 +295,7 @@ class TraceDebug:
                 raise ApiError(ALONE, "only an administrator releases alone")
             if second and row["appointed_by"] == person:
                 raise ApiError(APPOINTED, "the person who asked is the deputy you named")
-            if second and not admin and not await _independent(con, row, person):
+            if second and not admin and not await independent(con, row, person):
                 raise ApiError(DESIGNATION, "designated by or after the request")
             await con.execute(
                 "UPDATE flow_api.trace_debug SET approved_by = $2, self_approved = $3,"
@@ -335,7 +335,7 @@ async def appointer(
     return found
 
 
-async def _independent(con: asyncpg.Connection, row: asyncpg.Record, person: str) -> bool:
+async def independent(con: asyncpg.Connection, row: asyncpg.Record, person: str) -> bool:
     """Whether ``person`` was data protection officer before the request and was
     not made one by the person who asked, nor by who named that person the deputy.
     Else one person could stand behind both."""
@@ -428,9 +428,11 @@ def commands(
     debug: TraceDebug,
     refuse_stopped: Callable[[], Awaitable[None]],
     settled: Callable[[], Awaitable[None]],
+    tell: Callable[[int], Awaitable[None]] | None = None,
 ) -> dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]:
     """``refuse_stopped`` refuses while the platform or Flow is halted;
-    ``settled`` waits until no answer to a sender is in use any more."""
+    ``settled`` waits until no answer to a sender is in use any more;
+    ``tell`` tells who can release a request of its number."""
 
     def person_of(args: dict[str, Any]) -> str:
         if not in_use():
@@ -444,9 +446,12 @@ def commands(
         person = person_of(args)
         await refuse_stopped()
         deputy = args.get("deputy") is True
-        return await debug.request(
+        made = await debug.request(
             str(args["workflow"]), str(args["reason"]), person, deputy=deputy
         )
+        if tell is not None:
+            await tell(made["id"])
+        return made
 
     async def approve(args: dict[str, Any]) -> dict[str, Any]:
         person = person_of(args)

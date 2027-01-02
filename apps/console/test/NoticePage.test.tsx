@@ -78,6 +78,14 @@ describe("one notice", () => {
     expect(parseNotice([])).toBeNull();
   });
 
+  it("TEL-16 leads from a request for debug to its release with one press", () => {
+    const asked = { ...ROW, kind: "trace_debug", workflow: "offer", href: "/notifications/41" };
+    expect(parseNotice(asked)?.target).toBe("/workflows/offer/debug");
+    for (const workflow of ["../admin", "Offer", "//example.org", ""]) {
+      expect(parseNotice({ ...asked, workflow })?.target).toBeNull();
+    }
+  });
+
   it("reads and marks through flow-api", async () => {
     expect((await readNotice("7", async () => answer(200, ROW))).kind).toBe("found");
     expect((await readNotice("7", async () => answer(404, {}))).kind).toBe("hidden");

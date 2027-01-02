@@ -13,14 +13,16 @@ from contextlib import asynccontextmanager
 
 import asyncpg
 import pytest
-from api_support import ApiRig, api_rig
-from engine_support import dsn, run  # noqa: F401 - fixture
+from api_support import ApiRig, api_rig, auth
+from engine_support import EveryTrace, dsn, run  # noqa: F401 - fixture
 
 from papaia_flow_contract.roles import provision_role
 from papaia_flow_engine import pool as engine_pool
-from papaia_flow_services import own_templates
+from papaia_flow_engine.pg import PgExecutionLayer
+from papaia_flow_services import own_templates, trace_debug, trace_notice
 from papaia_flow_services.api_store import api_grants
 from papaia_flow_services.batches import Batches
+from papaia_flow_services.commands import LocalControl
 from papaia_flow_services.control import migrate_schemas
 
 ROLE = "flow_api_grants_t"
@@ -209,5 +211,51 @@ def test_an_installation_migrated_without_a_grant_gets_it_at_the_next_start(
                 for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE")
             }
             assert held == {"SELECT": True, "INSERT": True, "UPDATE": False, "DELETE": True}
+
+    run(body())
+
+
+def test_tel_16_the_api_role_reads_the_notice_of_debug_and_changes_nothing_of_it(
+    dsn: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """flow-api answers ``/debug-notice`` itself (ADR 0246): it reads the releases
+    and the state of a run, and only flow-control writes either."""
+    monkeypatch.setattr(trace_debug, "NOTICE_SHOWN", True)
+
+    async def body() -> None:
+        async with restricted(dsn) as (owner, pool):
+            await owner.apply()
+            control = owner.api.control
+            assert isinstance(control, LocalControl)
+            number = (await control.trace_debug.request("hello", "x", "P-adm"))["id"]
+            await control.trace_debug.approve("hello", number, "P-adm2", admin=True)
+            owner.env.layer.own_traces = EveryTrace()
+            headers = auth("flow-user", key="k-1", azp="flow-console")
+            started = await owner.http.post(
+                "/api/v1/runs",
+                json={"workflow": "hello", "input": {}},
+                headers=headers | {trace_notice.HEADER: str(number)},
+            )
+            run_id = started.json()["run_id"]
+
+            owner.api.collector = True
+            owner.api.access.pool = pool
+            owner.api.deployments.pool = pool
+            owner.api.layer = PgExecutionLayer(pool, 0)
+            for query in ({"run": run_id}, {"workflow": "hello"}):
+                answer = await owner.http.get(
+                    "/api/v1/debug-notice", params=query, headers=auth("flow-user")
+                )
+                assert answer.status_code == 200, answer.text
+                assert answer.json()["notice"]["ids"] == [number]
+                assert answer.json()["content"] is (True if "run" in query else None)
+            async with pool.acquire() as con:
+                for forbidden in (
+                    "UPDATE flow_api.trace_debug SET ended_at = NULL",
+                    "SELECT * FROM flow_api.run_ratings",
+                ):
+                    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                        await con.execute(forbidden)
 
     run(body())

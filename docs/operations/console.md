@@ -357,7 +357,12 @@ it show "–".
   rating and can change it or take it back ("Zurücknehmen"). It is there only with a receiver of ratings
   and while the traces of the workflow are on.
 - "Debug" on the page of a workflow asks for, releases and ends debug of its
-  traces (ADR 0241). It is locked in this version and not shown.
+  traces (ADR 0241). `/workflows/<name>/debug` shows this card alone: the message
+  about a request leads there, and a data protection officer needs no role in the
+  folder for it.
+- While debug is on, `/forms/<name>`, `/tasks/approvals/<id>` and `/runs/<id>` carry a
+  notice at the top (ADR 0246). It cannot be closed. What is entered without it is not
+  recorded with its content. The page of a run says whether its content is recorded.
 
 ## Deliveries
 

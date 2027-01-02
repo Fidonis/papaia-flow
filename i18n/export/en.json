@@ -9721,7 +9721,77 @@
   },
   {
     "key": "console.debug.about",
-    "text": "The telemetry of new runs of this workflow is marked as debug. Content is not recorded yet. It ends after 7 days or earlier by hand and cannot be extended. A new version of the workflow does not end it.",
+    "text": "New runs of this workflow are recorded with their content, texts redacted depending on their confidentiality. Everybody who uses it sees a notice meanwhile. It ends after 7 days or by hand before, and cannot be extended. A new version of the workflow does not end it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.missing",
+    "text": "There is nothing to decide here for this workflow, or you may not.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about.content",
+    "text": "With content: runs somebody starts here in Flow, and runs of a schedule. Who enters something must have seen the notice before. What the workflow reads by itself, such as mails, files and results, can hold credentials too; only recognised ones are removed.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debug.about.measurements",
+    "text": "Measurements only: runs started by mail, webhooks, events, programs, chat or other applications. Who writes something there sees no notice.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.label",
+    "text": "Notice of debug",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.line",
+    "text": "Debug is on: what is entered can be read.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.about",
+    "text": "What is recorded?",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.what",
+    "text": "Inputs, results, instructions to the model and results of functions, to find a fault. Depending on their confidentiality, texts are redacted before.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.credentials",
+    "text": "Passwords and keys are removed where they can be recognised. In an ordinary sentence that does not always work, so please do not enter any credentials.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.who",
+    "text": "Whoever has access to the telemetry can read it.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.names",
+    "text": "Your account is not named. But texts can name people, also in mails and files the workflow reads by itself.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.until",
+    "text": "Debug ends on {when} at the latest. The recording is deleted after 14 days at the latest, in backups only when they expire.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.from",
+    "text": "What somebody enters without having seen this notice is not recorded with its content.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.run.content",
+    "text": "This run is recorded with its content.",
+    "kind": "text"
+  },
+  {
+    "key": "console.debugNotice.run.measurements",
+    "text": "Only measurements of this run are recorded, no content.",
     "kind": "text"
   },
   {
@@ -9922,6 +9992,11 @@
   {
     "key": "flow.versions_title",
     "text": "Versions and figures",
+    "kind": "text"
+  },
+  {
+    "key": "flow.debug_title",
+    "text": "Debug of the workflow",
     "kind": "text"
   },
   {

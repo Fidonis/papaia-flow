@@ -183,6 +183,7 @@ def retry_start(view: Any, started_by: str, azp: str = "") -> RunStart:
         input=view.input,
         started_by=started_by,
         run_mode=view.run_mode,
+        data_of=view.run_id,
     )
 
 

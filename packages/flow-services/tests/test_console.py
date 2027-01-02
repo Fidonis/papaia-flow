@@ -836,6 +836,32 @@ def test_the_comment_of_a_decision_goes_to_the_api_with_the_decision(tmp_path: P
     run(tmp_path, scenario)
 
 
+def test_tel_16_the_notices_on_the_page_go_to_the_api_with_the_decision(tmp_path: Path) -> None:
+    """They are those of the moment the person decided, not of the way back
+    from the sign-in (ADR 0246)."""
+
+    async def scenario(r: Rig) -> None:
+        sent: list[str | None] = []
+        api = r.console._api
+        assert api is not None
+
+        async def spy(scope: Any, receive: Any, send: Any) -> None:
+            headers = {k.decode(): v.decode() for k, v in scope.get("headers") or []}
+            if str(scope.get("path")).endswith("/decision"):
+                sent.append(headers.get("x-flow-debug-notice"))
+            await api(scope, receive, send)
+
+        r.console._api = spy
+        await r.sign_in()
+        for number, said in enumerate(({"x-flow-debug-notice": "7,9"}, {})):
+            asked = await ask_decision(r, key=f"k-{number}", **said)
+            assert asked.status_code == 200, asked.text  # noqa: PLR2004
+            await through_issuer(r, asked.json()["redirect"])
+        assert sent == ["7,9", None]
+
+    run(tmp_path, scenario)
+
+
 @pytest.mark.parametrize(
     "body",
     [
