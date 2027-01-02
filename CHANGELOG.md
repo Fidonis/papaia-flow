@@ -257,6 +257,9 @@ file mirrors the published releases.
   an ended offline session or a missing consent of the person does. Before, every
   refusal of a renewal from 400 to 499 in JSON ended it, also of a wrong client key
   or of too many requests.
+- Console: a folder somebody chooses in the moment the list of folders appears is
+  no longer replaced by the suggested one. This concerns the new workflow, moving
+  and copying.
 - The smoke accepts its check identities when the token carries no user name, as
   the tokens of the platform do. Flow then takes the name from its directory of
   persons by the person's id, also for the session of the console; before,

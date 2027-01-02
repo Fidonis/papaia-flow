@@ -3,7 +3,7 @@
 // always chosen ahead (see preselect in folderApi). One component for the new
 // workflow, the guided start, the start from a template and the copy of a
 // workflow; flow-api checks the folder and the right again on saving.
-import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from "react";
 import { classes, type Language } from "@papaia/kit";
 import { text } from "./i18n";
 import { Alert, HelpLabel, Message } from "./kit";
@@ -55,8 +55,9 @@ export function FolderPicker({ lang, id = "folder-picker", value, onChange, quer
   );
   const chosen = offered.some((f) => f.path === value);
   const ahead = list ? preselect(offered, { query, defaultFolder: list.default_folder, lastUsed: last() }) : null;
-  useEffect(() => {
-    // A folder is always chosen once there is one: the rule of preselect.
+  useLayoutEffect(() => {
+    // A folder is always chosen once there is one: the rule of preselect. Before
+    // the list is shown, so that it never overwrites a choice of the person.
     if (list && !chosen && ahead !== null && ahead !== value) {
       onChange(ahead);
     }

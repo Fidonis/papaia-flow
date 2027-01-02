@@ -2,6 +2,7 @@
 // the list with display name and path, the hints without a folder, and the
 // calls of folderApi.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FolderPicker } from "../src/FolderPicker";
 import {
@@ -149,5 +150,41 @@ describe("FolderPicker", () => {
     });
     expect(await screen.findByLabelText("Ordner")).toBeTruthy();
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("/sales"));
+  });
+});
+
+describe("a choice made as soon as the list is there", () => {
+  it("is not overwritten by the folder chosen ahead", async () => {
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
+    const before = global.IS_REACT_ACT_ENVIRONMENT;
+    let show: (list: FolderList) => void = () => undefined;
+    const load = () => new Promise<FolderList>((resolve) => (show = resolve));
+    function Page() {
+      const [value, setValue] = useState("");
+      return <FolderPicker lang="de" value={value} onChange={setValue} load={load} last={() => null} />;
+    }
+    const { container } = render(<Page />);
+    // As in a browser: effects run after the list is shown, not together with it.
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      const shown = new Promise<HTMLSelectElement>((resolve) => {
+        const watch = new MutationObserver(() => {
+          const select = container.querySelector("select");
+          if (select !== null) {
+            watch.disconnect();
+            select.value = "/sales/offers";
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+            resolve(select);
+          }
+        });
+        watch.observe(container, { childList: true, subtree: true });
+      });
+      show({ folders: [SALES, OFFERS], default_folder: "/sales", may_create_top: false } as FolderList);
+      const select = await shown;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(select.value).toBe("/sales/offers");
+    } finally {
+      global.IS_REACT_ACT_ENVIRONMENT = before;
+    }
   });
 });
